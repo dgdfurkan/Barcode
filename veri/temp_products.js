@@ -2751,17 +2751,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5614e08a88047e0c00c22740",
-      "name": "Mars (51 g)",
+      "name": "Mars Karamelli Çikolata (51 g)",
       "category": "Genel",
       "brand": "Mars",
-      "description": "Mars (51 g)",
+      "description": "Mars Karamelli Çikolata (51 g)",
       "image": "https://cdn-image.getir.com/market/product/5d222e6d-4339-4588-b8e8-d59d04793208.jpg",
       "barcodes": [
         {
           "code": "5000159407236",
           "size": "51 g",
           "type": "CUSTOM",
-          "variant": ""
+          "variant": "Karamelli"
         },
         {
           "code": "5900951311321",
@@ -2776,17 +2776,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5614e19d88047e0c00c22797",
-      "name": "Bounty (57 g)",
+      "name": "Bounty Hindistan Cevizli Çikolata (57 g)",
       "category": "Genel",
       "brand": "Bounty",
-      "description": "Bounty (57 g)",
+      "description": "Bounty Hindistan Cevizli Çikolata (57 g)",
       "image": "https://cdn-image.getir.com/market/product/23db113c-c26c-41c8-ae56-7b7bbede3959.jpg",
       "barcodes": [
         {
           "code": "4011100240216",
           "size": "57 g",
           "type": "CUSTOM",
-          "variant": ""
+          "variant": "Cevizli"
         },
         {
           "code": "40111216",
@@ -2807,15 +2807,15 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5614e7c088047e0c00c22951",
-      "name": "M&M's Çikolatalı Draje (100 g)",
+      "name": "M&M's Çikolatalı Draje (82 g)",
       "category": "Genel",
       "brand": "M&M's",
-      "description": "M&M's Çikolatalı Draje (100 g)",
+      "description": "M&M's Çikolatalı Draje (82 g)",
       "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261014104103761_de471b97-c889-4a0d-995a-2a8b8e5328b3.jpg",
       "barcodes": [
         {
           "code": "5000159471688",
-          "size": "100 g",
+          "size": "82 g",
           "type": "CUSTOM",
           "variant": "Draje"
         },
@@ -2832,10 +2832,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5614e88688047e0c00c2298f",
-      "name": "M&M's Yer Fıstıklı Draje (82 g)",
+      "name": "M&M's Fıstıklı Draje (82 g)",
       "category": "Genel",
       "brand": "M&M's",
-      "description": "M&M's Yer Fıstıklı Draje (82 g)",
+      "description": "M&M's Fıstıklı Draje (82 g)",
       "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261014103937060_6146dafd-4f99-4a5c-a43e-63590c3b4a6b.jpg",
       "barcodes": [
         {
@@ -3439,7 +3439,7 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "Balparmak",
       "description": "Balparmak Çıtkapak Çiçek Balı (350 g)",
-      "image": "https://cdn-image.getir.com/market/product/b035fe6b-8a62-4235-bad2-ad3f46f21c51.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261124123803364_9199b6f1-ffd7-4d0f-b3c8-c2e7a0bd0508.jpg",
       "barcodes": [
         {
           "code": "8690998117129",
@@ -8485,7 +8485,7 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "Balparmak",
       "description": "Balparmak Apitera Zen (7 x 7 g)",
-      "image": "https://cdn-image.getir.com/market/product/f561b7be-3980-43b5-b9b3-d4b6d1d48d97.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261124124104179_7b08d9b3-cbf2-445f-afbb-b8afb1ac1c92.jpg",
       "barcodes": [
         {
           "code": "8690998150829",
@@ -10175,17 +10175,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "590d924d24492100041d690e",
-      "name": "Snickers (50 g)",
+      "name": "Snickers Yer Fıstıklı Çikolata (50 g)",
       "category": "Genel",
       "brand": "Snickers",
-      "description": "Snickers (50 g)",
+      "description": "Snickers Yer Fıstıklı Çikolata (50 g)",
       "image": "https://cdn-image.getir.com/market/product/ef7a413e-7ea1-43e0-9f4a-68fc8d4f5187.jpg",
       "barcodes": [
         {
           "code": "5000159461122",
           "size": "50 g",
           "type": "CUSTOM",
-          "variant": ""
+          "variant": "Fıstıklı"
         },
         {
           "code": "5900951311505",
@@ -10200,17 +10200,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "590d930224492100041d69a4",
-      "name": "Twix (50 g)",
+      "name": "Twix Karamelli Çikolata (50 g)",
       "category": "Genel",
       "brand": "Twix",
-      "description": "Twix (50 g)",
+      "description": "Twix Karamelli Çikolata (50 g)",
       "image": "https://cdn-image.getir.com/market/product/541e77df-10af-4ea2-bfc0-7f92b2c42b7a.jpg",
       "barcodes": [
         {
           "code": "5000159459228",
           "size": "50 g",
           "type": "CUSTOM",
-          "variant": ""
+          "variant": "Karamelli"
         },
         {
           "code": "5000159461085",
@@ -16812,17 +16812,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5af1bda786fbaa0004940d21",
-      "name": "Carte d'Or Classic Extra Vişne Bitter Çikolata Kaymak (850 ml)",
+      "name": "Carte d'Or Classic Vişne Bitter Çikolata Vanilya (850 ml)",
       "category": "Genel",
       "brand": "Carte",
-      "description": "Carte d'Or Classic Extra Vişne Bitter Çikolata Kaymak (850 ml)",
+      "description": "Carte d'Or Classic Vişne Bitter Çikolata Vanilya (850 ml)",
       "image": "https://cdn-image.getir.com/market/product/a37de688-e2c1-4873-9c34-b8b3bcc29372.jpg",
       "barcodes": [
         {
           "code": "8683130009727",
           "size": "850 ml",
           "type": "CUSTOM",
-          "variant": "Kaymak"
+          "variant": "Vanilya"
         },
         {
           "code": "8683130044889",
@@ -27463,17 +27463,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5c8a815045878e0001039808",
-      "name": "Carte d'Or Classic Vanilya, Fıstık & Bitter Çikolata (850 ml)",
+      "name": "Carte d'Or Classic Antep Fıstığı Bitter Çikolata Vanilya (850 ml)",
       "category": "Genel",
       "brand": "Carte",
-      "description": "Carte d'Or Classic Vanilya, Fıstık & Bitter Çikolata (850 ml)",
+      "description": "Carte d'Or Classic Antep Fıstığı Bitter Çikolata Vanilya (850 ml)",
       "image": "https://cdn-image.getir.com/market/product/8273f019-14d4-46e9-9dda-398245b675a8.jpg",
       "barcodes": [
         {
           "code": "8683130009758",
           "size": "850 ml",
           "type": "CUSTOM",
-          "variant": "Bitter"
+          "variant": "Vanilya"
         },
         {
           "code": "8683130044902",
@@ -28130,17 +28130,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5c936552bc268e00014519be",
-      "name": "Maybelline New York Instant Anti Age Eraser Kapatıcı (01 Light)",
+      "name": "Maybelline New York Anti Age Kapatıcı 01 Light (01 Light)",
       "category": "Genel",
       "brand": "Maybelline",
-      "description": "Maybelline New York Instant Anti Age Eraser Kapatıcı (01 Light)",
+      "description": "Maybelline New York Anti Age Kapatıcı 01 Light (01 Light)",
       "image": "https://cdn.getir.com/product/5c936552bc268e00014519be_8fce6d52-c8c4-4a46-bd21-c714d77d0192.jpeg",
       "barcodes": [
         {
           "code": "3600530733842",
           "size": "01 Light",
           "type": "CUSTOM",
-          "variant": "Kapatıcı"
+          "variant": "Light"
         }
       ],
       "shelf": "-",
@@ -28206,17 +28206,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5c936da6745d6b0001212018",
-      "name": "Garnier Nem Bombası Canlandırıcı Kağıt Yüz Maskesi (1 Adet)",
+      "name": "Garnier Nem Bombası Canlandırıcı Kağıt Maske (1 Adet)",
       "category": "Genel",
       "brand": "Garnier",
-      "description": "Garnier Nem Bombası Canlandırıcı Kağıt Yüz Maskesi (1 Adet)",
+      "description": "Garnier Nem Bombası Canlandırıcı Kağıt Maske (1 Adet)",
       "image": "https://cdn.getir.com/product/5c936da6745d6b0001212018_tr_1633014490202.jpeg",
       "barcodes": [
         {
           "code": "3600541943735",
           "size": "1 Adet",
           "type": "CUSTOM",
-          "variant": "Maskesi"
+          "variant": "Maske"
         },
         {
           "code": "3600542385114",
@@ -28237,17 +28237,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5c936e56948c0b000143858b",
-      "name": "Garnier Nem Bombası Göz Altı Torbalarına Karşı Kağıt Göz Maskesi (1 Adet)",
+      "name": "Garnier Nem Bombası Göz Altı Kağıt Maske (1 Adet)",
       "category": "Genel",
       "brand": "Garnier",
-      "description": "Garnier Nem Bombası Göz Altı Torbalarına Karşı Kağıt Göz Maskesi (1 Adet)",
+      "description": "Garnier Nem Bombası Göz Altı Kağıt Maske (1 Adet)",
       "image": "https://cdn.getir.com/product/5c936e56948c0b000143858b_tr_1633014550086.jpeg",
       "barcodes": [
         {
           "code": "3600542154802",
           "size": "1 Adet",
           "type": "CUSTOM",
-          "variant": "Maskesi"
+          "variant": "Maske"
         },
         {
           "code": "3600542154840",
@@ -28933,7 +28933,7 @@ const PRODUCTS_DATA = {
       "category": "İçecek",
       "brand": "Hero",
       "description": "Hero Baby İlikli Kemik Sulu Karışık Sebzeli Kavanoz Mama (120 g)",
-      "image": "https://cdn-image.getir.com/market/product/dd558953-7e98-4271-8e21-de2a729f15f9.jpg",
+      "image": "https://cdn-image.getir.com/market/product/327d9e54-6d85-415e-b4b9-9f4b3cf7596a.jpg",
       "barcodes": [
         {
           "code": "8691080559124",
@@ -29085,7 +29085,7 @@ const PRODUCTS_DATA = {
       "category": "Süt Ürünleri",
       "brand": "Wasa",
       "description": "Wasa Krem Peynirli Sandviç (30 g)",
-      "image": "https://cdn.getir.com/product/5ca77d5dd1b0a8000103db80_tr_1591196891976.jpeg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261127101623324_139674ed-7d19-47de-a4da-4b514477e557.jpg",
       "barcodes": [
         {
           "code": "7300400127417",
@@ -33415,17 +33415,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5ce65818fd9b330001c4a83a",
-      "name": "Elseve 6 Mucizevi Yağ Saç Güzelleştirici Krem (150 ml)",
+      "name": "Elseve Mucizevi Yağ Saç Bakım Kremi (150 ml)",
       "category": "Genel",
       "brand": "Elseve",
-      "description": "Elseve 6 Mucizevi Yağ Saç Güzelleştirici Krem (150 ml)",
+      "description": "Elseve Mucizevi Yağ Saç Bakım Kremi (150 ml)",
       "image": "https://cdn-image.getir.com/market/product/4f3b4473-af62-4b55-a55c-d97cca0233c4.jpg",
       "barcodes": [
         {
           "code": "3600523036332",
           "size": "150 ml",
           "type": "CUSTOM",
-          "variant": "Krem"
+          "variant": "Kremi"
         }
       ],
       "shelf": "-",
@@ -35872,7 +35872,7 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "Raya",
       "description": "Raya Serbest Gezen Tavuk Yumurtası (10'lu)",
-      "image": "https://cdn-image.getir.com/market/product/1dd70cb8-8388-4e9b-a05e-15e4a50f2ebc.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20260511110418056_1EBE1EA7-ED3A-498D-A9DE-422FC014084F.jpg",
       "barcodes": [
         {
           "code": "435436",
@@ -40087,17 +40087,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5ce65822fd9b330001c4a995",
-      "name": "Garnier Mineral Lekesiz Koruma Roll On Deodorant (50 ml)",
+      "name": "Garnier Mineral Lekesiz Koruma Roll-On (50 ml)",
       "category": "Genel",
       "brand": "Garnier",
-      "description": "Garnier Mineral Lekesiz Koruma Roll On Deodorant (50 ml)",
+      "description": "Garnier Mineral Lekesiz Koruma Roll-On (50 ml)",
       "image": "https://cdn-image.getir.com/market/product/6aeffc71-cb38-457a-a45e-b1a8093dff3f.jpg",
       "barcodes": [
         {
           "code": "3600541928947",
           "size": "50 ml",
           "type": "CUSTOM",
-          "variant": "Deodorant"
+          "variant": "Roll-On"
         },
         {
           "code": "3600541928954",
@@ -40492,17 +40492,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5ce65823a72a950001cc88c4",
-      "name": "Garnier Mineral Doğal Ferahlık Sprey Deodorant (150 ml)",
+      "name": "Garnier Mineral Doğal Ferahlık Sprey Deo (150 ml)",
       "category": "Genel",
       "brand": "Garnier",
-      "description": "Garnier Mineral Doğal Ferahlık Sprey Deodorant (150 ml)",
+      "description": "Garnier Mineral Doğal Ferahlık Sprey Deo (150 ml)",
       "image": "https://cdn-image.getir.com/market/product/75461e97-c874-4ec3-be5c-0cd712e85a71.jpg",
       "barcodes": [
         {
           "code": "3600542038157",
           "size": "150 ml",
           "type": "CUSTOM",
-          "variant": "Deodorant"
+          "variant": "Deo"
         }
       ],
       "shelf": "-",
@@ -47355,7 +47355,7 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "CP",
       "description": "CP Orta Boy Yumurta (6'lı)",
-      "image": "https://cdn-image.getir.com/market/product/9d5d313c-9222-4adc-80f3-230d78654705.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261014122829232_f559111a-85b3-4a39-a089-e3dc5ee7dce7.jpg",
       "barcodes": [
         {
           "code": "8695895101912",
@@ -50383,7 +50383,7 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "Ozmo",
       "description": "Ozmo Popsy 3'lü (24 g)",
-      "image": "https://cdn-image.getir.com/market/product/2add1297-1557-4234-9e50-93f0b52ad879.jpg",
+      "image": "https://cdn-image.getir.com/market/product/OZMO-POPSY-3LU-01%20(1).jpg",
       "barcodes": [
         {
           "code": "8691707079677",
@@ -57893,11 +57893,11 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5d03bb6736e4a5000117bbf4",
-      "name": "Tat Geleneksel Çilek Reçeli (380 g)",
+      "name": "Tat Ekstra Geleneksel Çilek Reçeli (380 g)",
       "category": "Genel",
       "brand": "Tat",
-      "description": "Tat Geleneksel Çilek Reçeli (380 g)",
-      "image": "https://cdn-image.getir.com/market/product/9900a12f-4eec-4131-9d7c-c5d8d6647153.jpg",
+      "description": "Tat Ekstra Geleneksel Çilek Reçeli (380 g)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261125123826053_db838bd3-8391-4109-9b07-6d8dac68d2fc.jpg",
       "barcodes": [
         {
           "code": "8690635081615",
@@ -58102,11 +58102,11 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5d03bb6789c5f10001c36b40",
-      "name": "Tat Geleneksel Vişne Reçeli (380 g)",
+      "name": "Tat Ekstra Geleneksel Vişne Reçeli (380 g)",
       "category": "Genel",
       "brand": "Tat",
-      "description": "Tat Geleneksel Vişne Reçeli (380 g)",
-      "image": "https://cdn-image.getir.com/market/product/d4cc5709-737b-458b-bb05-de7ba293ff99.jpg",
+      "description": "Tat Ekstra Geleneksel Vişne Reçeli (380 g)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261125150839490_80b1661c-d54b-427f-8830-3c2bda54b1bb.jpg",
       "barcodes": [
         {
           "code": "8690635081608",
@@ -63481,17 +63481,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5da03a4b5bc839da29c94312",
-      "name": "Skittles Meyveli Draje Şekerleme (38 g)",
+      "name": "Skittles Meyve Aromalı Draje (38 g)",
       "category": "Meyve & Sebze",
       "brand": "Skittles",
-      "description": "Skittles Meyveli Draje Şekerleme (38 g)",
+      "description": "Skittles Meyve Aromalı Draje (38 g)",
       "image": "https://cdn.getir.com/product/5da03a4b5bc839da29c94312_tr_1579273947365.jpeg",
       "barcodes": [
         {
           "code": "4009900456630",
           "size": "38 g",
           "type": "CUSTOM",
-          "variant": "Şekerleme"
+          "variant": "Draje"
         },
         {
           "code": "5000159376655",
@@ -74180,7 +74180,7 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "Balparmak",
       "description": "Balparmak Çıtkapak Çam Balı (350 g)",
-      "image": "https://cdn-image.getir.com/market/product/c5d129b0-6f2a-45b6-9602-0aeae61e3a2d.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261124123512594_df449161-6432-4aeb-9d39-171c55153b89.jpg",
       "barcodes": [
         {
           "code": "8690998117228",
@@ -78806,17 +78806,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "5e9d8facf554034f23edca0f",
-      "name": "Carte d'Or Classic Extra Bal Badem Karamel (850 ml)",
+      "name": "Carte d'Or Classic Balbadem Karamel Vanilya (850 ml)",
       "category": "Genel",
       "brand": "Carte",
-      "description": "Carte d'Or Classic Extra Bal Badem Karamel (850 ml)",
+      "description": "Carte d'Or Classic Balbadem Karamel Vanilya (850 ml)",
       "image": "https://cdn-image.getir.com/market/product/9416314e-35bc-4169-869b-543bf8556fbe.jpg",
       "barcodes": [
         {
           "code": "8683130009741",
           "size": "850 ml",
           "type": "CUSTOM",
-          "variant": "Karamel"
+          "variant": "Vanilya"
         },
         {
           "code": "8683130044896",
@@ -95056,6 +95056,12 @@ const PRODUCTS_DATA = {
           "variant": ""
         },
         {
+          "code": "8685119240145",
+          "size": "",
+          "type": "CUSTOM",
+          "variant": ""
+        },
+        {
           "code": "8697785101798",
           "size": "",
           "type": "CUSTOM",
@@ -106682,7 +106688,7 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "Balparmak",
       "description": "Balparmak Çiçek Yayla Balı (460 g)",
-      "image": "https://cdn-image.getir.com/market/product/9471bbac-9415-4422-a882-b118c66ef2fa.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261124123717742_6b1a333a-45f7-4564-b6d1-6c848bf8144f.jpg",
       "barcodes": [
         {
           "code": "8690998112124",
@@ -108077,6 +108083,25 @@ const PRODUCTS_DATA = {
           "size": "140 ml",
           "type": "CUSTOM",
           "variant": "Ring"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "60d0f48cf38de273575bf7cb",
+      "name": "Alpro Barista Badem İçeceği (1 L)",
+      "category": "Genel",
+      "brand": "Alpro",
+      "description": "Alpro Barista Badem İçeceği (1 L)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261118103245145_a33ebd46-be74-43af-a1f1-76791aa54245.jpg",
+      "barcodes": [
+        {
+          "code": "5411188125341",
+          "size": "1 L",
+          "type": "CUSTOM",
+          "variant": "İçeceği"
         }
       ],
       "shelf": "-",
@@ -111112,17 +111137,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6141d2b2bd2db3a15c1ab962",
-      "name": "Maybelline Lash Sensational Sky High Maskara (Siyah)",
+      "name": "Maybelline New York Sky High Maskara Siyah (Siyah)",
       "category": "Genel",
       "brand": "Maybelline",
-      "description": "Maybelline Lash Sensational Sky High Maskara (Siyah)",
+      "description": "Maybelline New York Sky High Maskara Siyah (Siyah)",
       "image": "https://cdn.getir.com/product/6141d2b2bd2db3a15c1ab962_653e07ff-897c-4f72-9c28-828ff2e57bc3.jpeg",
       "barcodes": [
         {
           "code": "30166967",
           "size": "Siyah",
           "type": "CUSTOM",
-          "variant": "Maskara"
+          "variant": "Siyah"
         }
       ],
       "shelf": "-",
@@ -111371,17 +111396,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "614d8375f6189a60772a5e47",
-      "name": "Maybelline New York Instant Anti Age Eraser Kapatıcı (00 Ivory)",
+      "name": "Maybelline New York Anti Age Kapatıcı 00 Ivory (00 Ivory)",
       "category": "Genel",
       "brand": "Maybelline",
-      "description": "Maybelline New York Instant Anti Age Eraser Kapatıcı (00 Ivory)",
+      "description": "Maybelline New York Anti Age Kapatıcı 00 Ivory (00 Ivory)",
       "image": "https://cdn.getir.com/product/614d8375f6189a60772a5e47_17308e0f-916e-4306-a1ae-d684f73b09c4.jpeg",
       "barcodes": [
         {
           "code": "3600531465230",
           "size": "00 Ivory",
           "type": "CUSTOM",
-          "variant": "Kapatıcı"
+          "variant": "Ivory"
         }
       ],
       "shelf": "-",
@@ -114236,13 +114261,25 @@ const PRODUCTS_DATA = {
       "image": "https://cdn-image.getir.com/market/product/1206b04e-9e1a-4b99-ab22-a43c305a4634.jpg",
       "barcodes": [
         {
-          "code": "8682655000875",
+          "code": "8682655000608",
           "size": "1 kg",
           "type": "CUSTOM",
           "variant": "Paket"
         },
         {
+          "code": "8682655000875",
+          "size": "",
+          "type": "CUSTOM",
+          "variant": ""
+        },
+        {
           "code": "8682655004484",
+          "size": "",
+          "type": "CUSTOM",
+          "variant": ""
+        },
+        {
+          "code": "8682655004897",
           "size": "",
           "type": "CUSTOM",
           "variant": ""
@@ -119195,17 +119232,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "61ee9a6dfb83cb48b21dd4bc",
-      "name": "Carte d'Or Classic İsviçre Çikolatası (850 ml)",
+      "name": "Carte d'Or Classic İsviçre Çikolatası Karamel Çikolata Parçalı Muz (850 ml)",
       "category": "Genel",
       "brand": "Carte",
-      "description": "Carte d'Or Classic İsviçre Çikolatası (850 ml)",
+      "description": "Carte d'Or Classic İsviçre Çikolatası Karamel Çikolata Parçalı Muz (850 ml)",
       "image": "https://cdn-image.getir.com/market/product/4d279a4b-101c-43ec-95e0-cbe89c135aa4.jpg",
       "barcodes": [
         {
           "code": "8683130007341",
           "size": "850 ml",
           "type": "CUSTOM",
-          "variant": "Çikolatası"
+          "variant": "Muz"
         },
         {
           "code": "8683130044865",
@@ -125901,10 +125938,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "627d5c213cbf00b0b6f20ce2",
-      "name": "L'Oreal Paris Telescopic Maskara (Siyah)",
+      "name": "L'Oreal Paris Telescopic Gold Maskara (Siyah)",
       "category": "Genel",
       "brand": "L'Oreal",
-      "description": "L'Oreal Paris Telescopic Maskara (Siyah)",
+      "description": "L'Oreal Paris Telescopic Gold Maskara (Siyah)",
       "image": "https://cdn.getir.com/product/627d5c213cbf00b0b6f20ce2_tr_1652887374930.jpeg",
       "barcodes": [
         {
@@ -125920,17 +125957,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "627d5dad36540116ea615b5d",
-      "name": "Garnier Mineral Ultra Kuru Roll On Deodorant (50 ml)",
+      "name": "Garnier Mineral Ultra Kuru Roll-On Deo (50 ml)",
       "category": "Genel",
       "brand": "Garnier",
-      "description": "Garnier Mineral Ultra Kuru Roll On Deodorant (50 ml)",
+      "description": "Garnier Mineral Ultra Kuru Roll-On Deo (50 ml)",
       "image": "https://cdn-image.getir.com/market/product/01a15543-46fb-4b73-a261-4fff65ceb856.jpg",
       "barcodes": [
         {
           "code": "3600541932623",
           "size": "50 ml",
           "type": "CUSTOM",
-          "variant": "Deodorant"
+          "variant": "Deo"
         }
       ],
       "shelf": "-",
@@ -125939,17 +125976,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "627d5f8e66d857ad49604032",
-      "name": "Garnier Men Lekesiz Koruma Sprey Deodorant (150 ml)",
+      "name": "Garnier Men Lekesiz Koruma Sprey Deo (150 ml)",
       "category": "Genel",
       "brand": "Garnier",
-      "description": "Garnier Men Lekesiz Koruma Sprey Deodorant (150 ml)",
+      "description": "Garnier Men Lekesiz Koruma Sprey Deo (150 ml)",
       "image": "https://cdn-image.getir.com/market/product/9134d0e9-dd17-4337-8b87-7f9c1aeda542.jpg",
       "barcodes": [
         {
           "code": "3600542342216",
           "size": "150 ml",
           "type": "CUSTOM",
-          "variant": "Deodorant"
+          "variant": "Deo"
         }
       ],
       "shelf": "-",
@@ -126097,10 +126134,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "627e7363005ef73597235fab",
-      "name": "Elseve Dream Long Mükemmel Düz Pürüzsüzleştirici Serum (100 ml)",
+      "name": "Elseve Dream Long Düzleştirici Serum (100 ml)",
       "category": "Genel",
       "brand": "Elseve",
-      "description": "Elseve Dream Long Mükemmel Düz Pürüzsüzleştirici Serum (100 ml)",
+      "description": "Elseve Dream Long Düzleştirici Serum (100 ml)",
       "image": "https://cdn-image.getir.com/market/product/03a8aa1c-e5b4-4680-9eef-423b6861d26d.jpg",
       "barcodes": [
         {
@@ -131142,17 +131179,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "62f672ace7846ee5665c5726",
-      "name": "L'Oreal Paris Men Expert Carbon Protect Deodorant Sprey (150 ml)",
+      "name": "L'Oreal Men Expert Carbon Protect Sprey Deo (150 ml)",
       "category": "Genel",
       "brand": "L'Oreal",
-      "description": "L'Oreal Paris Men Expert Carbon Protect Deodorant Sprey (150 ml)",
+      "description": "L'Oreal Men Expert Carbon Protect Sprey Deo (150 ml)",
       "image": "https://cdn.getir.com/product/62f672ace7846ee5665c5726_tr_1660630554723.jpeg",
       "barcodes": [
         {
           "code": "3600522107385",
           "size": "150 ml",
           "type": "CUSTOM",
-          "variant": "Sprey"
+          "variant": "Deo"
         },
         {
           "code": "3600523981036",
@@ -132772,10 +132809,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "632c34723ff30562889e465c",
-      "name": "Garnier Micellar C Vitamini Kusursuz Makyaj Temizleme Suyu (400 ml)",
+      "name": "Garnier Micellar C Vitamini Temizleme Suyu (400 ml)",
       "category": "İçecek",
       "brand": "Garnier",
-      "description": "Garnier Micellar C Vitamini Kusursuz Makyaj Temizleme Suyu (400 ml)",
+      "description": "Garnier Micellar C Vitamini Temizleme Suyu (400 ml)",
       "image": "https://cdn-image.getir.com/market/product/5ff8d6bb-aa4f-4bcf-a2c2-9ad07bedf72c.jpg",
       "barcodes": [
         {
@@ -133417,17 +133454,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6343e2a7d431714feefd1227",
-      "name": "Maybelline New York The Rocket Volum' Express Maskara (Siyah)",
+      "name": "Maybelline New York Rocket Volum Maskara Siyah (Siyah)",
       "category": "Genel",
       "brand": "Maybelline",
-      "description": "Maybelline New York The Rocket Volum' Express Maskara (Siyah)",
+      "description": "Maybelline New York Rocket Volum Maskara Siyah (Siyah)",
       "image": "https://cdn-image.getir.com/market/product/6497f067-535f-49d1-ae4d-a004b5d588ee.jpg",
       "barcodes": [
         {
           "code": "30101692",
           "size": "Siyah",
           "type": "CUSTOM",
-          "variant": "Maskara"
+          "variant": "Siyah"
         }
       ],
       "shelf": "-",
@@ -139216,6 +139253,12 @@ const PRODUCTS_DATA = {
           "size": "",
           "type": "CUSTOM",
           "variant": ""
+        },
+        {
+          "code": "4068947347066",
+          "size": "",
+          "type": "CUSTOM",
+          "variant": ""
         }
       ],
       "shelf": "-",
@@ -140739,17 +140782,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6425531ac8ce492f01ce0ef2",
-      "name": "L'Oréal Paris Revitalift Clinical Yüz için SPF50+ Güneş Kremi (50 ml)",
+      "name": "L'Oréal Revitalift Clinical Güneş Kremi SPF50 (50 ml)",
       "category": "Genel",
       "brand": "L'Oréal",
-      "description": "L'Oréal Paris Revitalift Clinical Yüz için SPF50+ Güneş Kremi (50 ml)",
+      "description": "L'Oréal Revitalift Clinical Güneş Kremi SPF50 (50 ml)",
       "image": "https://cdn-image.getir.com/market/product/09fb8ec9-ba01-438f-97a7-9f7a0636b793.jpg",
       "barcodes": [
         {
           "code": "3600524069728",
           "size": "50 ml",
           "type": "CUSTOM",
-          "variant": "Kremi"
+          "variant": "SPF50"
         }
       ],
       "shelf": "-",
@@ -141933,17 +141976,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6449049bb0b049ef48deb2ba",
-      "name": "Maybelline New York Falsies Surreal Maskara (Siyah)",
+      "name": "Maybelline New York Falsies Surreal Maskara Siyah (Siyah)",
       "category": "İçecek",
       "brand": "Maybelline",
-      "description": "Maybelline New York Falsies Surreal Maskara (Siyah)",
+      "description": "Maybelline New York Falsies Surreal Maskara Siyah (Siyah)",
       "image": "https://cdn-image.getir.com/market/product/a07a743c-7eef-4654-bf6d-829e23a2eb80.jpg",
       "barcodes": [
         {
           "code": "30161467",
           "size": "Siyah",
           "type": "CUSTOM",
-          "variant": "Maskara"
+          "variant": "Siyah"
         }
       ],
       "shelf": "-",
@@ -144080,17 +144123,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "646c61e2d2619cd60b2c378a",
-      "name": "L'Oréal Paris Men Expert Shirt Protect Sprey Deodorant (150 ml)",
+      "name": "L'Oréal Men Expert Shirt Protect Sprey Deo (150 ml)",
       "category": "Genel",
       "brand": "L'Oréal",
-      "description": "L'Oréal Paris Men Expert Shirt Protect Sprey Deodorant (150 ml)",
+      "description": "L'Oréal Men Expert Shirt Protect Sprey Deo (150 ml)",
       "image": "https://cdn-image.getir.com/market/product/d0beb1c1-beb6-4175-9f31-b2130ff1e931.jpg",
       "barcodes": [
         {
           "code": "3600522373278",
           "size": "150 ml",
           "type": "CUSTOM",
-          "variant": "Deodorant"
+          "variant": "Deo"
         }
       ],
       "shelf": "-",
@@ -144573,10 +144616,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "64771fb93dd1c1d349deaae9",
-      "name": "Vileda Yeşil Oluklu Sünger  (5'li)",
+      "name": "Vileda Yeşil Oluklu Sünger (5'li)",
       "category": "Genel",
       "brand": "Vileda",
-      "description": "Vileda Yeşil Oluklu Sünger  (5'li)",
+      "description": "Vileda Yeşil Oluklu Sünger (5'li)",
       "image": "https://cdn-image.getir.com/market/product/795df055-da83-48b1-93f8-5af6efc95e9d.jpg",
       "barcodes": [
         {
@@ -149029,10 +149072,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "65168872f3129bd84be583f3",
-      "name": "L'Oreal Paris Revitalift Gözenek Karşıtı Köpük Temizleyici (150 ml)",
+      "name": "L'Oréal Revitalift Clinical Köpük Temizleyici (150 ml)",
       "category": "Genel",
-      "brand": "L'Oreal",
-      "description": "L'Oreal Paris Revitalift Gözenek Karşıtı Köpük Temizleyici (150 ml)",
+      "brand": "L'Oréal",
+      "description": "L'Oréal Revitalift Clinical Köpük Temizleyici (150 ml)",
       "image": "https://cdn-image.getir.com/market/product/f862c121-fea7-43cd-a19d-4479b1990a73.jpg",
       "barcodes": [
         {
@@ -149326,15 +149369,15 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6526b2b60f735dae878fe0fb",
-      "name": "L'Oréal Paris Revitalift Clinical C Vitamini Serum Etkili Maske",
+      "name": "L'Oréal Paris C Vitamini Serum Kağıt Maske (26 g)",
       "category": "Genel",
       "brand": "L'Oréal",
-      "description": "L'Oréal Paris Revitalift Clinical C Vitamini Serum Etkili Maske",
+      "description": "L'Oréal Paris C Vitamini Serum Kağıt Maske (26 g)",
       "image": "https://cdn-image.getir.com/market/product/78f2908e-4722-4a30-915e-0081ecfdc73e.jpg",
       "barcodes": [
         {
           "code": "3600524070090",
-          "size": "",
+          "size": "26 g",
           "type": "CUSTOM",
           "variant": "Maske"
         }
@@ -150305,7 +150348,7 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "Apikoğlu",
       "description": "Apikoğlu Kurutulmuş Dana Füme Et (60 g)",
-      "image": "https://cdn-image.getir.com/market/product/0f8b4899-8571-4e68-b5e0-27fed35166d4.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261124105743169_d987b6ca-9c4a-4627-b96e-21999477ab31.jpg",
       "barcodes": [
         {
           "code": "8697420923297",
@@ -164616,17 +164659,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "66a255c189cfe1504e71f752",
-      "name": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 6.11 Ekstra Küllü Koyu Kumral (268 g)",
+      "name": "LP Excellence Cool Creme 6.11 Koyu Kumral Ekstra Küllü (268 g)",
       "category": "Genel",
-      "brand": "L’Oréal",
-      "description": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 6.11 Ekstra Küllü Koyu Kumral (268 g)",
+      "brand": "LP",
+      "description": "LP Excellence Cool Creme 6.11 Koyu Kumral Ekstra Küllü (268 g)",
       "image": "https://cdn-image.getir.com/market/product/9a5994d0-ee86-4814-9813-1374f3fafc26.png",
       "barcodes": [
         {
           "code": "3600524121952",
           "size": "268 g",
           "type": "CUSTOM",
-          "variant": "Kumral"
+          "variant": "Küllü"
         }
       ],
       "shelf": "-",
@@ -164635,17 +164678,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "66a255cb8e45a57d23e46326",
-      "name": "L’Oréal Paris Excellence Cool Creme 7.11 Ekstra Küllü Kumral (268 g)",
+      "name": "LP Excellence Cool Creme 7.11 Kumral Ekstra Küllü (268 g)",
       "category": "Genel",
-      "brand": "L’Oréal",
-      "description": "L’Oréal Paris Excellence Cool Creme 7.11 Ekstra Küllü Kumral (268 g)",
+      "brand": "LP",
+      "description": "LP Excellence Cool Creme 7.11 Kumral Ekstra Küllü (268 g)",
       "image": "https://cdn-image.getir.com/market/product/f1f624f1-3322-4b7e-853a-cdbb771f576e.png",
       "barcodes": [
         {
           "code": "3600524121969",
           "size": "268 g",
           "type": "CUSTOM",
-          "variant": "Kumral"
+          "variant": "Küllü"
         }
       ],
       "shelf": "-",
@@ -164654,10 +164697,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "66a255d4cc26cc8fddebd76a",
-      "name": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 5.11 Ekstra Küllü Açık Kahve (268 g)",
+      "name": "LP Excellence Cool Creme 5.11 Ekstra Küllü Açık Kahve (268 g)",
       "category": "İçecek",
-      "brand": "L’Oréal",
-      "description": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 5.11 Ekstra Küllü Açık Kahve (268 g)",
+      "brand": "LP",
+      "description": "LP Excellence Cool Creme 5.11 Ekstra Küllü Açık Kahve (268 g)",
       "image": "https://cdn-image.getir.com/market/product/724a2367-dc42-448e-a6b8-cede708f1d52.png",
       "barcodes": [
         {
@@ -164673,17 +164716,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "66a255db77468774e0b5950b",
-      "name": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 8.11 Ekstra Küllü Sarı (268 g)",
+      "name": "LP Excellence Cool Creme 8.11 Sarı Ekstra Küllü Boya (268 g)",
       "category": "Genel",
-      "brand": "L’Oréal",
-      "description": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 8.11 Ekstra Küllü Sarı (268 g)",
+      "brand": "LP",
+      "description": "LP Excellence Cool Creme 8.11 Sarı Ekstra Küllü Boya (268 g)",
       "image": "https://cdn-image.getir.com/market/product/4588f55d-d1b5-43ff-89bf-26983c119665.jpg",
       "barcodes": [
         {
           "code": "3600524121976",
           "size": "268 g",
           "type": "CUSTOM",
-          "variant": "Sarı"
+          "variant": "Boya"
         }
       ],
       "shelf": "-",
@@ -167153,6 +167196,31 @@ const PRODUCTS_DATA = {
       "stock": null
     },
     {
+      "id": "66f2a074ec1276f6fee7d164",
+      "name": "Humm Organik Vegan Zeytinli Grissini (55 g)",
+      "category": "Genel",
+      "brand": "Humm",
+      "description": "Humm Organik Vegan Zeytinli Grissini (55 g)",
+      "image": "https://cdn-image.getir.com/market/product/ae960dc3-3744-4fce-aad8-56fa39091019.jpg",
+      "barcodes": [
+        {
+          "code": "8680050318274",
+          "size": "55 g",
+          "type": "CUSTOM",
+          "variant": "Grissini"
+        },
+        {
+          "code": "8685111480129",
+          "size": "",
+          "type": "CUSTOM",
+          "variant": ""
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "66f2a9c8c9ebb06cfd2ee53a",
       "name": "Dr. Oetker İrmik Helvası Sade  (360 g)",
       "category": "Genel",
@@ -169576,15 +169644,15 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "67332280d29949b28d34b0e8",
-      "name": "Twix Karamelli Çıtır Rulo (22.5 g)",
+      "name": "Twix Karamelli Çıtır Rulo Gofret (22,5 g)",
       "category": "Genel",
       "brand": "Twix",
-      "description": "Twix Karamelli Çıtır Rulo (22.5 g)",
+      "description": "Twix Karamelli Çıtır Rulo Gofret (22,5 g)",
       "image": "https://cdn-image.getir.com/market/product/e12730f9-deaf-4dd3-9dcb-b545d7ccbbae.jpg",
       "barcodes": [
         {
           "code": "6221134013207",
-          "size": "22.5 g",
+          "size": "22,5 g",
           "type": "CUSTOM",
           "variant": "Rulo"
         }
@@ -169595,17 +169663,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6733228a4936f3df0834cac0",
-      "name": "Bounty Hindistan Cevizli Çıtır Rulo (23.4 g)",
+      "name": "Bounty Hindistan Crispy Rolls (23,4 g)",
       "category": "Genel",
       "brand": "Bounty",
-      "description": "Bounty Hindistan Cevizli Çıtır Rulo (23.4 g)",
+      "description": "Bounty Hindistan Crispy Rolls (23,4 g)",
       "image": "https://cdn-image.getir.com/market/product/9a952664-ffda-4d64-a509-1f238380fae8.jpg",
       "barcodes": [
         {
           "code": "6221134013320",
-          "size": "23.4 g",
+          "size": "23,4 g",
           "type": "CUSTOM",
-          "variant": "Rulo"
+          "variant": "Rolls"
         }
       ],
       "shelf": "-",
@@ -169614,15 +169682,15 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "673322947cc6729fb3229d71",
-      "name": "Milky Way Sütlü Çıtır Rulo (22.5 g)",
-      "category": "Süt Ürünleri",
+      "name": "Milky Way Çıtır Rulo Gofret (22,5 g)",
+      "category": "Genel",
       "brand": "Milky",
-      "description": "Milky Way Sütlü Çıtır Rulo (22.5 g)",
+      "description": "Milky Way Çıtır Rulo Gofret (22,5 g)",
       "image": "https://cdn-image.getir.com/market/product/ced11d3f-b9df-4559-8d41-ea9bd21a79ed.jpg",
       "barcodes": [
         {
           "code": "6221134013078",
-          "size": "22.5 g",
+          "size": "22,5 g",
           "type": "CUSTOM",
           "variant": "Rulo"
         }
@@ -171949,17 +172017,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "677bc52de75546c952234bfc",
-      "name": "Carte D'Or Classic Üçlü Çikolata (850 ml)",
+      "name": "Carte d'Or Classic Bitter Çikolata Beyaz Çikolata İsviçre Çikolatası (850 ml)",
       "category": "Genel",
       "brand": "Carte",
-      "description": "Carte D'Or Classic Üçlü Çikolata (850 ml)",
+      "description": "Carte d'Or Classic Bitter Çikolata Beyaz Çikolata İsviçre Çikolatası (850 ml)",
       "image": "https://cdn-image.getir.com/market/product/85d9cb0f-92d7-4b77-becb-61de67b35eb5.jpg",
       "barcodes": [
         {
           "code": "8683130096970",
           "size": "850 ml",
           "type": "CUSTOM",
-          "variant": "Üçlü"
+          "variant": "Çikolatası"
         }
       ],
       "shelf": "-",
@@ -172462,17 +172530,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "678e4d9e2187bfa6706d5543",
-      "name": "Carte D'Or Chunkies Brownie (430 ml)",
+      "name": "Carte d'Or Chunkies Çikolata & Brownie Parçalı Çikolatalı Dondurma (430 ml)",
       "category": "Genel",
       "brand": "Carte",
-      "description": "Carte D'Or Chunkies Brownie (430 ml)",
+      "description": "Carte d'Or Chunkies Çikolata & Brownie Parçalı Çikolatalı Dondurma (430 ml)",
       "image": "https://cdn-image.getir.com/market/product/2ff746e1-5663-4379-b1a4-d966ca74ae41.jpg",
       "barcodes": [
         {
           "code": "8683130096123",
           "size": "430 ml",
           "type": "CUSTOM",
-          "variant": "Brownie"
+          "variant": "Çikolatalı"
         }
       ],
       "shelf": "-",
@@ -172481,17 +172549,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "678e4dabe39e2a9b41b2cc80",
-      "name": "Carte D'Or Chunkies Cookie Dough (430 ml)",
+      "name": "Carte d'Or Chunkies Cookie Dough & Çikolata Parçalı Vanilyalı Dondurma (430 ml)",
       "category": "Genel",
       "brand": "Carte",
-      "description": "Carte D'Or Chunkies Cookie Dough (430 ml)",
+      "description": "Carte d'Or Chunkies Cookie Dough & Çikolata Parçalı Vanilyalı Dondurma (430 ml)",
       "image": "https://cdn-image.getir.com/market/product/4730c2ff-cff4-42bb-95f5-bb8d1b2f801e.jpg",
       "barcodes": [
         {
           "code": "8683130096130",
           "size": "430 ml",
           "type": "CUSTOM",
-          "variant": "Dough"
+          "variant": "Vanilyalı"
         }
       ],
       "shelf": "-",
@@ -172500,17 +172568,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "678e4db529037aebf4cc5d89",
-      "name": "Carte d'Or Chunkies Ballı Ceviz, Kurabiye ve Karamel (430 ml)",
+      "name": "Carte d'Or Chunkies Ballı Ceviz & Tarçınlı Kurabiye Parçalı Karamelli Dondurma (430 ml)",
       "category": "Genel",
       "brand": "Carte",
-      "description": "Carte d'Or Chunkies Ballı Ceviz, Kurabiye ve Karamel (430 ml)",
+      "description": "Carte d'Or Chunkies Ballı Ceviz & Tarçınlı Kurabiye Parçalı Karamelli Dondurma (430 ml)",
       "image": "https://cdn-image.getir.com/market/product/b12fb617-8a4c-4691-9930-f56f48f3eb36.jpg",
       "barcodes": [
         {
           "code": "8683130096116",
           "size": "430 ml",
           "type": "CUSTOM",
-          "variant": "Karamel"
+          "variant": "Karamelli"
         }
       ],
       "shelf": "-",
@@ -173703,17 +173771,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "67ab5a3ff052cad1b4060882",
-      "name": "Elseve Hydra Hyaluronic Nem Dolduran Şampuan  (300 ml)",
+      "name": "Elseve Hydra Hyaluronic Nem Şampuanı (300 ml)",
       "category": "Genel",
       "brand": "Elseve",
-      "description": "Elseve Hydra Hyaluronic Nem Dolduran Şampuan  (300 ml)",
+      "description": "Elseve Hydra Hyaluronic Nem Şampuanı (300 ml)",
       "image": "https://cdn-image.getir.com/market/product/fc10dc95-be1c-4d29-923b-b04ceaa3ee23.jpg",
       "barcodes": [
         {
           "code": "3600524223182",
           "size": "300 ml",
           "type": "CUSTOM",
-          "variant": "Dolduran"
+          "variant": "Şampuanı"
         }
       ],
       "shelf": "-",
@@ -175095,17 +175163,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "67ceab4611fb0e9878fc27f1",
-      "name": "Garnier Pimple Patch 22'li Sivilce Bandı / Hidrokolloid Bant / Akne Karşıtı 22li Bant (22 Adet)",
-      "category": "Genel",
+      "name": "Garnier Kusur Karşıtı Bant Pimple Patch (22 Adet)",
+      "category": "İçecek",
       "brand": "Garnier",
-      "description": "Garnier Pimple Patch 22'li Sivilce Bandı / Hidrokolloid Bant / Akne Karşıtı 22li Bant (22 Adet)",
+      "description": "Garnier Kusur Karşıtı Bant Pimple Patch (22 Adet)",
       "image": "https://cdn-image.getir.com/market/product/72935a40-1e69-4b65-82e5-1889ac80b3c7.png",
       "barcodes": [
         {
           "code": "8690595211459",
           "size": "22 Adet",
           "type": "CUSTOM",
-          "variant": "Bant"
+          "variant": "Patch"
         }
       ],
       "shelf": "-",
@@ -175979,10 +176047,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "67e398099ba7e09dae35223a",
-      "name": "Elseve Dream Long Kırık Uç Onarıcı Şampuan (300 ml)",
+      "name": "Elseve Dream Long Onarıcı Şampuan (300 ml)",
       "category": "Genel",
       "brand": "Elseve",
-      "description": "Elseve Dream Long Kırık Uç Onarıcı Şampuan (300 ml)",
+      "description": "Elseve Dream Long Onarıcı Şampuan (300 ml)",
       "image": "https://cdn-image.getir.com/market/product/194ca645-6c08-4f40-9b01-20966f3753ad.jpg",
       "barcodes": [
         {
@@ -177243,10 +177311,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "682498bb1a830584979dab11",
-      "name": "L'Oréal Paris Elseve Hydra [Hyaluronic] Nem Dolduran Saç Kremi (250 ml)",
+      "name": "L'Oréal Paris Elseve Hydra Nem Saç Kremi (250 ml)",
       "category": "Genel",
       "brand": "L'Oréal",
-      "description": "L'Oréal Paris Elseve Hydra [Hyaluronic] Nem Dolduran Saç Kremi (250 ml)",
+      "description": "L'Oréal Paris Elseve Hydra Nem Saç Kremi (250 ml)",
       "image": "https://cdn-image.getir.com/market/product/27333fdf-6717-428b-952b-27d58a0d6ec9.jpg",
       "barcodes": [
         {
@@ -177262,10 +177330,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "682498c5558d05869e39b685",
-      "name": "L'Oréal Paris Elseve Mucizevi Yağ Besleyici Saç Bakım Kremi (250 ml)",
+      "name": "L'Oréal Paris Elseve Mucizevi Yağ Saç Kremi (250 ml)",
       "category": "Genel",
       "brand": "L'Oréal",
-      "description": "L'Oréal Paris Elseve Mucizevi Yağ Besleyici Saç Bakım Kremi (250 ml)",
+      "description": "L'Oréal Paris Elseve Mucizevi Yağ Saç Kremi (250 ml)",
       "image": "https://cdn-image.getir.com/market/product/b962dd79-fda7-4233-b14b-c48eeed0ad29.jpg",
       "barcodes": [
         {
@@ -177281,17 +177349,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "682499c0686b91568b18c1ff",
-      "name": "Elseve Mucizevi Yağ Besleyici Bakım Şampuanı (300 ml)",
+      "name": "Elseve Mucizevi Yağ Besleyici Şampuan (300 ml)",
       "category": "Genel",
       "brand": "Elseve",
-      "description": "Elseve Mucizevi Yağ Besleyici Bakım Şampuanı (300 ml)",
+      "description": "Elseve Mucizevi Yağ Besleyici Şampuan (300 ml)",
       "image": "https://cdn-image.getir.com/market/product/7aa09f39-156c-4d65-94a0-b4c049dc14e1.jpg",
       "barcodes": [
         {
           "code": "3600524223304",
           "size": "300 ml",
           "type": "CUSTOM",
-          "variant": "Şampuanı"
+          "variant": "Besleyici"
         }
       ],
       "shelf": "-",
@@ -177300,17 +177368,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "682499cd13c4e8c2f7863e34",
-      "name": "Elseve Komple Direnç Dökülme Karşıtı Bakım Şampuanı (300 ml)",
+      "name": "Elseve Komple Direnç Dökülme Karşıtı Şampuan (300 ml)",
       "category": "Genel",
       "brand": "Elseve",
-      "description": "Elseve Komple Direnç Dökülme Karşıtı Bakım Şampuanı (300 ml)",
+      "description": "Elseve Komple Direnç Dökülme Karşıtı Şampuan (300 ml)",
       "image": "https://cdn-image.getir.com/market/product/e97a9656-b7de-42fa-aed4-9386aff9a3b6.jpg",
       "barcodes": [
         {
           "code": "3600524223175",
           "size": "300 ml",
           "type": "CUSTOM",
-          "variant": "Şampuanı"
+          "variant": "Karşıtı"
         }
       ],
       "shelf": "-",
@@ -177319,10 +177387,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "68249ae413c4e8c2f7863f8e",
-      "name": "L'Oreal Paris Elseve Dream Long Kolay Tarama Saç Bakım Kremi (250 ml)",
+      "name": "L'Oreal Paris Elseve Dream Long Saç Kremi (250 ml)",
       "category": "Genel",
       "brand": "L'Oreal",
-      "description": "L'Oreal Paris Elseve Dream Long Kolay Tarama Saç Bakım Kremi (250 ml)",
+      "description": "L'Oreal Paris Elseve Dream Long Saç Kremi (250 ml)",
       "image": "https://cdn-image.getir.com/market/product/cfc900a1-0a28-40de-bee2-3e983cda4be5.jpeg",
       "barcodes": [
         {
@@ -178376,17 +178444,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6874ac2717647fdd7865d86b",
-      "name": "L'Oréal Paris Elseve Mucizevi Yağ Besleyici Bakım Şampuanı (400 ml)",
+      "name": "L'Oréal Elseve Mucizevi Yağ Şampuan (400 ml)",
       "category": "Genel",
       "brand": "L'Oréal",
-      "description": "L'Oréal Paris Elseve Mucizevi Yağ Besleyici Bakım Şampuanı (400 ml)",
+      "description": "L'Oréal Elseve Mucizevi Yağ Şampuan (400 ml)",
       "image": "https://cdn-image.getir.com/market/product/b43890f7-c72c-4978-85d0-0022ba608ed0.jpg",
       "barcodes": [
         {
           "code": "3600524223274",
           "size": "400 ml",
           "type": "CUSTOM",
-          "variant": "Şampuanı"
+          "variant": "Mucizevi"
         }
       ],
       "shelf": "-",
@@ -178395,17 +178463,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6874ac40840bcbf646031521",
-      "name": "L'Oreal Paris Elseve Dream Long Kırık Uç Onarıcı Bakım Şampuanı (400 ml)",
+      "name": "L'Oreal Paris Elseve Dream Long Şampuan (400 ml)",
       "category": "Genel",
       "brand": "L'Oreal",
-      "description": "L'Oreal Paris Elseve Dream Long Kırık Uç Onarıcı Bakım Şampuanı (400 ml)",
+      "description": "L'Oreal Paris Elseve Dream Long Şampuan (400 ml)",
       "image": "https://cdn-image.getir.com/market/product/ebbdd66e-98f4-4585-83d3-ead2b5a42db4.jpg",
       "barcodes": [
         {
           "code": "3600524224363",
           "size": "400 ml",
           "type": "CUSTOM",
-          "variant": "Şampuanı"
+          "variant": "Long"
         }
       ],
       "shelf": "-",
@@ -182033,10 +182101,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "68e65bbf65a1d6ef69cc40d3",
-      "name": "Elseve Glycolic Gloss Parlaklık Veren Bakım Şampuanı (300 ml)",
+      "name": "Elseve Glycolic Gloss Parlaklık Şampuanı (300 ml)",
       "category": "Genel",
       "brand": "Elseve",
-      "description": "Elseve Glycolic Gloss Parlaklık Veren Bakım Şampuanı (300 ml)",
+      "description": "Elseve Glycolic Gloss Parlaklık Şampuanı (300 ml)",
       "image": "https://cdn-image.getir.com/market/product/17d98b6b-1924-4627-baa1-a41a767f0760.jpg",
       "barcodes": [
         {
@@ -182052,10 +182120,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "68e65bc807e1ace66fc69998",
-      "name": "Elseve Glycolic Gloss Parlaklık Veren Saç Bakım Kremi (250 ml)",
+      "name": "Elseve Glycolic Gloss Parlaklık Saç Kremi (250 ml)",
       "category": "Genel",
       "brand": "Elseve",
-      "description": "Elseve Glycolic Gloss Parlaklık Veren Saç Bakım Kremi (250 ml)",
+      "description": "Elseve Glycolic Gloss Parlaklık Saç Kremi (250 ml)",
       "image": "https://cdn-image.getir.com/market/product/95e4dc1b-0c57-40bb-9795-e0f8fd4fd141.jpg",
       "barcodes": [
         {
@@ -184323,7 +184391,7 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "Apitera",
       "description": "Apitera Zen Bal Propolis Zencefil (7'li)",
-      "image": "https://cdn-image.getir.com/market/product/ab191969-bd17-4d87-bd98-b62ae29dabed.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261127065624015_08026f79-9a04-4f5e-8d8e-b7333730bab4.jpg",
       "barcodes": [
         {
           "code": "8690998214606",
@@ -186737,10 +186805,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "69528f571f95548f54e4b29f",
-      "name": "Carte d'Or Chunkies Apple Crumble (430 ml)",
+      "name": "Carte d'Or Chunkies Apple Crumble Dondurma (430 ml)",
       "category": "Genel",
       "brand": "Carte",
-      "description": "Carte d'Or Chunkies Apple Crumble (430 ml)",
+      "description": "Carte d'Or Chunkies Apple Crumble Dondurma (430 ml)",
       "image": "https://cdn-image.getir.com/market/product/52ca66b5-1a34-4e62-80b4-9d03b150700b.jpg",
       "barcodes": [
         {
@@ -186984,17 +187052,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "695512bb195e04268e5f1157",
-      "name": "Carte d'Or Classic Sorbe Çilek Limon Karadut (850 ml)",
+      "name": "Carte d'Or Classic Çilek Limon Karadut Sorbe (850 ml)",
       "category": "Genel",
       "brand": "Carte",
-      "description": "Carte d'Or Classic Sorbe Çilek Limon Karadut (850 ml)",
+      "description": "Carte d'Or Classic Çilek Limon Karadut Sorbe (850 ml)",
       "image": "https://cdn-image.getir.com/market/product/865be0a6-a524-4e75-a233-322a17d0af64.jpg",
       "barcodes": [
         {
           "code": "8683130134016",
           "size": "850 ml",
           "type": "CUSTOM",
-          "variant": "Karadut"
+          "variant": "Sorbe"
         }
       ],
       "shelf": "-",
@@ -190387,6 +190455,25 @@ const PRODUCTS_DATA = {
           "size": "",
           "type": "CUSTOM",
           "variant": ""
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "69ae932a3a2b25f50b808daa",
+      "name": "Glade Çubuklu Oda Kokusu Pure Serenity (100 ml)",
+      "category": "İçecek",
+      "brand": "Glade",
+      "description": "Glade Çubuklu Oda Kokusu Pure Serenity (100 ml)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20260309093021179_19bae9be-236f-4740-a1da-0907514b8a77.jpeg",
+      "barcodes": [
+        {
+          "code": "8684623000252",
+          "size": "100 ml",
+          "type": "CUSTOM",
+          "variant": "Serenity"
         }
       ],
       "shelf": "-",
@@ -193790,6 +193877,25 @@ const PRODUCTS_DATA = {
       "stock": null
     },
     {
+      "id": "6a01d40f198aab6bd82e9a75",
+      "name": "Macromax Mercan Bulaşık Süngeri (3'lü)",
+      "category": "Genel",
+      "brand": "Macromax",
+      "description": "Macromax Mercan Bulaşık Süngeri (3'lü)",
+      "image": "https://cdn-image.getir.com/market/product/cb62ff16-f278-48f7-89ea-e4ae7c4c2555.jpg",
+      "barcodes": [
+        {
+          "code": "8681893008179",
+          "size": "3'lü",
+          "type": "CUSTOM",
+          "variant": "Süngeri"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6a01d663dcf6a8eec15eb40a",
       "name": "Hero Baby Plus Çilekli Yoğurtlu (120 g)",
       "category": "Süt Ürünleri",
@@ -194247,17 +194353,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6a06f6dc8971de924dc6425b",
-      "name": "Garnier Ambre Solaire SPF50 Nemlendirici Losyon (50 ml)",
+      "name": "Garnier Ambre Solaire Nem Losyonu SPF50 (50 ml)",
       "category": "Genel",
       "brand": "Garnier",
-      "description": "Garnier Ambre Solaire SPF50 Nemlendirici Losyon (50 ml)",
+      "description": "Garnier Ambre Solaire Nem Losyonu SPF50 (50 ml)",
       "image": "https://vsrm-cdn.erp.getirapi.com/docs/20260515103408272_garniere-ambre-solaire-on.jpg",
       "barcodes": [
         {
           "code": "3600542625081",
           "size": "50 ml",
           "type": "CUSTOM",
-          "variant": "Losyon"
+          "variant": "SPF50"
         }
       ],
       "shelf": "-",
@@ -195893,17 +195999,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6a3103bab80cc2189c05f07b",
-      "name": "Elseve Collagen Lifter Saç Spreyi (200 ml)",
+      "name": "Elseve Collagen Lifter Sprey (200 ml)",
       "category": "Genel",
       "brand": "Elseve",
-      "description": "Elseve Collagen Lifter Saç Spreyi (200 ml)",
+      "description": "Elseve Collagen Lifter Sprey (200 ml)",
       "image": "https://cdn-image.getir.com/market/product/99e250d5-ece3-48ba-8411-6680353c2aa3.jpg",
       "barcodes": [
         {
           "code": "3600524250232",
           "size": "200 ml",
           "type": "CUSTOM",
-          "variant": "Spreyi"
+          "variant": "Sprey"
         }
       ],
       "shelf": "-",
@@ -196523,13 +196629,19 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "Sensodyne",
       "description": "Sensodyne Klinik Onarım Beyazlatıcı Diş Macunu (75  ml)",
-      "image": "https://cdn-image.getir.com/market/product/49bba830-6c10-4dcb-bb75-d56532b55054.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20260904083315309_6a3a8a63d5903e9ba8cafb6a.jpg",
       "barcodes": [
         {
-          "code": "8681291341335",
+          "code": "5054563018496",
           "size": "75  ml",
           "type": "CUSTOM",
           "variant": "Beyazlatıcı"
+        },
+        {
+          "code": "8681291341335",
+          "size": "",
+          "type": "CUSTOM",
+          "variant": ""
         }
       ],
       "shelf": "-",
@@ -196943,10 +197055,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6a3ce392fdefb038cb10a7a2",
-      "name": "Garnier C Vitamini Sorbet Nemlendirici Yüz Kremi (85 ml)",
+      "name": "Garnier C Vitamini Sorbet Yüz Kremi (85 ml)",
       "category": "Genel",
       "brand": "Garnier",
-      "description": "Garnier C Vitamini Sorbet Nemlendirici Yüz Kremi (85 ml)",
+      "description": "Garnier C Vitamini Sorbet Yüz Kremi (85 ml)",
       "image": "https://cdn-image.getir.com/market/product/dc7eaeae-2c85-4bef-9de1-833f83bedc0d.jpg",
       "barcodes": [
         {
@@ -201126,6 +201238,25 @@ const PRODUCTS_DATA = {
       "stock": null
     },
     {
+      "id": "6ac5f517797eb878ad9e2da5",
+      "name": "Eti Petito Pops Bol Sütlü 16 g (Eti Petito Pops Bol Sütlü 16 g)",
+      "category": "Süt Ürünleri",
+      "brand": "Eti",
+      "description": "Eti Petito Pops Bol Sütlü 16 g (Eti Petito Pops Bol Sütlü 16 g)",
+      "image": "https://cdn-image.getir.com/market/product/94ad19cd-5066-4a0c-9428-f4044b87e38f.jpg",
+      "barcodes": [
+        {
+          "code": "8690526479187",
+          "size": "Eti Petito Pops Bol Sütlü 16 g",
+          "type": "CUSTOM",
+          "variant": "Sütlü"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6ac5fadd797eb878ad9e34f0",
       "name": "Nutmaster Yer Fıstığı Ezmesi %92 (60 g)",
       "category": "Genel",
@@ -201525,6 +201656,25 @@ const PRODUCTS_DATA = {
       "stock": null
     },
     {
+      "id": "6accf01cf7248137aabbd61a",
+      "name": "Wefood Karnıyarık Otu Tozu Çilekli (90 g)",
+      "category": "Genel",
+      "brand": "Wefood",
+      "description": "Wefood Karnıyarık Otu Tozu Çilekli (90 g)",
+      "image": "https://cdn-image.getir.com/market/product/ac8f419d-2567-450a-933c-aadccd650194.jpg",
+      "barcodes": [
+        {
+          "code": "8683347037872",
+          "size": "90 g",
+          "type": "CUSTOM",
+          "variant": "Çilekli"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6ad0709e88e391389d9fbcf1",
       "name": "Tellioğlu Çok Amaçlı Un (1 kg)",
       "category": "Genel",
@@ -201716,10 +201866,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6ad2154c28217b3460b4a0ad",
-      "name": "L'Oréal Paris Revitalift PDRN+ Serum (30 ml)",
+      "name": "L'Oréal Revitalift Filler PDRN+ Serum (30 ml)",
       "category": "Genel",
       "brand": "L'Oréal",
-      "description": "L'Oréal Paris Revitalift PDRN+ Serum (30 ml)",
+      "description": "L'Oréal Revitalift Filler PDRN+ Serum (30 ml)",
       "image": "https://cdn-image.getir.com/market/product/a92707e8-3b48-4a64-9b6f-036f806ac432.jpg",
       "barcodes": [
         {
@@ -201753,18 +201903,75 @@ const PRODUCTS_DATA = {
       "stock": null
     },
     {
+      "id": "6ad226f4f589dd2bc29654d9",
+      "name": "İkram Fındıklı Kremalı Bisküvi (99 g)",
+      "category": "Genel",
+      "brand": "İkram",
+      "description": "İkram Fındıklı Kremalı Bisküvi (99 g)",
+      "image": "https://cdn-image.getir.com/market/product/627eb3b3-8887-4039-bb5a-b880fcb48dd4.jpg",
+      "barcodes": [
+        {
+          "code": "8690504107101",
+          "size": "99 g",
+          "type": "CUSTOM",
+          "variant": "Kremalı"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6ad22811fea309d5ba748c0a",
+      "name": "Krispi Acılı Çubuk Kraker (50 g)",
+      "category": "Genel",
+      "brand": "Krispi",
+      "description": "Krispi Acılı Çubuk Kraker (50 g)",
+      "image": "https://cdn-image.getir.com/market/product/475f2e54-5b94-48d3-ae91-62379a812897.jpg",
+      "barcodes": [
+        {
+          "code": "8690504107538",
+          "size": "50 g",
+          "type": "CUSTOM",
+          "variant": "Çubuk"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6ad228253ca2817e0d14492a",
+      "name": "İkram Sütlü Çikolatalı Bisküvi (99 g)",
+      "category": "Süt Ürünleri",
+      "brand": "İkram",
+      "description": "İkram Sütlü Çikolatalı Bisküvi (99 g)",
+      "image": "https://cdn-image.getir.com/market/product/ec1cbf1c-c0c4-4f5b-b75e-dce147e4eaed.jpg",
+      "barcodes": [
+        {
+          "code": "8690504107125",
+          "size": "99 g",
+          "type": "CUSTOM",
+          "variant": "Çikolatalı"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6ad234f0305761eb61950d78",
-      "name": "L'Oréal Paris Glotion 901 Fair Glow (40 ml)",
+      "name": "L'Oréal Paris Glotion 901 Fair Glow Işıltı (40 ml)",
       "category": "Genel",
       "brand": "L'Oréal",
-      "description": "L'Oréal Paris Glotion 901 Fair Glow (40 ml)",
+      "description": "L'Oréal Paris Glotion 901 Fair Glow Işıltı (40 ml)",
       "image": "https://cdn-image.getir.com/market/product/cd41849e-7ef6-46e3-bf67-8d4fea648445.jpg",
       "barcodes": [
         {
           "code": "3600524150556",
           "size": "40 ml",
           "type": "CUSTOM",
-          "variant": "Glow"
+          "variant": "Işıltı"
         }
       ],
       "shelf": "-",
@@ -201773,10 +201980,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6ad23501bd94743e62d457ea",
-      "name": "Maybelline Lifter Liner 05 On It (1 Adet)",
+      "name": "Maybelline New York Lifter Liner Dudak Kalemi 05 On It (1 Adet)",
       "category": "Genel",
       "brand": "Maybelline",
-      "description": "Maybelline Lifter Liner 05 On It (1 Adet)",
+      "description": "Maybelline New York Lifter Liner Dudak Kalemi 05 On It (1 Adet)",
       "image": "https://cdn-image.getir.com/market/product/4e3d1403-54e4-42ac-a502-83738a001bf6.jpg",
       "barcodes": [
         {
@@ -201792,10 +201999,10 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6ad2362015e0423edd309d04",
-      "name": "Maybelline Lasting Drama Göz Kalemi (1 Adet)",
-      "category": "Genel",
+      "name": "Maybelline New York Lasting Drama Brown Sugar Göz Kalemi (1 Adet)",
+      "category": "İçecek",
       "brand": "Maybelline",
-      "description": "Maybelline Lasting Drama Göz Kalemi (1 Adet)",
+      "description": "Maybelline New York Lasting Drama Brown Sugar Göz Kalemi (1 Adet)",
       "image": "https://cdn-image.getir.com/market/product/036599cf-a9b1-4b12-964f-65676117bc73.jpg",
       "barcodes": [
         {
@@ -201811,17 +202018,17 @@ const PRODUCTS_DATA = {
     },
     {
       "id": "6ad23635b84540c001ee3b4e",
-      "name": "L'Oréal Paris Lumi Likit Allık 630 (1 Adet)",
+      "name": "L'Oréal Lumi Blush Likit Allık 630 Glowy True Rose (1 Adet)",
       "category": "Genel",
       "brand": "L'Oréal",
-      "description": "L'Oréal Paris Lumi Likit Allık 630 (1 Adet)",
+      "description": "L'Oréal Lumi Blush Likit Allık 630 Glowy True Rose (1 Adet)",
       "image": "https://cdn-image.getir.com/market/product/56212fae-4119-46d7-8392-667e89d74a11.jpg",
       "barcodes": [
         {
           "code": "30188532",
           "size": "1 Adet",
           "type": "CUSTOM",
-          "variant": "Allık"
+          "variant": "Rose"
         }
       ],
       "shelf": "-",
@@ -201905,6 +202112,25 @@ const PRODUCTS_DATA = {
       "stock": null
     },
     {
+      "id": "6ad758f42776215c7ae04b0c",
+      "name": "Analizli Salatalık Paket (800 g)",
+      "category": "Genel",
+      "brand": "Analizli",
+      "description": "Analizli Salatalık Paket (800 g)",
+      "image": "https://cdn-image.getir.com/market/product/eac27cad-f8f0-4a08-984c-d55e68ede59d.jpg",
+      "barcodes": [
+        {
+          "code": "8683642569283",
+          "size": "800 g",
+          "type": "CUSTOM",
+          "variant": "Paket"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6ad867ab493977211b5b2084",
       "name": "Fellas Çikolata Kaplı Fındıklı Yüksek Protein Bar (40 g)",
       "category": "Genel",
@@ -201974,6 +202200,25 @@ const PRODUCTS_DATA = {
           "size": "500 ml",
           "type": "CUSTOM",
           "variant": "Sıvı"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6ad8c8ef5ef06fe27e43b418",
+      "name": "Ice Break Protein Latte (375 ml)",
+      "category": "Genel",
+      "brand": "Ice",
+      "description": "Ice Break Protein Latte (375 ml)",
+      "image": "https://cdn-image.getir.com/market/product/31cdfaa9-8b70-4183-aa81-a2d7ac8cbbff.jpg",
+      "barcodes": [
+        {
+          "code": "8692971436272",
+          "size": "375 ml",
+          "type": "CUSTOM",
+          "variant": "Latte"
         }
       ],
       "shelf": "-",
@@ -202095,6 +202340,82 @@ const PRODUCTS_DATA = {
       "stock": null
     },
     {
+      "id": "6ae86180e7705fed3dc9ea27",
+      "name": "Pantene Pro-V Glowtox Şampuan (400 ml)",
+      "category": "Genel",
+      "brand": "Pantene",
+      "description": "Pantene Pro-V Glowtox Şampuan (400 ml)",
+      "image": "https://cdn-image.getir.com/market/product/386f04a4-9c7e-42d6-a830-7905f0d2e761.jpg",
+      "barcodes": [
+        {
+          "code": "8006530423557",
+          "size": "400 ml",
+          "type": "CUSTOM",
+          "variant": "Glowtox"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6ae8618c385b2e6bd8f5ed38",
+      "name": "Pantene Pro-V Glowtox Saç Kremi (275 ml)",
+      "category": "Genel",
+      "brand": "Pantene",
+      "description": "Pantene Pro-V Glowtox Saç Kremi (275 ml)",
+      "image": "https://cdn-image.getir.com/market/product/52f7e3c1-dbcf-4a71-9147-7c9e6be17251.jpg",
+      "barcodes": [
+        {
+          "code": "8006530423458",
+          "size": "275 ml",
+          "type": "CUSTOM",
+          "variant": "Kremi"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6ae861a13476a07fa4ceda59",
+      "name": "Pantene Pro-V Glowtox Saç Bakım Yağı (100 ml)",
+      "category": "Genel",
+      "brand": "Pantene",
+      "description": "Pantene Pro-V Glowtox Saç Bakım Yağı (100 ml)",
+      "image": "https://cdn-image.getir.com/market/product/dceeab09-8ea4-4786-a841-4ab99e8c83ea.jpg",
+      "barcodes": [
+        {
+          "code": "8006530423700",
+          "size": "100 ml",
+          "type": "CUSTOM",
+          "variant": "Yağı"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6ae89c18ac46fe303a965d31",
+      "name": "Pantene Pro-V Glowtox Saç Spreyi (200 ml)",
+      "category": "Genel",
+      "brand": "Pantene",
+      "description": "Pantene Pro-V Glowtox Saç Spreyi (200 ml)",
+      "image": "https://cdn-image.getir.com/market/product/ba78dd65-789b-4b0f-9e9a-3c95a6550570.jpg",
+      "barcodes": [
+        {
+          "code": "8006530423632",
+          "size": "200 ml",
+          "type": "CUSTOM",
+          "variant": "Spreyi"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6ae982f4385b2e6bd8f6fd9a",
       "name": "Palmolive Aroma Sensations Sıvı Sabun (500 ml)",
       "category": "Genel",
@@ -202176,7 +202497,7 @@ const PRODUCTS_DATA = {
       "category": "Genel",
       "brand": "Unadam",
       "description": "Unadam Pro Tortilla Yüksek Proteinli (420 g)",
-      "image": "https://cdn-image.getir.com/market/product/7b62ac90-8c5e-46dd-a76f-055883e48304.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261105065515165_67b5884d-9d71-4b9b-b497-16bac48ab0c0.jpg",
       "barcodes": [
         {
           "code": "8684917612529",
@@ -202208,6 +202529,44 @@ const PRODUCTS_DATA = {
           "size": "200 ml",
           "type": "CUSTOM",
           "variant": "Karışık"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6aec61bb75736bdcc6f5ffaa",
+      "name": "Funzi Fıstık Ezmesi Dolgulu Kraker (204 g)",
+      "category": "Genel",
+      "brand": "Funzi",
+      "description": "Funzi Fıstık Ezmesi Dolgulu Kraker (204 g)",
+      "image": "https://cdn-image.getir.com/market/product/ae208e51-ecde-4260-84db-00a7f0459d24.jpg",
+      "barcodes": [
+        {
+          "code": "8684641551224",
+          "size": "204 g",
+          "type": "CUSTOM",
+          "variant": "Dolgulu"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6aec62e751ae46b232ea1bc1",
+      "name": "Bebeto Super Belt Ekşi Elma (180 g)",
+      "category": "İçecek",
+      "brand": "Bebeto",
+      "description": "Bebeto Super Belt Ekşi Elma (180 g)",
+      "image": "https://cdn-image.getir.com/market/product/dfe22404-6c2f-49dc-ae6d-66d21c339fab.jpg",
+      "barcodes": [
+        {
+          "code": "8690146125310",
+          "size": "180 g",
+          "type": "CUSTOM",
+          "variant": "Elma"
         }
       ],
       "shelf": "-",
@@ -202272,6 +202631,145 @@ const PRODUCTS_DATA = {
       "stock": null
     },
     {
+      "id": "6af186e8cde8717be997f8cf",
+      "name": "CAILLER Joy Çikolata (6 x 10,1 g)",
+      "category": "Genel",
+      "brand": "CAILLER",
+      "description": "CAILLER Joy Çikolata (6 x 10,1 g)",
+      "image": "https://cdn-image.getir.com/market/product/7070f381-373a-41a6-9bf0-875759045d6b.jpg",
+      "barcodes": [
+        {
+          "code": "8445292500685",
+          "size": "6 x 10,1 g",
+          "type": "CUSTOM",
+          "variant": "Joy"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6af1d0d2654e8de5a416de17",
+      "name": "Eti Burçak Mevsim Yeşillikli Tahıl Cipsi (110 g)",
+      "category": "Genel",
+      "brand": "Eti",
+      "description": "Eti Burçak Mevsim Yeşillikli Tahıl Cipsi (110 g)",
+      "image": "https://cdn-image.getir.com/market/product/3899049a-10ff-4714-a9b0-136cab8ae0d1.jpg",
+      "barcodes": [
+        {
+          "code": "8690526566399",
+          "size": "110 g",
+          "type": "CUSTOM",
+          "variant": "Cipsi"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6af318dce9e483770eef3cb8",
+      "name": "Mr.Waffle Karamel Dolgulu Waffle (156 g)",
+      "category": "Genel",
+      "brand": "Mr.Waffle",
+      "description": "Mr.Waffle Karamel Dolgulu Waffle (156 g)",
+      "image": "https://cdn-image.getir.com/market/product/85c759f4-785c-4a30-9e62-f2661bcd78c1.jpg",
+      "barcodes": [
+        {
+          "code": "8682549778330",
+          "size": "156 g",
+          "type": "CUSTOM",
+          "variant": "Waffle"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6af421c3d086d91f109dc237",
+      "name": "Eti Hoşbeş Portakal Aromalı Gofret (142 g)",
+      "category": "Genel",
+      "brand": "Eti",
+      "description": "Eti Hoşbeş Portakal Aromalı Gofret (142 g)",
+      "image": "https://cdn-image.getir.com/market/product/0281ecf6-aa78-49d4-9122-5bb1d0bb8597.jpg",
+      "barcodes": [
+        {
+          "code": "8690526854274",
+          "size": "142 g",
+          "type": "CUSTOM",
+          "variant": "Aromalı"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6af42c408e33cc3b82c33c74",
+      "name": "Eti Yer Fıstığı Ezmeli Çikolata (75 g)",
+      "category": "Genel",
+      "brand": "Eti",
+      "description": "Eti Yer Fıstığı Ezmeli Çikolata (75 g)",
+      "image": "https://cdn-image.getir.com/market/product/1a54d5f7-ec5b-43c0-b4cf-be12ab867905.jpg",
+      "barcodes": [
+        {
+          "code": "8690526365664",
+          "size": "75 g",
+          "type": "CUSTOM",
+          "variant": "Ezmeli"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6af42e9aca85e18dfffc18fb",
+      "name": "Eti Tuzlu Karamelli Sütlü Çikolata (78 g)",
+      "category": "Süt Ürünleri",
+      "brand": "Eti",
+      "description": "Eti Tuzlu Karamelli Sütlü Çikolata (78 g)",
+      "image": "https://cdn-image.getir.com/market/product/ce2f3bc4-25b9-4510-913f-900a9c922661.jpg",
+      "barcodes": [
+        {
+          "code": "8690526672540",
+          "size": "78 g",
+          "type": "CUSTOM",
+          "variant": "Sütlü"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6af43caa5fcefbd287223b0f",
+      "name": "Route Tombala (16 Kart)",
+      "category": "Genel",
+      "brand": "Route",
+      "description": "Route Tombala (16 Kart)",
+      "image": "https://cdn-image.getir.com/market/product/f46f9c1d-09d3-4fa1-9932-aade82f7093f.jpg",
+      "barcodes": [
+        {
+          "code": "8683758960066",
+          "size": "16 Kart",
+          "type": "CUSTOM",
+          "variant": "Tombala"
+        },
+        {
+          "code": "8683758960363",
+          "size": "",
+          "type": "CUSTOM",
+          "variant": ""
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6af5aa4a787cef30bc56e2f1",
       "name": "Torku Labne (400 g)",
       "category": "Genel",
@@ -202303,6 +202801,25 @@ const PRODUCTS_DATA = {
           "size": "600 g",
           "type": "CUSTOM",
           "variant": "Kaşar"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6afeb13894169db68891f924",
+      "name": "Kit Kat Chunky Salted Caramel (38 g)",
+      "category": "Genel",
+      "brand": "Kit",
+      "description": "Kit Kat Chunky Salted Caramel (38 g)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261119082011519_26189c64-00e3-4d4c-8e7f-44a8d6ecb8df.jpg",
+      "barcodes": [
+        {
+          "code": "8690632771458",
+          "size": "38 g",
+          "type": "CUSTOM",
+          "variant": "Caramel"
         }
       ],
       "shelf": "-",
