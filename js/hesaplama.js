@@ -70,6 +70,8 @@
         kilit: '<rect x="4.5" y="9" width="11" height="8.5" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/>',
         tamam: '<path d="m5 10.5 3.5 3.5L15 7"/>',
         karistir: '<path d="M3 6h3.5l7 8H17M3 14h3.5l2-2.3M11.5 8.3l2-2.3H17"/><path d="m15 4 2 2-2 2M15 12l2 2-2 2"/>',
+        cikar: '<circle cx="8" cy="7" r="3"/><path d="M2.5 17c.7-3 2.9-4.5 5.5-4.5s4.8 1.5 5.5 4.5M13.5 9.5h5"/>',
+        alt: '<path d="M5 3.5v6.5a3 3 0 0 0 3 3h7.5"/><path d="m12.5 10 3 3-3 3"/>',
         not: '<circle cx="10" cy="8" r="4.5"/><path d="m7.5 11.8-1.2 5.2L10 15.3l3.7 1.7-1.2-5.2"/>',
         yukari: '<path d="m5 12.5 5-5 5 5"/>',
         asagi: '<path d="m5 7.5 5 5 5-5"/>',
@@ -99,6 +101,7 @@
         fiyatArac: 'moto',
         fiyatKopya: false,     // Ayarlar: Arabalıya kopyala modu
         acik: {},              // kurye id → başka hesap satırı açık mı
+        acikB: {},             // kurye id → "başkası attı" bölmesi açık mı
         eksikYukleniyor: false,
         eksikYukMetin: '',
         eksikHata: '',
@@ -346,18 +349,31 @@
         var not = (s.not && notListesi().indexOf(s.not) !== -1) ? s.not : k.not;
         var tablo = nesne(nesne(kayit.fiyat[arac])[not]);
 
-        var paket = 0, paketTutar = 0, digerToplam = 0;
+        /* Başkası attı: kuryenin hesabından başka birinin (çoğu zaman depodan
+           biri) attığı paketler kuryenin toplamından düşülür. */
+        var baskasi = baskasiListesi(s);
+        var paket = 0, paketTutar = 0, digerToplam = 0, dusToplam = 0, dusTutar = 0;
         var satirlar = gorunenTurler().map(function (t) {
             var kendi = k.say[t.k] || 0;
             var diger = Math.max(0, Math.round(num(nesne(s.diger)[t.k])));
             var ek = Math.round(num(nesne(s.ek)[t.k]));
-            var toplam = Math.max(0, kendi + ek) + diger;
+            var hesap = Math.max(0, kendi + ek) + diger;
+            var istenen = baskasi.reduce(function (t2, b) { return t2 + baskasiSayi(b, t.k); }, 0);
+            var dus = Math.min(hesap, istenen);
+            var toplam = hesap - dus;
             digerToplam += diger;
             var fiyat = num(tablo[t.k]);
             var tutar = toplam * fiyat;
             paket += toplam;
             paketTutar += tutar;
-            return { t: t, kendi: kendi, diger: diger, ek: ek, toplam: toplam, fiyat: fiyat, tutar: tutar };
+            dusToplam += dus;
+            dusTutar += dus * fiyat;
+            return { t: t, kendi: kendi, diger: diger, ek: ek, dus: dus, toplam: toplam, fiyat: fiyat, tutar: tutar };
+        });
+        var kisiler = baskasi.map(function (b) {
+            var p2 = 0, t3 = 0;
+            satirlar.forEach(function (r) { var n = baskasiSayi(b, r.t.k); p2 += n; t3 += n * r.fiyat; });
+            return { ad: String(b.ad || '').trim(), paket: p2, tutar: t3 };
         });
 
         var g10 = Math.round(k.km * 10) / 10;
@@ -375,6 +391,7 @@
         var eksikDus = ek && ek.islendi ? eksik : 0;
         return {
             arac: arac, not: not, yukseltildi: !!(s.not && s.not !== k.not && not === s.not), diger: digerToplam,
+            dus: dusToplam, dusTutar: dusTutar, kisiler: kisiler,
             satirlar: satirlar, paket: paket, paketTutar: paketTutar,
             g10: g10, kmDestek: kmDestek, elleKm: elleKm, km: km, kmFiyat: kmFiyat, kmTutar: kmTutar,
             avanslar: avanslar, avans: avans, brut: brut,
@@ -384,6 +401,17 @@
     }
 
     function anaKuryeler(veri) { return veri.kuryeler; }
+
+    function baskasiListesi(s) { return Array.isArray(s && s.baskasi) ? s.baskasi.filter(function (b) { return b && typeof b === 'object'; }) : []; }
+    function baskasiSayi(b, tur) { return Math.max(0, Math.round(num(nesne(b && b.say)[tur]))); }
+    /* Boş kalan kişi (ad yok, sayı yok) kayıtta durmaz */
+    function baskasiDolu(b) { return !!String(b.ad || '').trim() || Object.keys(nesne(b.say)).some(function (t) { return baskasiSayi(b, t) > 0; }); }
+    function baskasiTemizle(id) {
+        var s = kuryeAyi(id, false);
+        if (!Array.isArray(s.baskasi)) return;
+        s.baskasi = s.baskasi.filter(baskasiDolu);
+        if (!s.baskasi.length) delete s.baskasi;
+    }
 
     // ------------------------------------------------------------------
     // Eksik ürünler (Excel'den; yalnız bu cihazda)
@@ -587,10 +615,14 @@
         var arac = ARACLAR.filter(function (a) { return a.k === h.arac; })[0];
         /* Başka hesap satırı: elle açılır, sayı girilmişse kendiliğinden açık */
         var acik = d.acik[k.id] != null ? d.acik[k.id] : h.diger > 0;
+        /* Başkası attı bölmesi: kişi girilmişse kendiliğinden açık */
+        var bListe = baskasiListesi(s);
+        var bAcik = d.acikB[k.id] != null ? d.acikB[k.id] : bListe.some(baskasiDolu);
         var kurye = '<td class="hs-t__kurye"><div class="hs-kurye">' + foto +
             '<div class="hs-kurye__ad"><strong title="' + kacir(k.ad) + '">' + kacir(k.ad) + '</strong><span class="hs-kurye__araclar">' +
                 '<button type="button" class="hs-mini" data-arac-degis title="' + arac.ad + ' · değiştirmek için dokun" aria-label="Araç: ' + arac.ad + '">' + ikon(arac.ikon) + '</button>' +
                 '<button type="button" class="hs-mini' + (acik || h.diger ? ' is-on' : '') + '" data-diger-ac aria-pressed="' + acik + '" title="Başka hesaptan çıkan paketler" aria-label="Başka hesap">' + ikon('karistir') + (!acik && h.diger ? '<b>' + adet(h.diger) + '</b>' : '') + '</button>' +
+                '<button type="button" class="hs-mini hs-mini--dus' + (bAcik || h.dus ? ' is-on' : '') + '" data-baskasi-ac aria-pressed="' + bAcik + '" title="Bu hesaptan başkasının attığı paketler" aria-label="Başkası attı">' + ikon('cikar') + (!bAcik && h.dus ? '<b>−' + adet(h.dus) + '</b>' : '') + '</button>' +
             '</span></div></div></td>';
 
         var hucreler = h.satirlar.map(function (r) {
@@ -599,7 +631,8 @@
             var baslik = (r.t.alan ? 'Panel ' + adet(r.kendi) : 'Panel vermiyor') + (elle ? ' · elle ' + (r.ek > 0 ? '+' : '') + r.ek : '');
             return '<td><div class="hs-hucre">' +
                 '<input class="hs-sayi' + (elle ? ' is-elle' : '') + '" type="text" inputmode="numeric" data-say="' + r.t.k + '" value="' + (kendi || (r.t.alan ? 0 : '')) + '" placeholder="–" title="' + kacir(baslik) + '" aria-label="' + kacir(k.ad + ' ' + r.t.ad) + '">' +
-                '<small data-o="f-' + r.t.k + '">' + fiyatYazi(r.fiyat) + '</small>' +
+                '<small><span data-o="f-' + r.t.k + '">' + fiyatYazi(r.fiyat) + '</span>' +
+                    '<em class="hs-dus-not" data-o="d-' + r.t.k + '" title="Başkasının attığı, toplamdan düşüldü"' + (r.dus ? '' : ' hidden') + '>−' + adet(r.dus) + '</em></small>' +
                 (acik ? '<label class="hs-diger" title="Başka hesaptan çıkan ' + kacir(r.t.ad) + '">' + ikon('karistir') +
                     '<input class="hs-sayi hs-sayi--diger" type="text" inputmode="numeric" data-diger="' + r.t.k + '" value="' + (r.diger || '') + '" placeholder="–" aria-label="' + kacir(k.ad + ' başka hesap ' + r.t.ad) + '"></label>' : '') +
                 '</div></td>';
@@ -620,7 +653,8 @@
             (h.avans ? '−' + para(h.avans) : ikon('arti')) + '</button>' +
             '<small>' + (h.avanslar.length > 1 ? h.avanslar.length + ' avans' : '&nbsp;') + '</small></div></td>';
 
-        var toplam = '<td class="hs-t__toplam"><div class="hs-hucre"><strong data-o="net">' + para(h.net) + '</strong><small data-o="paket">' + adet(h.paket) + ' paket</small></div></td>';
+        var toplam = '<td class="hs-t__toplam"><div class="hs-hucre"><strong data-o="net">' + para(h.net) + '</strong><small data-o="paket">' + adet(h.paket) + ' paket</small>' +
+            '<small class="hs-dus-ozet" data-o="dus"' + (h.dus ? '' : ' hidden') + '>' + dusOzet(h) + '</small></div></td>';
 
         var notlar = notListesi();
         var i = h.not ? notlar.indexOf(h.not) : notlar.length;
@@ -630,7 +664,37 @@
             '<button type="button" class="hs-ok" data-not-yon="1" aria-label="Notu düşür"' + (!h.not || i >= notlar.length - 1 ? ' disabled' : '') + '>' + ikon('asagi') + '</button>' +
             '</div></td>';
 
-        return '<tr data-id="' + kacir(k.id) + '">' + kurye + hucreler + km + eksik + avans + toplam + not + '</tr>';
+        return '<tr data-id="' + kacir(k.id) + '"' + (bAcik ? ' class="has-bolme"' : '') + '>' + kurye + hucreler + km + eksik + avans + toplam + not + '</tr>' +
+            (bAcik ? bolmeHtml(k, h, bListe.length ? bListe : [{ ad: '', say: {} }]) : '');
+    }
+
+    function dusOzet(h) { return '−' + adet(h.dus) + ' paket başkası attı'; }
+
+    /* Kuryenin altında açılan "başkası attı" satırları: kişi başına bir satır */
+    function bolmeHtml(k, h, liste) {
+        return liste.map(function (b, i) {
+            var kisi = h.kisiler[i] || { paket: 0, tutar: 0 };
+            var son = i === liste.length - 1;
+            var hucreler = h.satirlar.map(function (r) {
+                var n = baskasiSayi(b, r.t.k);
+                return '<td><div class="hs-hucre"><label class="hs-dus-kutu" title="' + kacir(r.t.ad) + ' · ' + kacir(k.ad) + '\'ın toplamından düşülür">' +
+                    '<span aria-hidden="true">−</span><input class="hs-sayi hs-sayi--dus" type="text" inputmode="numeric" data-b-say="' + r.t.k + '" value="' + (n || '') + '" placeholder="–" aria-label="' + kacir((b.ad || 'Başkası') + ' ' + r.t.ad) + '"></label></div></td>';
+            }).join('');
+            return '<tr class="hs-t__bolme' + (son ? ' is-son' : '') + '" data-bolme="' + kacir(k.id) + '" data-i="' + i + '">' +
+                '<td class="hs-t__kurye"><div class="hs-bolme-kim">' +
+                    '<span class="hs-bolme-ok">' + ikon('alt') + '</span>' +
+                    '<div class="hs-bolme-kim__ic">' +
+                        '<small>' + (i === 0 ? 'Bu hesaptan başkası attı' : 'Bir kişi daha') + '</small>' +
+                        '<input class="hs-bolme-ad" type="text" data-b-ad value="' + kacir(b.ad || '') + '" placeholder="Kim attı? Adını yaz" maxlength="40" autocomplete="off" aria-label="' + kacir(k.ad) + ' hesabından atan kişi">' +
+                        (son ? '<button type="button" class="hs-bolme-ekle" data-b-ekle>' + ikon('arti') + '<span>Kişi ekle</span></button>' : '') +
+                    '</div>' +
+                    '<button type="button" class="hs-mini hs-bolme-sil" data-b-sil title="Bu kişiyi kaldır" aria-label="Kaldır">' + ikon('carpi') + '</button>' +
+                '</div></td>' + hucreler +
+                '<td></td><td></td><td></td>' +
+                '<td class="hs-t__toplam"><div class="hs-hucre"><strong class="hs-bolme-tutar" data-o="b-tutar">' + (kisi.paket ? '−' + para(kisi.tutar) : '–') + '</strong>' +
+                    '<small data-o="b-paket">' + (kisi.paket ? adet(kisi.paket) + ' paket ' + kacir(kisi.ad || 'başkası') : 'kuryeden düşülür') + '</small></div></td>' +
+                '<td></td></tr>';
+        }).join('');
     }
 
     function altCiz() {
@@ -638,14 +702,14 @@
         var ayak = el('hsListe').querySelector('tfoot');
         if (!v || !ayak) return;
         var turler = gorunenTurler();
-        var t = { say: {}, km: 0, paket: 0, kurye: 0, eksik: 0 };
+        var t = { say: {}, km: 0, paket: 0, kurye: 0, eksik: 0, dus: 0 };
         turler.forEach(function (x) { t.say[x.k] = 0; });
         anaKuryeler(v).forEach(function (k) {
             var h = hesapla(k, v);
             h.satirlar.forEach(function (r) { t.say[r.t.k] += r.toplam; });
-            t.km += h.km; t.paket += h.paket; t.eksik += h.eksikAdet; t.kurye++;
+            t.km += h.km; t.paket += h.paket; t.eksik += h.eksikAdet; t.dus += h.dus; t.kurye++;
         });
-        ayak.innerHTML = '<tr><td class="hs-t__kurye"><div class="hs-hucre hs-hucre--sol"><strong>Toplam</strong><small>' + t.kurye + ' kurye</small></div></td>' +
+        ayak.innerHTML = '<tr><td class="hs-t__kurye"><div class="hs-hucre hs-hucre--sol"><strong>Toplam</strong><small>' + t.kurye + ' kurye' + (t.dus ? ' · ' + adet(t.dus) + ' paket başkasının' : '') + '</small></div></td>' +
             turler.map(function (x) { return '<td><div class="hs-hucre"><strong>' + adet(t.say[x.k]) + '</strong><small>&nbsp;</small></div></td>'; }).join('') +
             '<td><div class="hs-hucre"><strong>' + adet(t.km) + '</strong><small>km</small></div></td>' +
             '<td><div class="hs-hucre"><strong>' + (t.eksik ? adet(t.eksik) : '–') + '</strong><small>' + (t.eksik ? 'eksik ürün' : '&nbsp;') + '</small></div></td><td></td>' +
@@ -669,6 +733,17 @@
         h.satirlar.forEach(function (r) {
             var g = tr.querySelector('[data-say="' + r.t.k + '"]');
             if (g) g.classList.toggle('is-elle', r.ek !== 0);
+            var dn = tr.querySelector('[data-o="d-' + r.t.k + '"]');
+            if (dn) { dn.hidden = !r.dus; dn.textContent = '−' + adet(r.dus); }
+        });
+        var oz = tr.querySelector('[data-o="dus"]');
+        if (oz) { oz.hidden = !h.dus; oz.textContent = dusOzet(h); }
+        el('hsListe').querySelectorAll('tr[data-bolme="' + k.id + '"]').forEach(function (b) {
+            var kisi = h.kisiler[Number(b.getAttribute('data-i'))] || { paket: 0, tutar: 0, ad: '' };
+            var bt = b.querySelector('[data-o="b-tutar"]');
+            var bp = b.querySelector('[data-o="b-paket"]');
+            if (bt) bt.textContent = kisi.paket ? '−' + para(kisi.tutar) : '–';
+            if (bp) bp.textContent = kisi.paket ? adet(kisi.paket) + ' paket ' + (kisi.ad || 'başkası') : 'kuryeden düşülür';
         });
         altCiz();
     }
@@ -680,11 +755,63 @@
         if (!tr || !k) { listeCiz(); ozetCiz(); return; }
         var t = document.createElement('tbody');
         t.innerHTML = satirHtml(k, hesapla(k, v));
-        tr.replaceWith(t.firstChild);
+        el('hsListe').querySelectorAll('tr[data-bolme="' + id + '"]').forEach(function (b) { b.remove(); });
+        tr.replaceWith.apply(tr, Array.prototype.slice.call(t.children));
         altCiz();
     }
 
     function hepsiniCiz() { donemCiz(); durumCiz(); listeCiz(); ozetCiz(); }
+
+    /* Bölmedeki kişi kaydı; yoksa (ilk yazışta) oluşturulur */
+    function bolmeKisi(id, i, yaz) {
+        var s = kuryeAyi(id, yaz);
+        if (!yaz) return baskasiListesi(s)[i] || null;
+        if (!Array.isArray(s.baskasi)) s.baskasi = [];
+        while (s.baskasi.length <= i) s.baskasi.push({ ad: '', say: {} });
+        s.baskasi[i].say = nesne(s.baskasi[i].say);
+        return s.baskasi[i];
+    }
+
+    function bolmeYaz(t, bt) {
+        var id = bt.getAttribute('data-bolme');
+        var i = Number(bt.getAttribute('data-i')) || 0;
+        var tr = el('hsListe').querySelector('tr[data-id="' + id + '"]');
+        if (t.matches('[data-b-ad]')) {
+            bolmeKisi(id, i, true).ad = t.value.slice(0, 40);
+            kaydet(); if (tr) rakamYaz(tr); return;
+        }
+        if (t.matches('[data-b-say]')) {
+            var deger = temizSayi(t.value, false);
+            if (deger !== t.value) t.value = deger;
+            var b = bolmeKisi(id, i, true);
+            var tur = t.getAttribute('data-b-say');
+            if (deger === '' || Number(deger) === 0) delete b.say[tur]; else b.say[tur] = Number(deger);
+            kaydet(); if (tr) rakamYaz(tr);
+        }
+    }
+
+    function bolmeTikla(e, bt) {
+        var id = bt.getAttribute('data-bolme');
+        var i = Number(bt.getAttribute('data-i')) || 0;
+        if (e.target.closest('[data-b-ekle]')) {
+            var s = kuryeAyi(id, true);
+            var l = baskasiListesi(s);
+            // Boş satır varken yenisi açılmaz: önce o doldurulsun
+            var bos = l.length ? l.findIndex(function (b) { return !baskasiDolu(b); }) : 0;
+            if (bos === -1) { bolmeKisi(id, l.length, true); kaydet(); satirYenidenCiz(id); bos = l.length; }
+            var ad = el('hsListe').querySelector('tr[data-bolme="' + id + '"][data-i="' + bos + '"] [data-b-ad]');
+            if (ad) ad.focus();
+            return;
+        }
+        if (e.target.closest('[data-b-sil]')) {
+            var s2 = kuryeAyi(id, true);
+            if (Array.isArray(s2.baskasi)) s2.baskasi.splice(i, 1);
+            baskasiTemizle(id);
+            if (!baskasiListesi(kuryeAyi(id, false)).length) d.acikB[id] = false;
+            kaydet(); satirYenidenCiz(id);
+            bildir('Kaldırıldı, paketler kuryeye geri eklendi', 'bilgi');
+        }
+    }
 
     // ------------------------------------------------------------------
     // Kilit: her açılışta şifre (hesapta)
@@ -1074,6 +1201,7 @@
         { k: 'not', ikon: 'not', ad: 'Not değişiklikleri', not: 'Yükseltilen ya da düşürülen notlar panel notuna döner', acik: true },
         { k: 'km', ikon: 'yol', ad: 'Elle yazılan km', not: 'Km desteği açık kuryelerde G10 km kullanılır', acik: true },
         { k: 'diger', ikon: 'karistir', ad: 'Başka hesap paketleri', not: 'Başka hesaptan girilen sayılar silinir', acik: false },
+        { k: 'baskasi', ikon: 'cikar', ad: 'Başkasının attığı paketler', not: 'Kuryelerden düşülen, başkasının attığı paketler silinir', acik: false },
         { k: 'avans', ikon: 'cuzdan', ad: 'Avanslar', not: 'Bu ay girilen bütün avanslar silinir', acik: false },
         { k: 'eksik', ikon: 'eksik', ad: 'Eksik ürün listesi', not: 'Eklenen Excel ve listeden çıkarılan ürünler silinir', acik: false },
         { k: 'veri', ikon: 'geri', ad: 'Panel verisi', not: 'Hesaptaki kayıt silinir; Panelden Al ile yeniden okunur', acik: false },
@@ -1287,6 +1415,7 @@
                 if (s.km) delete x.km;
                 if (s.avans) delete x.avans;
                 if (s.diger) delete x.diger;
+                if (s.baskasi) delete x.baskasi;
                 if (!Object.keys(x).length) delete a.k[id];
             });
             delete a.bagli;
@@ -1627,6 +1756,8 @@
 
         var liste = el('hsListe');
         liste.addEventListener('click', function (e) {
+            var bt = e.target.closest('tr[data-bolme]');
+            if (bt) { bolmeTikla(e, bt); return; }
             var tr = e.target.closest('tr[data-id]');
             if (!tr) return;
             var id = tr.getAttribute('data-id');
@@ -1643,6 +1774,14 @@
                 d.acik[id] = ac;
                 satirYenidenCiz(id);
                 if (ac) { var ilk = el('hsListe').querySelector('tr[data-id="' + id + '"] [data-diger]'); if (ilk) ilk.focus(); }
+                return;
+            }
+            if ((b = e.target.closest('[data-baskasi-ac]'))) {
+                var acB = b.getAttribute('aria-pressed') !== 'true';
+                if (!acB) baskasiTemizle(id);
+                d.acikB[id] = acB;
+                kaydet(); satirYenidenCiz(id);
+                if (acB) { var ad0 = el('hsListe').querySelector('tr[data-bolme="' + id + '"] [data-b-ad]'); if (ad0 && !ad0.value) ad0.focus(); }
                 return;
             }
             if (e.target.closest('[data-avans-ac]')) { kutuAc('avans', id); return; }
@@ -1671,6 +1810,8 @@
             if (e.key === 'Enter' && e.target.matches('.hs-sayi')) { e.preventDefault(); e.target.blur(); }
         });
         liste.addEventListener('input', function (e) {
+            var bt = e.target.closest('tr[data-bolme]');
+            if (bt) { bolmeYaz(e.target, bt); return; }
             var tr = e.target.closest('tr[data-id]');
             if (!tr) return;
             var id = tr.getAttribute('data-id');
@@ -1712,6 +1853,17 @@
         });
         /* Kutudan çıkınca boş kalan sayı panel değerine döner */
         liste.addEventListener('change', function (e) {
+            var bt = e.target.closest('tr[data-bolme]');
+            if (bt) {
+                // Odak aynı bölmede başka kutuya geçtiyse yeniden çizme, yazarken atlamasın
+                var id0 = bt.getAttribute('data-bolme');
+                setTimeout(function () {
+                    var a = document.activeElement;
+                    if (a && a.closest && a.closest('tr[data-bolme="' + id0 + '"]')) return;
+                    satirYenidenCiz(id0);
+                }, 0);
+                return;
+            }
             var tr = e.target.closest('tr[data-id]');
             if (tr && e.target.matches('.hs-sayi')) satirYenidenCiz(tr.getAttribute('data-id'));
         });
@@ -1881,6 +2033,7 @@
                 var dus = [];
                 if (x.h.avans) dus.push('avans ' + para(x.h.avans));
                 if (x.h.eksikDus) dus.push('eksik ürün ' + para(x.h.eksikDus));
+                if (x.h.dus) dus.push('başkasının attığı ' + adet(x.h.dus) + ' paket');
                 return x.k.ad + ': ' + para(x.h.net) + (dus.length ? ' (' + dus.join(', ') + ' düşüldü)' : '');
             });
         var metin = ayAdi(d.ay) + ' hak ediş\n' + satirlar.join('\n') + '\nToplam: ' + para(toplam);
