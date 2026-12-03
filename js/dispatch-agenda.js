@@ -481,7 +481,7 @@ class DispatchAgendaApp {
         return `
             <article class="aj-kart" data-item-id="${id}" role="listitem">
                 <div class="aj-kart__gorsel">
-                    <button type="button" class="aj-kart__foto" data-aj-foto="${id}" aria-label="${ad} fotoğrafını büyüt" ${gorsel ? '' : 'disabled'}>
+                    <button type="button" class="aj-kart__foto" data-aj-duzenle="${id}" aria-label="${ad}, düzenle">
                         <img src="${this._esc(gorsel || '../assets/logo.png')}" alt="" loading="lazy" decoding="async">
                     </button>
                     ${window.JBUrunStok ? window.JBUrunStok.dugme(pid) : ''}
@@ -528,13 +528,8 @@ class DispatchAgendaApp {
         document.getElementById('agendaCardStrip')?.addEventListener('click', (e) => {
             if (e.target.closest('[data-aj-ekle]')) { this.openAddModal(); return; }
             if (e.target.closest('[data-aj-yenile]')) { this._iskeletCiz(); void this.loadItems(); return; }
-            const foto = e.target.closest('[data-aj-foto]');
-            if (foto) {
-                const item = this.items.find((x) => String(x.id) === foto.getAttribute('data-aj-foto'));
-                const g = item && this._kartGorseli(item);
-                if (g && window.JBUrunFoto) window.JBUrunFoto.ac(g, item.product_name || '');
-                return;
-            }
+            /* Kartın fotoğrafı da adı da kaydı düzenlemeyi açar; fotoğraf
+               düzenleme penceresinin üstündeki görsele basınca büyür. */
             const d = e.target.closest('[data-aj-duzenle]');
             if (d) {
                 const item = this.items.find((x) => String(x.id) === d.getAttribute('data-aj-duzenle'));

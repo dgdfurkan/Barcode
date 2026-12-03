@@ -255,6 +255,8 @@
                              .filter(Boolean)
                 : [],
             katalogAdi: (urun && urun.name) || '',
+            /* Stok düğmesi (js/urun-stok.js) katalog kimliğiyle soruyor */
+            urunId: (urun && /^[0-9a-f]{24}$/i.test(String(urun.id || ''))) ? String(urun.id) : '',
             gorselEsti: gorselIle,
             /* Panelden görsel gelmediyse (ya da adres kırıksa) katalogdaki
                görseli kullanıyoruz. Telefonda/başka bilgisayarda eklenti
@@ -1101,6 +1103,15 @@
         }
     };
 
+    /* Stok: Ürün Arama'daki düğmenin aynısı (franchise panelinin stok isteği,
+       sayımdaki adet, bugün gelen transfer). Liste görünümünde adın altında,
+       ızgarada görselin sol üstünde. Sonuç yeniden çizimde kaybolmaz. */
+    function stokDugmesi(bilgi) {
+        var S = global.JBUrunStok;
+        var h = S && bilgi && bilgi.urunId ? S.dugme(bilgi.urunId) : '';
+        return h ? '<div class="sip-urun__stok">' + h + '</div>' : '';
+    }
+
     function urunCiz(u, sira) {
         var bilgi = barkodBul(u);
         var adres = urunGorseli(u, bilgi);
@@ -1126,6 +1137,7 @@
                     '<span>' + kacir(urunBasligi(u, bilgi)) + '</span>' +
                 '</button>' +
                 '<span class="sip-urun__not">' + urunNotYaz(u) + '</span>' +
+                stokDugmesi(bilgi) +
             '</div>' +
             '<div class="sip-urun__eylem">' +
                 '<span class="sip-adet' + (u.birim ? ' sip-adet--birim' : '') +
