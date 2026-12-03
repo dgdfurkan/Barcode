@@ -1001,6 +1001,13 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 .sip-urun .arama-stok__sayi { font-size: 13px; }
 .sip-urun .arama-stok__ayrac { flex: none; width: 1px; height: 14px; }
 .sip-urun .arama-stok__satir { gap: 4px; }
+/* Telefonda liste sütunu dar: hapta yalnız stok sayısı (rezerv, sayımda ve
+   "bugün" satırları ızgarada ve geniş ekranda görünür; bugün gelen ürünün
+   yeşil çerçevesi burada da kalır) */
+@media (max-width: 560px) {
+    .sip-urunler--liste .sip-urun .arama-stok__ayrac,
+    .sip-urunler--liste .sip-urun .arama-stok__satir { display: none; }
+}
 .sip-urunler--ikili .sip-urun__stok,
 .sip-urunler--uclu .sip-urun__stok,
 .sip-urunler--dortlu .sip-urun__stok { position: absolute; top: 14px; left: 14px; z-index: 2; margin: 0; max-width: calc(100% - 28px); }
