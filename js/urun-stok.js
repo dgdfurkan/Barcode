@@ -14,6 +14,9 @@
  * toplanıp TEK istekte gider, iki istek arası en az 600 ms.
  *
  * window.JBUrunStok.dugme(id)   → düğme HTML ('' : ayar kapalı ya da kimlik geçersiz)
+ * window.JBUrunStok.dugme(id, { kompakt: true })
+ *                               → tek satır hap (Siparişler): "14 STOK · Rez 2 · +24";
+ *                                 görselin üstüne binmez, boyu hiç değişmez
  * window.JBUrunStok.sifirla()
  * window.JBUrunStok.acikMi(fn)  → düğmenin görünüp görünmeyeceğine karar veren işlev
  * ============================================================================
@@ -82,19 +85,43 @@
         };
     }
 
-    function dugme(productId) {
+    /* Tek satır: önce stok sayısı, sonra bugün gelen, rezerv, sayımda. Sığmayan
+       parça alt satıra kayar ve görünmez (hap 28 px, taşan gizli). Ayrıntı
+       düğmenin açıklamasında. */
+    function gorunumKompakt(d) {
+        var g = gorunum(d);
+        if (!d || d.yuk || d.hata) {
+            var k = !d ? IKON + '<span>Stok</span>'
+                : d.yuk ? DONEN + '<span>Stok</span>'
+                : '<span class="arama-stok__k-hata">' + (d.hata === 'oturum' || d.hata === 'depo' ? 'Oturum yok' : 'Alınamadı') + '</span>';
+            return { sinif: g.sinif + ' arama-stok--kompakt', html: k, etiket: g.etiket };
+        }
+        var H = global.JBUrunHareketi;
+        var parca = '<span class="arama-stok__k-ana"><b class="arama-stok__k-sayi">' + (d.yok ? 0 : d.stok) + '</b><span class="arama-stok__k-etiket">Stok</span></span>';
+        if (d.yeni) parca += '<span class="arama-stok__k-ek arama-stok__k-ek--yeni">' + (H && H.kacGunOnce(d.yeni.zaman) === 0 ? 'Bugün' : 'Dün') + ' <b>+' + d.yeni.adet + '</b></span>';
+        if (!d.yok && d.rezerv > 0) parca += '<span class="arama-stok__k-ek">Rez <b>' + d.rezerv + '</b></span>';
+        if (d.sayim) parca += '<span class="arama-stok__k-ek arama-stok__k-ek--sayim">Sayım <b>' + (d.sayim.sayilan == null ? '–' : d.sayim.sayilan) + '</b></span>';
+        return { sinif: g.sinif + ' arama-stok--kompakt', html: parca, etiket: g.etiket };
+    }
+
+    function dugme(productId, secenek) {
         var id = String(productId == null ? '' : productId);
         var acik = false;
         try { acik = !!acikMiFn(); } catch (e) { acik = false; }
         if (!acik || !STOK_URUN.test(id)) return '';
-        var g = gorunum(sonuclar.get(id));
-        return '<button type="button" class="arama-stok' + g.sinif + '" data-stok-id="' + id + '" aria-label="' + g.etiket + '" title="' + g.etiket + '">' + g.html + '</button>';
+        var kompakt = !!(secenek && secenek.kompakt);
+        var g = (kompakt ? gorunumKompakt : gorunum)(sonuclar.get(id));
+        return '<button type="button" class="arama-stok' + g.sinif + '" data-stok-id="' + id + '"' + (kompakt ? ' data-kompakt="1"' : '') +
+            ' aria-label="' + g.etiket + '" title="' + g.etiket + '">' + g.html + '</button>';
     }
 
     function durumYaz(id, d) {
         sonuclar.set(id, d);
-        var g = gorunum(d);
+        var gN = gorunum(d);
+        var gK = null;
         document.querySelectorAll('.arama-stok[data-stok-id="' + id + '"]').forEach(function (b) {
+            var g = gN;
+            if (b.getAttribute('data-kompakt') === '1') g = gK || (gK = gorunumKompakt(d));
             b.className = 'arama-stok' + g.sinif;
             b.setAttribute('aria-label', g.etiket);
             b.title = g.etiket;

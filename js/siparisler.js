@@ -1103,12 +1103,13 @@
         }
     };
 
-    /* Stok: Ürün Arama'daki düğmenin aynısı (franchise panelinin stok isteği,
-       sayımdaki adet, bugün gelen transfer). Liste görünümünde adın altında,
-       ızgarada görselin sol üstünde. Sonuç yeniden çizimde kaybolmaz. */
+    /* Stok: Ürün Arama'daki düğmenin motoru (franchise panelinin stok isteği,
+       sayımdaki adet, bugün gelen transfer), tek satır kompakt görünümle.
+       Her görünümde adın altında; görselin üstüne binmez. Sonuç yeniden
+       çizimde kaybolmaz. */
     function stokDugmesi(bilgi) {
         var S = global.JBUrunStok;
-        var h = S && bilgi && bilgi.urunId ? S.dugme(bilgi.urunId) : '';
+        var h = S && bilgi && bilgi.urunId ? S.dugme(bilgi.urunId, { kompakt: true }) : '';
         return h ? '<div class="sip-urun__stok">' + h + '</div>' : '';
     }
 
