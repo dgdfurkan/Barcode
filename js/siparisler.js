@@ -130,8 +130,8 @@
        5 parçadır, 1 değil. Kilo bazlı ürünlerde (Erpiliç bonfile, baget vb.)
        adet 0.882, 1.867 gibi kesirli geliyor; bunlar en yakın tam sayıya
        (0.88 → 1, 1.87 → 2) yuvarlanır. Böylece "8.874 parça" yerine "9 parça"
-       gibi kartta anlamlı sayı çıkar; birim ve gerçek miktar ayrıntıda "0,882 kg
-       alınacak" olarak korunur. */
+       gibi kartta anlamlı sayı çıkar; gerçek miktar ve birim satırın adet
+       kutusunda "0,882 kg" olarak korunur. */
     function urunAdet(u) {
         var n = Number(u && u.adet);
         if (!isFinite(n) || n <= 0) return 1;
@@ -1188,11 +1188,6 @@
         return '<span class="sip-kod">' + kacir(bilgi.barkodlar[0]) + '</span>';
     }
 
-    function urunNotYaz(u) {
-        var miktar = adetYaz(u.adet);
-        return u.birim ? (miktar + ' ' + u.birim + ' alınacak') : (miktar + ' adet alınacak');
-    }
-
     /**
      * Ürün görselinin adresi. Önce panelden gelen, o yoksa katalogdaki.
      * İkisi de yoksa boş kutu çiziliyor.
@@ -1281,7 +1276,6 @@
                     ' aria-label="Barkodları göster">' +
                     '<span>' + kacir(urunBasligi(u, bilgi)) + '</span>' +
                 '</button>' +
-                '<span class="sip-urun__not">' + urunNotYaz(u) + '</span>' +
                 urunYuvasi(bilgi) +
             '</div>' +
             '<div class="sip-urun__eylem">' +

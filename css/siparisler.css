@@ -955,11 +955,8 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 .sip-urun__gorsel--bos::after { content: 'Görsel yok'; font-size: 10.5px; font-weight: 700; }
 
 /* Katalog dışı ürün (js/getir-urun-cozucu.js): raf etiketinden bulundu,
-   barkod Getir'den. Yazı ve barkod zemini yumuşak yeşil, görsel kutusu
-   beyaz kalır. Alındıdan ayrı dursun diye kenar kesikli ve halkasız;
-   alınınca alındı görünümü geçerli. */
-.sip-urun--getir { background: var(--yesil-50); border-color: var(--yesil-cizgi); border-style: dashed; }
-.sip-urun--getir.sip-urun--alindi { border-style: solid; border-color: var(--yesil); }
+   barkod Getir'den. Satır normal satır gibi; yeşil yalnız alındı işareti
+   için (tikle karışmasın). Ayrım görseldeki "Yeni" ve adın altındaki not. */
 /* Hayalet: ad ve görsel siparişten geldi, barkod raf etiketinden bekleniyor */
 .sip-urun--hayalet { background: var(--kagit); border-style: dashed; border-color: var(--cizgi-sert); }
 .sip-urun--hayalet .sip-urun__gorsel img { opacity: 0.55; }
@@ -969,7 +966,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     position: absolute; top: 4px; left: 4px;
     height: 18px; padding: 0 6px;
     border-radius: 999px;
-    background: var(--yesil-koyu); color: #fff;
+    background: var(--lacivert); color: #fff;
     font-size: 10px; font-weight: 800; line-height: 18px; letter-spacing: 0.02em;
     pointer-events: none;
 }
@@ -985,8 +982,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 .sip-urun__durum i { flex: none; width: 6px; height: 6px; border-radius: 999px; background: currentColor; opacity: 0.6; }
 .sip-urun__durum.is-araniyor i { background: var(--mavi); opacity: 1; animation: sip-bekle-nabiz 1.1s var(--motion-ease-standard) infinite; }
 @keyframes sip-bekle-nabiz { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
-.sip-urun__durum--getir { border-style: solid; border-color: var(--yesil-cizgi); color: var(--yesil-koyu); }
-.sip-urun__durum--getir i { background: var(--yesil); opacity: 1; }
+.sip-urun__durum--getir,
 .sip-urun__durum--raf { border-style: solid; }
 
 .sip-urun__bilgi { min-width: 0; }
@@ -1020,7 +1016,6 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 .sip-kod b { color: var(--mavi); }
 
 .sip-kod--yok { font-family: inherit; letter-spacing: 0; border-style: dashed; color: var(--soluk); background: transparent; }
-.sip-urun__not { color: var(--sonuk); font-size: 12.5px; font-weight: 700; }
 
 /* Adın altındaki durum yuvası (katalog dışı ürün). Boy 28 px; stok düğmesi
    artık fotoğraf penceresinde (js/siparisler.js fotoStokDugmesi). */
@@ -1121,7 +1116,6 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 .sip-urunler--ikili .sip-urun__gorsel { width: 100%; height: 190px; }
 .sip-urunler--ikili .sip-urun__ad { margin-top: 2px; min-height: 44px; font-size: 14.5px; }
 .sip-urunler--ikili .sip-urun__alt { min-height: 27px; }
-.sip-urunler--ikili .sip-urun__not { display: none; }
 .sip-urunler--ikili .sip-urun__eylem { margin-top: 2px; justify-content: space-between; }
 .sip-urunler--ikili .sip-adet { min-width: 52px; }
 .sip-urunler--ikili .sip-al { min-width: 0; flex: 1; }
@@ -1133,7 +1127,6 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 .sip-urunler--uclu .sip-urun__gorsel { width: 100%; height: 152px; }
 .sip-urunler--uclu .sip-urun__ad { min-height: 48px; font-size: 13.5px; line-height: 1.3; }
 .sip-urunler--uclu .sip-urun__alt { min-height: 26px; }
-.sip-urunler--uclu .sip-urun__not { display: none; }
 .sip-urunler--uclu .sip-urun__eylem { margin-top: 2px; justify-content: space-between; gap: 7px; }
 .sip-urunler--uclu .sip-adet { min-width: 48px; flex: none; }
 .sip-urunler--uclu .sip-al { min-width: 0; flex: 1; }
@@ -1144,7 +1137,6 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 .sip-urunler--dortlu .sip-urun__gorsel { width: 100%; height: 120px; }
 .sip-urunler--dortlu .sip-urun__ad { min-height: 44px; font-size: 12.5px; line-height: 1.25; }
 .sip-urunler--dortlu .sip-urun__alt { min-height: 24px; }
-.sip-urunler--dortlu .sip-urun__not { display: none; }
 .sip-urunler--dortlu .sip-kod { font-size: 10px; padding: 3px 5px; }
 .sip-urunler--dortlu .sip-urun__eylem { margin-top: 2px; justify-content: space-between; gap: 5px; }
 .sip-urunler--dortlu .sip-adet { min-width: 40px; height: 36px; padding: 0 4px; font-size: 12px; flex: none; }
@@ -1652,7 +1644,6 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     .sip-urun__ad { font-size: 13.5px; line-height: 1.3; }
     .sip-urun__alt { margin-top: 6px; }
     .sip-kod { font-size: 11px; }
-    .sip-urun__not { display: none; }
     .sip-adet { min-width: 52px; height: 40px; padding: 0 8px; font-size: 15px; }
     .sip-al { min-width: 44px; width: 44px; height: 44px; padding: 0; border-radius: 12px; }
     .sip-al::after { display: none; }
@@ -2453,10 +2444,6 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
 .sip-tb__liste { flex: 1; min-height: 0; margin: 12px -8px 0; padding: 0 8px 8px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; }
 .sip-tb__urun { padding: 12px; border: 1px solid var(--cizgi); border-radius: 16px; background: #fff; }
 .sip-tb__urun.is-alindi { background: var(--yesil-50); border-color: var(--yesil-cizgi); }
-.sip-tb__urun--getir { background: var(--yesil-50); border-color: var(--yesil-cizgi); border-style: dashed; }
-.sip-tb__urun--getir .sip-tb__cizim { background: var(--yesil-50); box-shadow: inset 0 0 0 1px var(--yesil-cizgi); }
-/* Barkod çiziminin beyaz zemini yeşile bıraksın (siyah çubuk, açık zemin: okunur) */
-.sip-tb__urun--getir .sip-tb__cizim svg > rect:first-child { fill: transparent; }
 .sip-tb__urun--hayalet { background: var(--kagit); border-style: dashed; border-color: var(--cizgi-sert); }
 .sip-tb__urun--hayalet .sip-tb__gorsel img { opacity: 0.55; }
 .sip-tb__ust { display: flex; align-items: center; gap: 12px; }
