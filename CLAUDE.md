@@ -155,8 +155,6 @@ Arayüze dokunan her işte üçü sırayla kullanılır:
   - `sql_files/itiraz_rapor.sql` (önce `gece_raporu.sql`): itiraz kartında sipariş bilgisi. Kurye ve toplayıcı adı
     franchise sipariş detayından (`courier.courier`, `picking.picker`).
   - `sql_files/sayim_fark.sql` (+ `sayim_gecmisi_paylasim.sql`): Sayım Farkı raporlanan görevler.
-  - `sql_files/siparis_urun_barkod.sql`: `order_items.barkodlar`. Katalog dışı ürünün raf etiketinden bulunan
-    barkodu telefona bu sütunla gider; yokken telefon o satırı "Katalogda yok" gösterir.
 - Ürün Hareketi ve Mal Kabul Talepleri depo paneli jetonuyla çalışıyor (`/api/depo-panel`): Getir'in depo ağ geçidi
   başka siteden gelen tarayıcı isteğini 503'le kesiyor. Jeton 15 dk yaşıyor, panel yalnız istek attıkça yenileniyor;
   depo paneli açık bilgisayar şart. Mal Kabul form doldurma Asistan 0.60.0 (`arka-plan/talep-formu.js`); GÖNDER'e asla basılmaz.
