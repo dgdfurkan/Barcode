@@ -22,6 +22,7 @@ import './arka-plan/franchise-jeton.js';
 import './arka-plan/depo-jeton.js';
 import './arka-plan/itiraz.js';
 import './arka-plan/talep-formu.js';
+import './arka-plan/getir-urun.js';
 import './arka-plan/gunluk-sayim.js';
 import './arka-plan/gece-raporu.js';
 import './arka-plan/performans.js';

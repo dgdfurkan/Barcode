@@ -176,6 +176,34 @@
             });
             return;
         }
+        /* Siparişte / yapıştırmada katalog dışı ürün: raf etiketinin ürün
+           aramasıyla kimlik ve barkod (arka-plan/getir-urun.js) */
+        if (d.type === 'JB_GETIR_URUN_ARA' && Array.isArray(d.satirlar)) {
+            var gno = String(d.no || '').slice(0, 40);
+            var istenen = d.satirlar.slice(0, 12).map(function (s) {
+                return {
+                    anahtar: String((s && s.anahtar) || '').slice(0, 200),
+                    ad: String((s && s.ad) || '').slice(0, 160),
+                    gorsel: /^https:\/\//.test(String((s && s.gorsel) || '')) ? String(s.gorsel).slice(0, 400) : ''
+                };
+            });
+            arkaPlana({ type: 'JBA_GETIR_URUN_ARA', satirlar: istenen }, function (y) {
+                var l = y && Array.isArray(y.sonuclar) ? y.sonuclar.slice(0, 12).map(function (r) {
+                    var u = r && r.urun;
+                    return {
+                        anahtar: String((r && r.anahtar) || '').slice(0, 200),
+                        urun: u ? {
+                            id: /^[a-f0-9]{24}$/.test(String(u.id || '')) ? String(u.id) : '',
+                            ad: String(u.ad || '').slice(0, 200),
+                            gorsel: /^https:\/\//.test(String(u.gorsel || '')) ? String(u.gorsel).slice(0, 400) : '',
+                            barkodlar: (Array.isArray(u.barkodlar) ? u.barkodlar : []).map(String).filter(function (b) { return /^[0-9A-Za-z,.\-]{3,40}$/.test(b); }).slice(0, 8)
+                        } : null
+                    };
+                }).filter(function (r) { return r.anahtar && (!r.urun || r.urun.id); }) : [];
+                gonder({ type: 'JB_GETIR_URUN_SONUC', no: gno, ok: !!(y && y.ok), sonuclar: l, sebep: String((y && y.sebep) || (y ? '' : 'asistan')).slice(0, 40) });
+            });
+            return;
+        }
         if (d.type === 'JB_URUN_BILGI_ISTE' && Array.isArray(d.idler)) {
             var uno = String(d.no || '').slice(0, 40);
             arkaPlana({ type: 'JBA_URUN_BILGI', idler: d.idler.slice(0, 100) }, function (y) {

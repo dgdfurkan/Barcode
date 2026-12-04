@@ -826,6 +826,123 @@
             .catch(function () { return { ok: false, sebep: 'ağ' }; });
     }
 
+    // ==================================================================
+    // Siparişte katalog dışı ürün: raf etiketinin ürün araması
+    //
+    // Depo panelinin Raf Etiketi sayfasındaki "Ürünler" kutusu yazdıkça
+    // POST /v3/products/filter?offset=0&limit=10 atıyor; gövde aşağıdakinin
+    // aynısı, `keyword` kutuya yazılan. Sipariş satırında kimlik gelmediği
+    // için Jet Barkod satırın adıyla burada arıyor; görseli ve adı tutan
+    // kaydın kimliği ve barkodları dönüyor. Arama 1,1 sn arayla, tek tek.
+    // ==================================================================
+
+    var URUN_ARA_ARA_MS = 1100;
+    var urunAraSon = 0;
+    var urunAraKuyruk = Promise.resolve();
+    var HARF_TR = { 'ı': 'i', 'ğ': 'g', 'ü': 'u', 'ş': 's', 'ö': 'o', 'ç': 'c' };
+
+    // js/getir-urun-eslestir.js ile aynı kurallar (sade, gorselAnahtari)
+    function sadeAd(m) {
+        return String(m == null ? '' : m).toLocaleLowerCase('tr').normalize('NFD')
+            .replace(/[̀-ͯ]/g, '')
+            .replace(/[ığüşöçâîû]/g, function (x) { return HARF_TR[x] || x; })
+            .replace(/(\d)[.,](\d)/g, '$1$2').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function gorselAnahtari(adres) {
+        if (!adres) return '';
+        var s = String(adres).trim().toLowerCase().split('#')[0].split('?')[0];
+        return (s.split('/').pop() || '').replace(/\.(jpe?g|png|gif|webp|avif)$/i, '').replace(/_[a-z]{2}_\d+$/i, '');
+    }
+
+    function picAnahtarlari(pic) {
+        var l = [];
+        if (pic && typeof pic === 'object') Object.keys(pic).forEach(function (k) { if (typeof pic[k] === 'string') l.push(gorselAnahtari(pic[k])); });
+        else if (typeof pic === 'string') l.push(gorselAnahtari(pic));
+        return l.filter(Boolean);
+    }
+
+    function urunAraTek(ad, gorsel) {
+        var kelime = String(ad || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+        if (kelime.length < 2) return Promise.resolve({ ok: true, urun: null });
+        var bekle = Math.max(0, urunAraSon + URUN_ARA_ARA_MS - Date.now());
+        return new Promise(function (r) { setTimeout(r, bekle); }).then(function () {
+            if (!jetonVarMi() || !asilFetch) return { ok: false, sebep: 'oturum' };
+            urunAraSon = Date.now();
+            var b2 = { 'content-type': 'application/json' };
+            Object.keys(panelBasliklari).forEach(function (k) { b2[k] = panelBasliklari[k]; });
+            var govde = {
+                fields: '_id barcodes picURL fullName',
+                includeDefaultFields: false,
+                status: [0, 1, 2, 3, 4],
+                searchFilterOptions: { fullName: true, barcodes: true, id: true },
+                keyword: kelime,
+                language: 'tr'
+            };
+            return asilFetch(TEMEL + '/v3/products/filter?offset=0&limit=10', {
+                method: 'POST', headers: b2, body: JSON.stringify(govde), credentials: 'include'
+            }).then(function (r) {
+                if (r.status === 401 || r.status === 403) return { ok: false, sebep: 'oturum' };
+                if (!r.ok) return { ok: false, sebep: 'http ' + r.status };
+                return r.json().then(function (j) {
+                    var l = (j && j.data && Array.isArray(j.data.products)) ? j.data.products : [];
+                    var gk = gorselAnahtari(gorsel);
+                    var sa = sadeAd(ad);
+                    var ikisi = [], gorselle = [], adla = [];
+                    l.forEach(function (u) {
+                        if (!u) return;
+                        var g = gk && picAnahtarlari(u.picURL).indexOf(gk) !== -1;
+                        var n = sa && sadeAd(u.fullName && typeof u.fullName === 'object' ? (u.fullName.tr || u.fullName.en) : u.fullName) === sa;
+                        if (g && n) ikisi.push(u); else if (g) gorselle.push(u); else if (n) adla.push(u);
+                    });
+                    // Görsel ve ad birlikte; yoksa yalnız görsel (panel adı kısa
+                    // yazabiliyor); o da yoksa yalnız ad. Birden çok aday kararsız.
+                    var sec = ikisi[0] || (gorselle.length === 1 ? gorselle[0] : null) || (adla.length === 1 ? adla[0] : null);
+                    if (!sec) return { ok: true, urun: null };
+                    var b = (Array.isArray(sec.barcodes) ? sec.barcodes : []).map(function (x) {
+                        return String(typeof x === 'string' ? x : (x && (x.barcode || x.code)) || '').trim();
+                    }).filter(function (x) { return /^[0-9A-Za-z,.\-]{3,40}$/.test(x); });
+                    // 13 haneli (EAN-13) önce, iç kodlar sonra
+                    b.sort(function (x, y) { return (/^\d{13}$/.test(y) ? 1 : 0) - (/^\d{13}$/.test(x) ? 1 : 0); });
+                    var fn = sec.fullName && typeof sec.fullName === 'object' ? (sec.fullName.tr || sec.fullName.en || '') : (sec.fullName || '');
+                    var pic = sec.picURL && typeof sec.picURL === 'object' ? (sec.picURL.tr || sec.picURL.en || '') : (sec.picURL || '');
+                    var id = String(sec.id || sec._id || '').toLowerCase();
+                    if (!/^[a-f0-9]{24}$/.test(id)) return { ok: true, urun: null };
+                    return {
+                        ok: true,
+                        urun: {
+                            id: id,
+                            ad: String(fn).slice(0, 200),
+                            gorsel: /^https:\/\//.test(pic) ? String(pic).slice(0, 400) : '',
+                            barkodlar: b.slice(0, 8)
+                        }
+                    };
+                });
+            }).catch(function () { return { ok: false, sebep: 'ağ' }; });
+        });
+    }
+
+    /** Satırları sırayla arar; oturum düşerse kalanları sormadan döner. */
+    function getirUrunAra(satirlar) {
+        var l = (Array.isArray(satirlar) ? satirlar : []).slice(0, 12);
+        var is = urunAraKuyruk.then(function () {
+            var sonuclar = [];
+            var i = 0;
+            function sonraki() {
+                if (i >= l.length) return Promise.resolve({ ok: true, sonuclar: sonuclar });
+                var s = l[i++] || {};
+                return urunAraTek(s.ad, s.gorsel).then(function (r) {
+                    if (!r.ok && r.sebep === 'oturum') return { ok: false, sebep: 'oturum', sonuclar: sonuclar };
+                    sonuclar.push({ anahtar: String(s.anahtar || '').slice(0, 200), urun: r.ok ? r.urun : undefined, hata: r.ok ? '' : r.sebep });
+                    return sonraki();
+                });
+            }
+            return sonraki();
+        });
+        urunAraKuyruk = is.then(function () {}, function () {});
+        return is;
+    }
+
     var TEDARIK_ARA_MS = 10 * 60 * 1000;
     var tedarikSon = null;
     var tedarikZaman = 0;
@@ -1375,6 +1492,13 @@
             var kno = d.no;
             kaldirmaListesi(d.gun).then(function (sonuc) {
                 gonder({ type: 'JB_KALDIRMA_LISTE', no: kno, sonuc: sonuc });
+            });
+            return;
+        }
+        if (d && d.type === 'JB_GETIR_URUN_SOR') {
+            var aramaNo = d.no;
+            getirUrunAra(d.satirlar).then(function (sonuc) {
+                gonder({ type: 'JB_GETIR_URUN', no: aramaNo, sonuc: sonuc });
             });
             return;
         }

@@ -321,25 +321,42 @@
     function resolveProductsFromGetirHtmlDetailed(html, products) {
         var rows = extractGetirRowsFromHtml(html);
         if (!rows.length || !products || !products.length) {
-            return { products: [], rows: rows || [], unmatched: [], adetler: {} };
+            return { products: [], rows: rows || [], unmatched: [], adetler: {}, satirlar: [] };
         }
 
-        var imageIndex = getOrBuildGetirImageProductIndex(products);
-        var nameIndex = getOrBuildProductNameLookupIndex(products);
         var resolved = [];
         var unmatched = [];
         var seenIds = new Set();
         // Ürün kimliği başına toplam istenen adet (farklı ad / görselle gelen aynı ürün de toplanır)
         var adetler = {};
+        // Satır sırasıyla eşleşme ayrıntısı (Ürün Arama katalog dışı satırı yerinde gösteriyor)
+        var satirlar = [];
+
+        /* Görsel + ad birlikte (js/getir-urun-eslestir.js). Görsel tek başına
+           karar verince aynı fotoğrafı paylaşan boyutlar karışıyordu (5 L ↔
+           1,5 L). Bulanık ad araması da yok: yanlış ürün vermektense satır
+           bulunamadı sayılıyor, Ürün Arama onu raf etiketinden arıyor. */
+        var E = global.JBUrunEslestir;
+        var eslestirDizin = E ? E.dizin(products) : null;
+        var imageIndex = E ? null : getOrBuildGetirImageProductIndex(products);
+        var nameIndex = E ? null : getOrBuildProductNameLookupIndex(products);
 
         rows.forEach(function (row) {
             var product = null;
-            if (row.imageUrl) {
-                product = findProductByGetirImageUrlFromIndex(imageIndex, row.imageUrl);
+            var kesin = true;
+            if (E) {
+                var r = E.eslestir({ ad: row.name, gorsel: row.imageUrl }, eslestirDizin);
+                product = r.urun;
+                kesin = r.kesin;
+            } else {
+                if (row.imageUrl) {
+                    product = findProductByGetirImageUrlFromIndex(imageIndex, row.imageUrl);
+                }
+                if (!product && row.name) {
+                    product = findProductByNameFromLookupIndex(nameIndex, row.name);
+                }
             }
-            if (!product && row.name) {
-                product = findProductByNameFromLookupIndex(nameIndex, row.name);
-            }
+            satirlar.push({ row: row, product: product && product.id ? product : null, kesin: kesin });
             // Katalogda karşılığı olmayan satır: sayım sayfası bunu kullanıcıya gösteriyor
             if (!product || !product.id) {
                 unmatched.push(row);
@@ -353,7 +370,7 @@
             resolved.push(product);
         });
 
-        return { products: resolved, rows: rows, unmatched: unmatched, adetler: adetler };
+        return { products: resolved, rows: rows, unmatched: unmatched, adetler: adetler, satirlar: satirlar };
     }
 
     /**

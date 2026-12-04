@@ -169,6 +169,7 @@
 
     var katalogDizin = null;
     var gorselDizin = null;
+    var eslestirDizin = null;
     var barkodOnbellek = new Map();
 
     /* PRODUCTS_DATA `const` olarak tanımlanıyor; üst düzey const window'a
@@ -200,6 +201,9 @@
                     : G.buildGetirImageProductIndex(liste);
             }
         } catch (e) { gorselDizin = null; }
+        try {
+            if (global.JBUrunEslestir && liste.length) eslestirDizin = global.JBUrunEslestir.dizin(liste);
+        } catch (e) { eslestirDizin = null; }
     }
 
     /**
@@ -232,40 +236,136 @@
         return 'Ürün';
     }
 
-    /** @returns {{barkodlar: string[], katalogAdi: string, gorselEsti: boolean, katalogGorsel: string}} */
+    function katalogBarkodlari(urun) {
+        return (urun && Array.isArray(urun.barcodes))
+            ? urun.barcodes.map(function (b) { return b && b.code ? String(b.code).trim() : ''; }).filter(Boolean)
+            : [];
+    }
+
+    /* Eşleşme js/getir-urun-eslestir.js'te: önce ürün kimliği, sonra görsel ve
+       ad birlikte; görsel başka boyutu gösterirse ad kazanır. Kesin
+       bağlanamayan satır js/getir-urun-cozucu.js ile raf etiketinden aranır
+       (bu bilgisayarda Asistan ve depo paneli varsa). Katalog dışı çıkan
+       ürünün barkodu Getir'den gelir, satır yeşil görünür.
+
+       durum: katalog | getir (katalogda yok, raf etiketinden) | hayalet
+       (henüz bulunamadı; ad ve görsel siparişten, barkod bekleniyor) */
+    function cozumBul(u) {
+        var GU = global.JBGetirUrun;
+        var E = global.JBUrunEslestir;
+        /* Satıra yazılmış kimlik sıra numarasına bağlı. Panel sırayı başka
+           ürüne verirse eski kimlik yanlış ürünü kesin gösterirdi; ölçüsü
+           satırın adıyla çelişen katalog ürünü kabul edilmez. */
+        var uid = u.urunId;
+        if (uid && E && eslestirDizin && u.ad) {
+            var kp = eslestirDizin.byId.get(String(uid).toLowerCase());
+            if (kp && E.olcuCakisir(u.ad, kp.name)) uid = '';
+        }
+        var satir = { ad: u.ad, gorsel: u.gorsel, urunId: uid };
+        var c;
+        if (GU && eslestirDizin) c = GU.coz(satir, eslestirDizin);
+        else if (E && eslestirDizin) {
+            var r = E.eslestir(satir, eslestirDizin);
+            c = { durum: r.urun ? 'katalog' : 'hayalet', urun: r.urun, getir: null, metin: r.urun ? '' : 'Katalogda yok' };
+        } else {
+            // Eşleştirici yüklenmediyse eski yol: görsel, sonra ad
+            var urun = null;
+            if (gorselDizin && u.gorsel) {
+                try { urun = global.GetirCdnPaste.findProductByGetirImageUrlFromIndex(gorselDizin, u.gorsel); } catch (e) { urun = null; }
+            }
+            if (!urun && u.ad && katalogDizin) urun = katalogDizin.get(sade(u.ad)) || null;
+            c = { durum: urun ? 'katalog' : 'hayalet', urun: urun, getir: null, metin: urun ? '' : 'Katalogda yok' };
+        }
+        /* Başka cihaz (Asistan'lı bilgisayar) raf etiketinden bulup siparişe
+           yazmış: kimlik ve barkodlar satırda. Telefon Getir'e soramıyor. */
+        if (c.durum === 'hayalet' && /^[a-f0-9]{24}$/i.test(String(u.urunId || '')) && u.dbBarkodlar && u.dbBarkodlar.length) {
+            c = { durum: 'getir', urun: null, getir: { id: String(u.urunId).toLowerCase(), ad: u.ad, gorsel: u.gorsel, barkodlar: u.dbBarkodlar }, metin: '' };
+        }
+        return c;
+    }
+
+    /** @returns {{barkodlar: string[], katalogAdi: string, gorselEsti: boolean, katalogGorsel: string, urunId: string, durum: string, durumMetni: string, rafla: boolean}} */
     function barkodBul(u) {
-        var anahtar = (u.gorsel || '') + '|' + (u.ad || '');
+        var anahtar = (u.urunId || '') + '|' + (u.gorsel || '') + '|' + (u.ad || '') + '|' + ((u.dbBarkodlar || []).join(','));
         if (barkodOnbellek.has(anahtar)) return barkodOnbellek.get(anahtar);
 
         katalogHazirla();
-        var urun = null;
-        var gorselIle = false;
-
-        if (gorselDizin && u.gorsel) {
-            try {
-                urun = global.GetirCdnPaste.findProductByGetirImageUrlFromIndex(gorselDizin, u.gorsel);
-                if (urun) gorselIle = true;
-            } catch (e) { urun = null; }
-        }
-        if (!urun && u.ad && katalogDizin) urun = katalogDizin.get(sade(u.ad)) || null;
+        var c = cozumBul(u);
+        var urun = c.urun;
+        var g = c.getir;
+        var E = global.JBUrunEslestir;
+        /* Satır ad ve görselle katalogda bulunamıyor, kimlikle (raf etiketi ya
+           da siparişe yazılmış kimlik) bağlandı. Hayaletken altında durum
+           yazıyordu; o satır boyu oynamasın diye küçük bir not kalıyor. */
+        var rafla = c.durum === 'katalog' && !!E && !!eslestirDizin &&
+            !E.eslestir({ ad: u.ad, gorsel: u.gorsel }, eslestirDizin).urun;
 
         var sonuc = {
-            barkodlar: (urun && Array.isArray(urun.barcodes))
-                ? urun.barcodes.map(function (b) { return b && b.code ? String(b.code).trim() : ''; })
-                             .filter(Boolean)
-                : [],
-            katalogAdi: (urun && urun.name) || '',
-            /* Stok düğmesi (js/urun-stok.js) katalog kimliğiyle soruyor */
-            urunId: (urun && /^[0-9a-f]{24}$/i.test(String(urun.id || ''))) ? String(urun.id) : '',
-            gorselEsti: gorselIle,
+            durum: c.durum,
+            durumMetni: c.metin || '',
+            rafla: rafla,
+            barkodlar: urun ? katalogBarkodlari(urun) : (g ? g.barkodlar.slice() : []),
+            katalogAdi: urun ? (urun.name || '') : (g ? (g.ad || '') : ''),
+            /* Stok düğmesi (js/urun-stok.js) ürün kimliğiyle soruyor; katalog
+               dışı üründe de Getir kimliği var */
+            urunId: urun && /^[0-9a-f]{24}$/i.test(String(urun.id || '')) ? String(urun.id) : (g ? g.id : ''),
+            /* Panel "Mantar Paket" gibi kısa ad verebiliyor; katalogda eşleşen
+               ürünün tam adı öncelikli (bkz. urunBasligi) */
+            gorselEsti: !!urun,
             /* Panelden görsel gelmediyse (ya da adres kırıksa) katalogdaki
                görseli kullanıyoruz. Telefonda/başka bilgisayarda eklenti
                olmadığı için oradan Getir'e istek atılamıyor; katalog
                yerel dosya olduğundan her cihazda çalışıyor. */
-            katalogGorsel: (urun && urun.image) || ''
+            katalogGorsel: urun ? (urun.image || '') : (g ? (g.gorsel || '') : '')
         };
         barkodOnbellek.set(anahtar, sonuc);
+        kimlikYazPlanla(u, sonuc, c);
         return sonuc;
+    }
+
+    /* KİMLİĞİ SİPARİŞE YAZ
+       Raf etiketi bu bilgisayarda bir satırı bağladıysa ürün kimliği (katalog
+       dışıysa barkodları da) sipariş satırına yazılır; telefon ve diğer
+       cihazlar aynı sonucu Getir'e sormadan görür. Satır başına bir kez.
+       `barkodlar` kolonu sql_files/siparis_urun_barkod.sql ile geliyor;
+       yoksa yalnız kimlik yazılır. */
+    var kimlikYazilan = new Set();
+    var barkodKolonuYok = false;
+
+    function kimlikYazPlanla(u, bilgi, c) {
+        // Yalnız raf etiketinin bağladığı satır; katalog eşleşmesi zaten her cihazda aynı
+        if (!c.raf || !u || !u.siparisId || !bilgi.urunId) return;
+        var kimlikAyni = String(u.urunId || '').toLowerCase() === bilgi.urunId.toLowerCase();
+        var barkodEksik = c.durum === 'getir' && !barkodKolonuYok && !(u.dbBarkodlar || []).length;
+        if (kimlikAyni && !barkodEksik) return;
+        var k = u.siparisId + '|' + u.sira + '|' + bilgi.urunId;
+        if (kimlikYazilan.has(k)) return;
+        kimlikYazilan.add(k);
+        setTimeout(function () { kimlikYaz(u, bilgi); }, 0);
+    }
+
+    async function kimlikYaz(u, bilgi) {
+        var d = db();
+        if (!d) return;
+        var govde = { urun_id: bilgi.urunId };
+        if (bilgi.durum === 'getir' && !barkodKolonuYok && bilgi.barkodlar.length) {
+            govde.barkodlar = bilgi.barkodlar.join(',').slice(0, 400);
+        }
+        var sonuc;
+        try {
+            sonuc = await d.from('order_items').update(govde).eq('order_uuid', u.siparisId).eq('sira', u.sira);
+        } catch (e) { sonuc = { error: e }; }
+        if (sonuc && sonuc.error && govde.barkodlar !== undefined &&
+            /barkodlar/i.test(String((sonuc.error && (sonuc.error.message || sonuc.error.details)) || sonuc.error))) {
+            barkodKolonuYok = true;
+            delete govde.barkodlar;
+            try { sonuc = await d.from('order_items').update(govde).eq('order_uuid', u.siparisId).eq('sira', u.sira); }
+            catch (e) { sonuc = { error: e }; }
+        }
+        if (sonuc && !sonuc.error) {
+            u.urunId = bilgi.urunId;
+            if (govde.barkodlar) u.dbBarkodlar = bilgi.barkodlar.slice();
+        }
     }
 
     /* Bant adları panelin kendi kolon adlarıyla aynı; depocu iki ekranda
@@ -324,8 +424,10 @@
            yer"e göre kuruyor, yani girdi sırası değişince çıktı sırası da
            değişiyordu. Depocu bir ürünü tikliyor, iki saniye sonraki
            tazelemede liste kendiliğinden yeniden diziliyordu. */
+        /* `*`: `barkodlar` kolonu (sql_files/siparis_urun_barkod.sql) henüz
+           yoksa adı geçen kolon listesi bütün çekimi düşürürdü */
         var satirSonuc = await d.from('order_items')
-            .select('order_uuid,sira,urun_adi,gorsel_id,adet,birim,ana_kategori,sinif,alt_sinif,alindi')
+            .select('*')
             .in('order_uuid', kimlikler)
             .order('sira', { ascending: true });
 
@@ -340,9 +442,12 @@
         siparisler.forEach(function (s) {
             var ham = (harita.get(s.id) || []).map(function (r) {
                 return {
+                    siparisId: s.id,
                     sira: r.sira,
                     ad: r.urun_adi || '',
                     gorsel: r.gorsel_id || '',
+                    urunId: /^[a-f0-9]{24}$/i.test(String(r.urun_id || '')) ? String(r.urun_id).toLowerCase() : '',
+                    dbBarkodlar: r.barkodlar ? String(r.barkodlar).split(',').map(function (b) { return b.trim(); }).filter(Boolean).slice(0, 8) : [],
                     adet: r.adet,
                     birim: r.birim || '',
                     anaKategori: r.ana_kategori || '',
@@ -401,6 +506,18 @@
         return _tazeleSoz;
     }
 
+    /* Asistan'lı bilgisayarda açık siparişlerin hepsi taranır: katalogda
+       bulunamayan satır sipariş açılmadan raf etiketinden aranır, kimliği
+       siparişe yazılır; depocu telefonda açtığında barkod hazır olur.
+       barkodBul önbellekli; aynı satır ikinci kez hesaplanmaz. */
+    function rafOnTara(siparisler) {
+        var A = global.JetBarkodAsistan && global.JetBarkodAsistan.durum;
+        if (!global.JBGetirUrun || !A || !A.kurulu) return;
+        (siparisler || []).forEach(function (s) {
+            (s.urunler || []).forEach(function (u) { barkodBul(u); });
+        });
+    }
+
     async function tazeleIc(zorla) {
         var yeni;
         try {
@@ -423,6 +540,7 @@
            gösterge tam da uyarması gereken anda donmuş kalırdı. */
         durum.siparisler = yeni;
         canliliksGoster();
+        rafOnTara(yeni);
         /* Pencere dışında kalmış kayıtlar çekilen listede olmadığı için
            erken çıkıştan önce temizleniyor; kendi iç aralığı var, her
            turda istek atmıyor. */
@@ -1113,6 +1231,26 @@
         return h ? '<div class="sip-urun__stok">' + h + '</div>' : '';
     }
 
+    /* Adın altındaki tek satırlık yuva (28 px). Stok düğmesi varsa o; yoksa
+       katalog dışı satırın durumu. Hayalet satır bulununca yuva yerinde
+       kalıyor, içi değişiyor: satır boyu oynamıyor. */
+    function urunYuvasi(bilgi) {
+        var stok = stokDugmesi(bilgi);
+        if (stok) return stok;
+        if (bilgi.durum === 'hayalet') {
+            var bekliyor = /aranıyor/.test(bilgi.durumMetni || '');
+            return '<div class="sip-urun__stok"><span class="sip-urun__durum' + (bekliyor ? ' is-araniyor' : '') + '">' +
+                '<i aria-hidden="true"></i><span>' + kacir(bilgi.durumMetni || 'Katalogda yok') + '</span></span></div>';
+        }
+        if (bilgi.durum === 'getir') {
+            return '<div class="sip-urun__stok"><span class="sip-urun__durum sip-urun__durum--getir"><i aria-hidden="true"></i><span>Katalogda yok · raf etiketinden</span></span></div>';
+        }
+        if (bilgi.rafla) {
+            return '<div class="sip-urun__stok"><span class="sip-urun__durum sip-urun__durum--raf"><i aria-hidden="true"></i><span>Raf etiketinden bulundu</span></span></div>';
+        }
+        return '';
+    }
+
     function urunCiz(u, sira) {
         var bilgi = barkodBul(u);
         var adres = urunGorseli(u, bilgi);
@@ -1126,10 +1264,14 @@
                   kacir(urunBasligi(u, bilgi)) + ' görselini büyüt">' +
                   '<img src="' + kacir(adres) + '" alt="" loading="lazy" referrerpolicy="no-referrer"' +
                   (yedek ? ' data-yedek="' + kacir(yedek) + '"' : '') +
-                  ' onerror="JBUrunGorselHata(this)"></button>'
+                  ' onerror="JBUrunGorselHata(this)">' +
+                  (bilgi.durum === 'getir' ? '<span class="sip-urun__yeni">Yeni</span>' : '') +
+              '</button>'
             : '<span class="sip-urun__gorsel sip-urun__gorsel--bos"></span>';
 
         return '<div class="sip-urun' + (u.alindi ? ' sip-urun--alindi' : '') +
+               (bilgi.durum === 'hayalet' ? ' sip-urun--hayalet' : '') +
+               (bilgi.durum === 'getir' ? ' sip-urun--getir' : '') +
                '" data-sira="' + u.sira + '" style="--i:' + Math.min(Math.max((sira || 1) - 1, 0), 16) + '">' +
             gorsel +
             '<div class="sip-urun__bilgi">' +
@@ -1138,7 +1280,7 @@
                     '<span>' + kacir(urunBasligi(u, bilgi)) + '</span>' +
                 '</button>' +
                 '<span class="sip-urun__not">' + urunNotYaz(u) + '</span>' +
-                stokDugmesi(bilgi) +
+                urunYuvasi(bilgi) +
             '</div>' +
             '<div class="sip-urun__eylem">' +
                 '<span class="sip-adet' + (u.birim ? ' sip-adet--birim' : '') +
@@ -1828,7 +1970,14 @@
        Birden çok barkodu olan üründe altındaki seçenekle değiştirilir. */
     function tbCiz(kutu, kod) {
         if (!kutu) return;
-        if (!kod) { kutu.innerHTML = '<span class="sip-tb__yok">Katalogda barkod yok</span>'; return; }
+        if (!kod) {
+            // Hayalet satır: barkod raf etiketinden bekleniyor, kutu çizim boyunda kalır
+            var bos = kutu.getAttribute('data-tb-bos');
+            kutu.classList.toggle('sip-tb__cizim--bekle', !!bos);
+            kutu.innerHTML = '<span class="sip-tb__yok">' + kacir(bos || 'Katalogda barkod yok') + '</span>';
+            return;
+        }
+        kutu.classList.remove('sip-tb__cizim--bekle');
         var alan = Math.min(360, Math.max(160, (kutu.clientWidth || 280) - 16));
         var cizim = global.JBBarkodSvg ? global.JBBarkodSvg.ciz(kod, { genislik: alan, cubuk: 64, etiket: kod + ' barkodu' }) : null;
         // Rakamlar çizimin altında zaten yazıyor; ayrıca yazılmıyor
@@ -1847,6 +1996,91 @@
     var OK_SOL = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg>';
     var OK_SAG = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg>';
 
+    function tbUrunHtml(u, i) {
+        var bilgi = barkodBul(u);
+        var kodlar = bilgi.barkodlar;
+        var gorsel = urunGorseli(u, bilgi);
+        var cok = kodlar.length > 1;
+        var tur = bilgi.durum === 'getir' ? ' sip-tb__urun--getir' : (bilgi.durum === 'hayalet' ? ' sip-tb__urun--hayalet' : '');
+        return '<article class="sip-tb__urun' + tur + (u.alindi ? ' is-alindi' : '') + '" data-tb-i="' + i + '" data-tb-sira="0">' +
+            '<div class="sip-tb__ust">' +
+                (gorsel
+                    ? '<button type="button" class="sip-tb__gorsel" data-tb-foto="' + i + '" aria-label="Görseli büyüt"><img src="' + kacir(gorsel) + '" alt="" loading="lazy" decoding="async"></button>'
+                    : '<span class="sip-tb__gorsel sip-tb__gorsel--bos" aria-hidden="true"></span>') +
+                '<div class="sip-tb__metin"><strong>' + kacir(urunBasligi(u, bilgi)) + '</strong>' +
+                    (u.alindi ? '<small><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>Alındı</small>' : '') + '</div>' +
+                '<span class="sip-tb__adet"' + (tbAdetRengi(u) ? ' style="background:' + tbAdetRengi(u) + '"' : '') + '><small>×</small>' + kacir(adetYaz(u.adet)) + (u.birim ? '<em>' + kacir(u.birim) + '</em>' : '') + '</span>' +
+            '</div>' +
+            '<div class="sip-tb__barkod">' +
+                '<div class="sip-tb__cizim" data-tb-kod="' + kacir(kodlar[0] || '') + '"' +
+                    (bilgi.durum === 'hayalet' ? ' data-tb-bos="' + kacir(bilgi.durumMetni || 'Katalogda yok') + '"' : '') + '></div>' +
+            '</div>' +
+            (cok
+                ? '<div class="sip-tb__gecis">' +
+                    '<button type="button" class="sip-tb__ok" data-tb-ok="-1" aria-label="Önceki barkod">' + OK_SOL + '</button>' +
+                    '<p class="sip-tb__sayac"><b>1</b> / ' + kodlar.length + ' barkod</p>' +
+                    '<button type="button" class="sip-tb__ok" data-tb-ok="1" aria-label="Sonraki barkod">' + OK_SAG + '</button>' +
+                  '</div>'
+                : '') +
+        '</article>';
+    }
+
+    /* Raf etiketi bir satırı bağladığında Tüm Barkodlar açıksa yalnız o satır
+       yeniden çizilir; kaydırma ve diğer satırların seçili barkodu korunur. */
+    function tbTazele() {
+        var kap = el('siparisTumBarkod');
+        var s = durum.secili;
+        if (!kap || kap.hidden || !s) return;
+        var urunler = s.urunler || [];
+        el('tbListe').querySelectorAll('[data-tb-i]').forEach(function (a) {
+            var i = Number(a.getAttribute('data-tb-i'));
+            var u = urunler[i];
+            if (!u) return;
+            var bilgi = barkodBul(u);
+            var cizim = a.querySelector('[data-tb-kod]');
+            var eskiKod = cizim ? cizim.getAttribute('data-tb-kod') : '';
+            var hayaletti = a.classList.contains('sip-tb__urun--hayalet');
+            if (!hayaletti && eskiKod === (bilgi.barkodlar[0] || '')) return;
+            if (hayaletti && bilgi.durum === 'hayalet') {
+                // Yalnız durum metni değişti
+                if (cizim && cizim.getAttribute('data-tb-bos') !== bilgi.durumMetni) {
+                    cizim.setAttribute('data-tb-bos', bilgi.durumMetni || 'Katalogda yok');
+                    tbCiz(cizim, '');
+                }
+                return;
+            }
+            var tmp = document.createElement('div');
+            tmp.innerHTML = tbUrunHtml(u, i);
+            var yeni = tmp.firstElementChild;
+            if (!yeni) return;
+            a.replaceWith(yeni);
+            var k = yeni.querySelector('[data-tb-kod]');
+            if (k) tbCiz(k, k.getAttribute('data-tb-kod'));
+        });
+    }
+
+    /* Satırların eşleşme durumu: raf etiketinden sonuç gelince değişir ve
+       gövde (girişsiz, kaydırma korunarak) yeniden çizilir. */
+    function cozumImzasi(urunler) {
+        return urunler.map(function (u) {
+            var b = barkodBul(u);
+            return b.durum.charAt(0) + (b.urunId || '') + (b.barkodlar[0] || '') + (b.durum === 'hayalet' ? b.durumMetni : '');
+        }).join(',');
+    }
+
+    /* Raf etiketinden sonuç geldi: önbellek boşalır, açık detay ve Tüm
+       Barkodlar yerinde tazelenir; barkodu bekleyen pencere açıksa dolar. */
+    if (global.JBGetirUrun) {
+        global.JBGetirUrun.dinle(function () {
+            barkodOnbellek.clear();
+            cizIste();
+            tbTazele();
+            var ku = durum.kodUrun;
+            var kp = el('siparisKodlar');
+            if (ku && kp && !kp.hidden && el('kodBos') && !el('kodBos').hidden && barkodBul(ku).barkodlar.length) kodlariAc(ku);
+        });
+    }
+
     function tumBarkodlarAc() {
         var s = durum.secili;
         if (!s) return;
@@ -1854,32 +2088,7 @@
         var urunler = s.urunler || [];
         el('tbEtiket').textContent = kimlik.bankoVar ? 'BANKO ' + kimlik.deger : 'SİPARİŞ';
         el('tbBaslik').textContent = urunler.length + ' Ürün · ' + adetYaz(toplamAdet(urunler)) + ' Parça';
-        el('tbListe').innerHTML = urunler.length ? urunler.map(function (u, i) {
-            var bilgi = barkodBul(u);
-            var kodlar = bilgi.barkodlar;
-            var gorsel = urunGorseli(u, bilgi);
-            var cok = kodlar.length > 1;
-            return '<article class="sip-tb__urun' + (u.alindi ? ' is-alindi' : '') + '" data-tb-i="' + i + '" data-tb-sira="0">' +
-                '<div class="sip-tb__ust">' +
-                    (gorsel
-                        ? '<button type="button" class="sip-tb__gorsel" data-tb-foto="' + i + '" aria-label="Görseli büyüt"><img src="' + kacir(gorsel) + '" alt="" loading="lazy" decoding="async"></button>'
-                        : '<span class="sip-tb__gorsel sip-tb__gorsel--bos" aria-hidden="true"></span>') +
-                    '<div class="sip-tb__metin"><strong>' + kacir(urunBasligi(u, bilgi)) + '</strong>' +
-                        (u.alindi ? '<small><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>Alındı</small>' : '') + '</div>' +
-                    '<span class="sip-tb__adet"' + (tbAdetRengi(u) ? ' style="background:' + tbAdetRengi(u) + '"' : '') + '><small>×</small>' + kacir(adetYaz(u.adet)) + (u.birim ? '<em>' + kacir(u.birim) + '</em>' : '') + '</span>' +
-                '</div>' +
-                '<div class="sip-tb__barkod">' +
-                    '<div class="sip-tb__cizim" data-tb-kod="' + kacir(kodlar[0] || '') + '"></div>' +
-                '</div>' +
-                (cok
-                    ? '<div class="sip-tb__gecis">' +
-                        '<button type="button" class="sip-tb__ok" data-tb-ok="-1" aria-label="Önceki barkod">' + OK_SOL + '</button>' +
-                        '<p class="sip-tb__sayac"><b>1</b> / ' + kodlar.length + ' barkod</p>' +
-                        '<button type="button" class="sip-tb__ok" data-tb-ok="1" aria-label="Sonraki barkod">' + OK_SAG + '</button>' +
-                      '</div>'
-                    : '') +
-            '</article>';
-        }).join('') : '<p class="sip-bilgi__bos">Ürünler henüz gelmedi.</p>';
+        el('tbListe').innerHTML = urunler.length ? urunler.map(tbUrunHtml).join('') : '<p class="sip-bilgi__bos">Ürünler henüz gelmedi.</p>';
         katAc('siparisTumBarkod');
         // Çizim kutunun gerçek genişliğine göre: pencere açıldıktan sonra
         el('tbListe').querySelectorAll('[data-tb-kod]').forEach(function (k) { tbCiz(k, k.getAttribute('data-tb-kod')); });
@@ -1945,7 +2154,8 @@
            sırasında kaydırma başa dönmesin, satırlar boşuna belirmesin. */
         var govde = el('detayGovde');
         var imza = s.id + '|' + durum.detayGorunum + '|' +
-            urunler.map(function (u) { return u.sira + (u.alindi ? '1' : '0'); }).join('');
+            urunler.map(function (u) { return u.sira + (u.alindi ? '1' : '0'); }).join('') + '|' +
+            cozumImzasi(urunler);
         if (imza !== durum.detayImzasi) {
             var eski = durum.detayImzasi.split('|');
             var yeniSiparis = eski[0] !== s.id || eski[1] !== durum.detayGorunum;
@@ -2173,7 +2383,9 @@
                 '</button>';
             }).join('');
         } else {
-            el('kodBos').textContent = 'Bu ürün katalogda eşleşmedi. Barkodu panelden okutman gerekiyor.';
+            el('kodBos').textContent = bilgi.durum === 'hayalet' && /aranıyor/.test(bilgi.durumMetni)
+                ? 'Bu ürün katalogda yok. Barkodu raf etiketinden aranıyor; bulununca burada görünecek.'
+                : 'Bu ürün katalogda eşleşmedi. Barkodu panelden okutman gerekiyor.';
             el('kodListe').innerHTML = '';
         }
         katAc('siparisKodlar');

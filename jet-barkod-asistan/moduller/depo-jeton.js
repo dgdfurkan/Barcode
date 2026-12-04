@@ -75,6 +75,39 @@
         });
     } catch (e) { /* yetim bağlam */ }
 
+    /* Siparişte katalog dışı ürün (arka-plan/getir-urun.js): satırlar sayfa
+       köprüsüne gider, köprü raf etiketinin ürün aramasını panelin kendi
+       başlıklarıyla atar. Arama 1,1 sn arayla; süre satır sayısına göre. */
+    var aramaNo = 0;
+    function getirUrunSor(satirlar) {
+        return new Promise(function (coz) {
+            var no = 'g' + Date.now() + '-' + (++aramaNo);
+            var bitti = false;
+            function dinle(e) {
+                if (e.source !== global || e.origin !== location.origin) return;
+                var d = e.data;
+                if (!d || d.type !== 'JB_GETIR_URUN' || d.no !== no) return;
+                bitir(d.sonuc || { ok: false });
+            }
+            function bitir(v) {
+                if (bitti) return;
+                bitti = true;
+                global.removeEventListener('message', dinle);
+                coz(v);
+            }
+            global.addEventListener('message', dinle);
+            setTimeout(function () { bitir({ ok: false, sebep: 'zaman aşımı' }); }, 8000 + satirlar.length * 2500);
+            global.postMessage({ type: 'JB_GETIR_URUN_SOR', no: no, satirlar: satirlar }, location.origin);
+        });
+    }
+    try {
+        chrome.runtime.onMessage.addListener(function (m, gonderen, cevapla) {
+            if (!m || m.type !== 'JBA_GETIR_URUN_SOR') return false;
+            getirUrunSor(Array.isArray(m.satirlar) ? m.satirlar.slice(0, 12) : []).then(cevapla);
+            return true;
+        });
+    } catch (e) { /* yetim bağlam */ }
+
     // Köprü jetonu biz dinlemeye başlamadan yayınlamış olabilir
     try { global.postMessage({ type: 'JB_JETON_SOR' }, location.origin); } catch (e) { /* sessiz */ }
 })(window);

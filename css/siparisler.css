@@ -954,6 +954,41 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 .sip-urun__gorsel--bos:hover { transform: none; }
 .sip-urun__gorsel--bos::after { content: 'Görsel yok'; font-size: 10.5px; font-weight: 700; }
 
+/* Katalog dışı ürün (js/getir-urun-cozucu.js): raf etiketinden bulundu,
+   barkod Getir'den. Yazı ve barkod zemini yumuşak yeşil, görsel kutusu
+   beyaz kalır. Alındıdan ayrı dursun diye kenar kesikli ve halkasız;
+   alınınca alındı görünümü geçerli. */
+.sip-urun--getir { background: var(--yesil-50); border-color: var(--yesil-cizgi); border-style: dashed; }
+.sip-urun--getir.sip-urun--alindi { border-style: solid; border-color: var(--yesil); }
+/* Hayalet: ad ve görsel siparişten geldi, barkod raf etiketinden bekleniyor */
+.sip-urun--hayalet { background: var(--kagit); border-style: dashed; border-color: var(--cizgi-sert); }
+.sip-urun--hayalet .sip-urun__gorsel img { opacity: 0.55; }
+.sip-urun--hayalet .sip-urun__ad { color: var(--sonuk); }
+.sip-urun__gorsel { position: relative; }
+.sip-urun__yeni {
+    position: absolute; top: 4px; left: 4px;
+    height: 18px; padding: 0 6px;
+    border-radius: 999px;
+    background: var(--yesil-koyu); color: #fff;
+    font-size: 10px; font-weight: 800; line-height: 18px; letter-spacing: 0.02em;
+    pointer-events: none;
+}
+.sip-urun__durum {
+    height: 28px; min-width: 0; max-width: 100%;
+    padding: 0 10px;
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px dashed var(--cizgi-sert); border-radius: 999px;
+    background: var(--yuzey); color: var(--sonuk);
+    font-size: 12px; font-weight: 700; line-height: 1;
+}
+.sip-urun__durum span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sip-urun__durum i { flex: none; width: 6px; height: 6px; border-radius: 999px; background: currentColor; opacity: 0.6; }
+.sip-urun__durum.is-araniyor i { background: var(--mavi); opacity: 1; animation: sip-bekle-nabiz 1.1s var(--motion-ease-standard) infinite; }
+@keyframes sip-bekle-nabiz { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+.sip-urun__durum--getir { border-style: solid; border-color: var(--yesil-cizgi); color: var(--yesil-koyu); }
+.sip-urun__durum--getir i { background: var(--yesil); opacity: 1; }
+.sip-urun__durum--raf { border-style: solid; }
+
 .sip-urun__bilgi { min-width: 0; }
 .sip-urun__ad {
     max-width: 100%;
@@ -2447,6 +2482,12 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
 .sip-tb__liste { flex: 1; min-height: 0; margin: 12px -8px 0; padding: 0 8px 8px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; }
 .sip-tb__urun { padding: 12px; border: 1px solid var(--cizgi); border-radius: 16px; background: #fff; }
 .sip-tb__urun.is-alindi { background: var(--yesil-50); border-color: var(--yesil-cizgi); }
+.sip-tb__urun--getir { background: var(--yesil-50); border-color: var(--yesil-cizgi); border-style: dashed; }
+.sip-tb__urun--getir .sip-tb__cizim { background: var(--yesil-50); box-shadow: inset 0 0 0 1px var(--yesil-cizgi); }
+/* Barkod çiziminin beyaz zemini yeşile bıraksın (siyah çubuk, açık zemin: okunur) */
+.sip-tb__urun--getir .sip-tb__cizim svg > rect:first-child { fill: transparent; }
+.sip-tb__urun--hayalet { background: var(--kagit); border-style: dashed; border-color: var(--cizgi-sert); }
+.sip-tb__urun--hayalet .sip-tb__gorsel img { opacity: 0.55; }
 .sip-tb__ust { display: flex; align-items: center; gap: 12px; }
 .sip-tb__gorsel {
     flex: none; width: 48px; height: 48px; padding: 4px;
@@ -2476,6 +2517,8 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
 }
 .sip-tb__cizim svg { display: block; max-width: 100%; height: auto; }
 .sip-tb__yok { padding: 16px 0; font-size: 12px; color: var(--sonuk); }
+/* Barkod bekleyen kutu çizim boyunda (84 px SVG + 16 px boşluk, js/barkod-svg.js cubuk 64): barkod gelince liste kaymaz */
+.sip-tb__cizim--bekle { min-height: 100px; justify-content: center; }
 /* Birden çok barkodlu üründe geçiş: barkodun altında tek ince satır,
    çizimden yer çalmıyor */
 .sip-tb__gecis { margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; }

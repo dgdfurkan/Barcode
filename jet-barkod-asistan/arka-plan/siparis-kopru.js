@@ -468,7 +468,9 @@ async function satirlariYaz(yetki, siparisUuid, urunler) {
     const govde = siralariBenzersizle(urunler).map((u) => ({
         order_uuid: siparisUuid,
         sira: u.sira,
-        urun_id: u.urunId || null,
+        /* urun_id gönderilmiyor: Jet Barkod satırın ürün kimliğini raf
+           etiketinden bulup kendisi yazıyor. Burada null gitseydi her
+           tazelemede silinirdi. */
         urun_adi: u.ad || null,
         gorsel_id: u.gorsel || null,
         adet: typeof u.adet === 'number' ? u.adet : 1,
