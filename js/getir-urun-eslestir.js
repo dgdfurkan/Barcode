@@ -98,10 +98,21 @@
         return ortak / (x.length + y.length - ortak);
     }
 
-    function ekle(harita, anahtar, urun) {
+    /**
+     * Ürün bu görselin sahibi mi: eski görsellerin dosya adında ürünün kimliği
+     * var (nar_<kimlik>.png). Aynı görsel başka boyuta da verildiyse sahibi
+     * listenin başına geçer; yalnız görselle karar verilirken o seçilir.
+     */
+    function gorselinSahibi(urun) {
+        if (!urun || urun.id == null || !urun.image) return false;
+        var ids = String(urun.image).toLowerCase().split('?')[0].split('/').pop().match(/[a-f0-9]{24}/g);
+        return !!ids && ids.indexOf(String(urun.id).toLowerCase()) !== -1;
+    }
+
+    function ekle(harita, anahtar, urun, basa) {
         if (!anahtar) return;
         var l = harita.get(anahtar);
-        if (l) { if (l.indexOf(urun) === -1) l.push(urun); }
+        if (l) { if (l.indexOf(urun) === -1) { if (basa) l.unshift(urun); else l.push(urun); } }
         else harita.set(anahtar, [urun]);
     }
 
@@ -118,8 +129,9 @@
             if (!p) continue;
             if (p.id != null && !d.byId.has(String(p.id).toLowerCase())) d.byId.set(String(p.id).toLowerCase(), p);
             if (p.image) {
-                ekle(d.byGorsel, gorselAnahtari(p.image), p);
-                ekle(d.byUuid, gorselUuid(p.image), p);
+                var sahip = gorselinSahibi(p);
+                ekle(d.byGorsel, gorselAnahtari(p.image), p, sahip);
+                ekle(d.byUuid, gorselUuid(p.image), p, sahip);
             }
             if (p.name) ekle(d.byAd, sade(p.name), p);
         }
@@ -169,10 +181,9 @@
         }
         if (G.length) {
             if (!satir.ad) {
-                // Ad yoksa görselden başka dayanak yok; tek aday varsa o
-                return G.length === 1
-                    ? { urun: G[0], yol: 'gorsel', kesin: false, cakisma: false }
-                    : { urun: null, yol: 'yok', kesin: false, cakisma: true };
+                // Ad yoksa görselden başka dayanak yok: tek aday ya da görselin sahibi
+                if (G.length === 1 || gorselinSahibi(G[0])) return { urun: G[0], yol: 'gorsel', kesin: false, cakisma: G.length > 1 };
+                return { urun: null, yol: 'yok', kesin: false, cakisma: true };
             }
             var en = null;
             var enPuan = -1;

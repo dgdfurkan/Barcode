@@ -116,6 +116,11 @@
     user-select: none;
 }
 
+/* Sol üst köşe yuvası (Siparişler: stok düğmesi). Düğme kendi konumunu
+   taşıyor (css/urun-hareketi.css .arama-stok: top 8, left 8); yuva yalnız
+   resmin ve yakınlaştırmanın üstünde kalmasını sağlıyor. */
+.uf-kose { position: absolute; top: 4px; left: 4px; z-index: 3; }
+.uf-kose .arama-stok { cursor: pointer; }
 .uf-sahne.is-yakin { cursor: grab; }
 .uf-sahne.is-surukle { cursor: grabbing; }
 

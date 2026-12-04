@@ -81,6 +81,19 @@
      * @param {Array} products
      * @returns {{ byFullUrl: Map, byFileKey: Map, byUuid: Map }}
      */
+    /*
+     * Görselin sahibi. Getir eski görsellerin dosya adına ürünün kimliğini
+     * yazıyor (cdn.getir.com/product/nar_<kimlik>.png). Aynı görsel başka bir
+     * boyuta da verilince (Nar Paket 900 g ile Nar 750 g) yalnız görselle
+     * yapılan aramada dosya adındaki kimliğin ürünü seçilir; eskiden katalogda
+     * önce duran kazanıyordu ve 750 g geliyordu.
+     */
+    function gorselinSahibiMi(product, dosya) {
+        if (!product || product.id == null || !dosya) return false;
+        var ids = String(dosya).toLowerCase().match(/[a-f0-9]{24}/g);
+        return !!ids && ids.indexOf(String(product.id).toLowerCase()) !== -1;
+    }
+
     function buildGetirImageProductIndex(products) {
         var byFullUrl = new Map();
         var byFileKey = new Map();
@@ -90,11 +103,12 @@
             var product = products[i];
             if (!product || !product.image) continue;
             var pi = String(product.image).toLowerCase().trim();
-            if (!byFullUrl.has(pi)) byFullUrl.set(pi, product);
             var pf = pi.split('/').pop().split('?')[0];
+            var sahip = gorselinSahibiMi(product, pf);
+            if (!byFullUrl.has(pi) || sahip) byFullUrl.set(pi, product);
             if (!pf) continue;
             var fk = normalizeGetirImageFileKey(pf);
-            if (fk && !byFileKey.has(fk)) byFileKey.set(fk, product);
+            if (fk && (!byFileKey.has(fk) || sahip)) byFileKey.set(fk, product);
             var uuid = extractEmbeddedProductUuid(pf + ' ' + pi);
             if (uuid && !byUuid.has(uuid)) byUuid.set(uuid, product);
         }

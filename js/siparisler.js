@@ -1221,22 +1221,24 @@
         }
     };
 
-    /* Stok: Ürün Arama'daki düğmenin motoru (franchise panelinin stok isteği,
-       sayımdaki adet, bugün gelen transfer), tek satır kompakt görünümle.
-       Her görünümde adın altında; görselin üstüne binmez. Sonuç yeniden
-       çizimde kaybolmaz. */
-    function stokDugmesi(bilgi) {
+    /* Stok: Ürün Arama'daki düğmenin aynısı (franchise panelinin stok isteği,
+       sayımdaki adet, bugün gelen transfer). Ürünün fotoğrafı büyütülünce
+       pencerenin sol üstünde durur; listede yer kaplamaz. Pencere kapanınca
+       ve başka siparişe geçince sonuç silinir, bir sonraki açılış "Stok"
+       düğmesiyle başlar. Katalog dışı ürünün de Getir kimliği varsa çalışır. */
+    function fotoStokDugmesi(bilgi) {
         var S = global.JBUrunStok;
-        var h = S && bilgi && bilgi.urunId ? S.dugme(bilgi.urunId, { kompakt: true }) : '';
-        return h ? '<div class="sip-urun__stok">' + h + '</div>' : '';
+        return S && bilgi && bilgi.urunId ? S.dugme(bilgi.urunId) : '';
     }
 
-    /* Adın altındaki tek satırlık yuva (28 px). Stok düğmesi varsa o; yoksa
-       katalog dışı satırın durumu. Hayalet satır bulununca yuva yerinde
-       kalıyor, içi değişiyor: satır boyu oynamıyor. */
+    function stokSifirla() {
+        if (global.JBUrunStok) global.JBUrunStok.sifirla();
+    }
+
+    /* Adın altındaki tek satırlık yuva (28 px): katalog dışı satırın durumu.
+       Hayalet satır bulununca yuva yerinde kalıyor, içi değişiyor: satır
+       boyu oynamıyor. */
     function urunYuvasi(bilgi) {
-        var stok = stokDugmesi(bilgi);
-        if (stok) return stok;
         if (bilgi.durum === 'hayalet') {
             var bekliyor = /aranıyor/.test(bilgi.durumMetni || '');
             return '<div class="sip-urun__stok"><span class="sip-urun__durum' + (bekliyor ? ' is-araniyor' : '') + '">' +
@@ -2406,7 +2408,10 @@
         _fotoYeniden = true;
         try {
             global.JBUrunFoto.ac(adres, baslik, Object.assign({}, secenek || {}, {
-                kapaninca: function () { if (!_fotoYeniden) katmanKapandi('foto'); }
+                kapaninca: function () {
+                    if (secenek && secenek.kose) stokSifirla();
+                    if (!_fotoYeniden) katmanKapandi('foto');
+                }
             }));
         } finally {
             _fotoYeniden = false;
@@ -2419,7 +2424,9 @@
         var bilgi = barkodBul(u);
         var adres = urunGorseli(u, bilgi);
         if (!adres) return;
-        fotoAc(adres, urunBasligi(u, bilgi), { barkodlar: bilgi.barkodlar });
+        // Her açılış temiz başlar: önceki ürünün stok sonucu burada görünmez
+        stokSifirla();
+        fotoAc(adres, urunBasligi(u, bilgi), { barkodlar: bilgi.barkodlar, kose: fotoStokDugmesi(bilgi) });
     }
 
     function kisiFotoAc(dugum) {
@@ -3030,6 +3037,7 @@
 
     function siparisAc(id) {
         var tumu = durum.siparisler;
+        stokSifirla();
         durum.secili = tumu.filter(function (s) { return s.id === id; })[0] || null;
         durum.detayImzasi = '';
         if (durum.secili && katmanlar.indexOf('detay') === -1) katmanAc('detay');

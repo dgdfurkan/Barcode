@@ -89,6 +89,7 @@
                 '</div>' +
                 '<div class="uf-sahne">' +
                     '<img class="uf-resim" alt="" decoding="async" draggable="false">' +
+                    '<div class="uf-kose" hidden></div>' +
                     '<div class="uf-durum" data-uf="yukleniyor"><span class="uf-cark" aria-hidden="true"></span></div>' +
                     '<button type="button" class="uf-ok uf-ok--sol" data-uf="onceki" aria-label="Önceki fotoğraf" hidden>' + ikon('<path d="M15 6l-6 6 6 6"/>') + '</button>' +
                     '<button type="button" class="uf-ok uf-ok--sag" data-uf="sonraki" aria-label="Sonraki fotoğraf" hidden>' + ikon('<path d="M9 6l6 6-6 6"/>') + '</button>' +
@@ -135,6 +136,7 @@
             sonraki: perde.querySelector('[data-uf="sonraki"]'),
             galeriSayac: perde.querySelector('.uf-galeri-sayac'),
             kucukler: perde.querySelector('.uf-kucukler'),
+            kose: perde.querySelector('.uf-kose'),
             kapaninca: null,
             s: 1, x: 0, y: 0,
             isaretler: new Map(),
@@ -252,7 +254,7 @@
         }, { passive: false });
 
         sahne.addEventListener('dblclick', function (e) {
-            if (e.target.closest('.uf-ok')) return;
+            if (e.target.closest('.uf-ok, .uf-kose')) return;
             if (d.sonIsaretTuru === 'touch') return; // dokunmada kendi çift dokunmamız var
             if (!d.resim.classList.contains('is-yuklendi')) return;
             ciftVurus(d, e.clientX, e.clientY);
@@ -260,7 +262,7 @@
 
         sahne.addEventListener('pointerdown', function (e) {
             d.sonIsaretTuru = e.pointerType;
-            if (e.target.closest('.uf-ok')) return; // ok düğmeleri kendi tıklamasını alsın
+            if (e.target.closest('.uf-ok, .uf-kose')) return; // ok ve köşe düğmeleri kendi tıklamasını alsın
             if (!d.resim.classList.contains('is-yuklendi')) return;
             try { sahne.setPointerCapture(e.pointerId); } catch (err) {}
             d.isaretler.set(e.pointerId, { x: e.clientX, y: e.clientY, ilkX: e.clientX, ilkY: e.clientY });
@@ -583,6 +585,8 @@
      *   arac       false: alttaki yakınlaştırma çubuğu gizli (kişi fotoğrafı).
      *   kapaninca  Pencere kapanınca bir kez çağrılır.
      *   galeri     Birden çok fotoğraf: adres listesi. `url` boşsa galeri[sira] açılır.
+     *   kose       Fotoğrafın sol üst köşesine konan HTML (Siparişler: stok düğmesi).
+     *              Her açılışta yeniden yazılır, kapanınca silinir.
      *   sira       Galeride açılacak fotoğraf (0'dan).
      */
     function ac(url, ad, secenek) {
@@ -607,6 +611,8 @@
         d.perde.classList.toggle('uf-perde--aracsiz', secenek.arac === false);
         d.kapaninca = typeof secenek.kapaninca === 'function' ? secenek.kapaninca : null;
         d.resim.alt = ad ? String(ad) : '';
+        d.kose.innerHTML = typeof secenek.kose === 'string' ? secenek.kose : '';
+        d.kose.hidden = !d.kose.innerHTML;
         galeriYaz(d, secenek.galeri, secenek.sira);
         resimYukle(d, url || d.galeri[d.galeriSira] || '');
 
@@ -638,6 +644,8 @@
         var bitir = function () {
             if (!d.kapaniyor) return;
             d.kapaniyor = false;
+            d.kose.innerHTML = '';
+            d.kose.hidden = true;
             kaldir(d);
             kilidiAc();
             var odak = d.oncekiOdak;
