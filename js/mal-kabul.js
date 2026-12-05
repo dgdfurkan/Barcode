@@ -29,6 +29,11 @@
  * sekmede açıp doldurur (jet-barkod-asistan/arka-plan/talep-formu.js).
  * GÖNDER'e kullanıcı basar. Asistan yoksa yazı kopyalanır, form açılır.
  *
+ * ARAÇ PLAKASI (hasar talebi): transferi getiren araç merkez depoya iadeyi de
+ * alıyor. Plaka o günün Merkez Depoya İade Teslimatı kaydından, Asistan'ın
+ * açık depo paneli sekmesinden okunur (sürücünün adı ve kimliği okunmaz).
+ * Elle yazılan plaka o gün için kazanır; kayıt yoksa son yazılan kullanılır.
+ *
  * SAKLAMA: o günün verisi ve düzenlemeler yalnız bu tarayıcıda, gün değişince
  * silinir (jb_malkabul_<kullanıcı>). Telefon, plaka, domain ve palet/kasa
  * tercihi kalıcı (jb_malkabul_ayar_<kullanıcı>).
@@ -90,7 +95,8 @@
         ayar: { telefon: '', plaka: '', domain: 'Getir10/GetirBüyük', kapDahil: false },
         acik: {},            // açılmış katlanır listeler
         istekNo: 0,
-        bilgi: { suruyor: false, sebep: '' }   // panelden ad/barkod sorusu
+        bilgi: { suruyor: false, sebep: '' },  // panelden ad/barkod sorusu
+        plakaDurum: {}       // gün → 'araniyor' | 'asistan' | panelden gelen sebep
     };
 
     function el(id) { return document.getElementById(id); }
@@ -157,6 +163,8 @@
             k = null;
         }
         d.kayit = k || { tarih: bugun, gunler: {}, secim: {}, taslak: {} };
+        if (!d.kayit.iade || typeof d.kayit.iade !== 'object') d.kayit.iade = {};             // gün → { zaman, plakalar }
+        if (!d.kayit.plakaElle || typeof d.kayit.plakaElle !== 'object') d.kayit.plakaElle = {}; // gün → elle yazılan
         try {
             var a = JSON.parse(localStorage.getItem(ayarAnahtari()) || 'null');
             if (a && typeof a === 'object') {
@@ -274,9 +282,100 @@
         var sorunlu = g ? g.liste.filter(sorunluMu).length : 0;
         bildir(sorunlu ? sorunlu + ' palette fark var, talepler hazır.' : 'Farklı gelen ürün yok.', sorunlu ? 'bilgi' : 'basari');
         eksikleriTamamla();
+        plakaIste(true);
     }
 
     function gunVerisi() { return d.kayit.gunler[gunAnahtari(d.gunGeri)] || null; }
+
+    // ------------------------------------------------------------------
+    // Araç plakası: o günün Merkez Depoya İade Teslimatı
+    // ------------------------------------------------------------------
+
+    /* "34AB1234" → "34 AB 1234" */
+    function plakaBicim(p) {
+        var m = /^(\d{2})([A-ZÇĞİÖŞÜ]{1,3})(\d{2,5})$/.exec(String(p || ''));
+        return m ? m[1] + ' ' + m[2] + ' ' + m[3] : String(p || '');
+    }
+
+    function gunIadesi() {
+        var i = d.kayit.iade[gunAnahtari(d.gunGeri)];
+        return i && Array.isArray(i.plakalar) ? i : null;
+    }
+
+    /* Elle yazılan (o gün) > iade kaydındaki ilk araç > son yazılan */
+    function plakaDegeri() {
+        var gun = gunAnahtari(d.gunGeri);
+        if (typeof d.kayit.plakaElle[gun] === 'string') return d.kayit.plakaElle[gun];
+        var i = gunIadesi();
+        if (i && i.plakalar.length) return plakaBicim(i.plakalar[0].plaka);
+        return d.ayar.plaka;
+    }
+
+    var PLAKA_SEBEP = { 'panel-yok': 'depo paneli açık değil', oturum: 'panel oturumu bekleniyor', asistan: 'Asistan güncel değil' };
+
+    function plakaNotu() {
+        var gun = gunAnahtari(d.gunGeri);
+        var i = gunIadesi();
+        if (typeof d.kayit.plakaElle[gun] === 'string' && i && i.plakalar.length &&
+            d.kayit.plakaElle[gun] !== plakaBicim(i.plakalar[0].plaka)) return { metin: 'elle yazıldı', ipucu: '' };
+        if (i && i.plakalar.length) {
+            var ipucu = i.plakalar.map(function (p) { return plakaBicim(p.plaka) + ' (' + saat(p.saat) + ')'; }).join(', ');
+            return { metin: 'iade teslimatı, ' + saat(i.plakalar[0].saat) + (i.plakalar.length > 1 ? ' · ' + i.plakalar.length + ' araç' : ''), ipucu: ipucu };
+        }
+        var durum = d.plakaDurum[gun];
+        if (durum === 'araniyor') return { metin: 'iade kaydı aranıyor', ipucu: '' };
+        if (i) return { metin: (d.gunGeri ? 'dün' : 'bugün') + ' iade kaydı yok', ipucu: '' };
+        if (durum) return { metin: PLAKA_SEBEP[durum] || 'iade kaydı okunamadı', ipucu: '' };
+        return { metin: 'hasar talebinde', ipucu: '' };
+    }
+
+    function plakaCiz() {
+        var g = el('mkPlaka');
+        if (g && document.activeElement !== g) g.value = plakaDegeri();
+        var n = el('mkPlakaNot');
+        if (!n) return;
+        var t = plakaNotu();
+        n.textContent = '(' + t.metin + ')';
+        if (t.ipucu) n.title = t.ipucu; else n.removeAttribute('title');
+    }
+
+    var plakaBekleyen = null;
+    /* zorla: Kontrol Et'te; yoksa bulunmuş plaka ya da 5 dk içindeki boş sonuç yeniden sorulmaz */
+    function plakaIste(zorla) {
+        var gun = gunAnahtari(d.gunGeri);
+        if (!asistanVar()) { plakaCiz(); return; }
+        var i = d.kayit.iade[gun];
+        if (!zorla && i && (i.plakalar.length || Date.now() - i.zaman < 5 * 60000)) { plakaCiz(); return; }
+        if (plakaBekleyen && plakaBekleyen.gun === gun) return;
+        if (plakaBekleyen) clearTimeout(plakaBekleyen.zaman);
+        var no = 'pl' + Date.now();
+        plakaBekleyen = {
+            no: no, gun: gun,
+            // Eski Asistan bu soruyu tanımıyor, cevap gelmez
+            zaman: setTimeout(function () { plakaBitti({ no: no, ok: false, sebep: 'asistan' }); }, 20000)
+        };
+        d.plakaDurum[gun] = 'araniyor';
+        plakaCiz();
+        global.postMessage({ type: 'JB_IADE_PLAKA_ISTE', no: no, gun: gun }, location.origin);
+    }
+
+    function plakaBitti(m) {
+        if (!plakaBekleyen || m.no !== plakaBekleyen.no) return;
+        var gun = plakaBekleyen.gun;
+        clearTimeout(plakaBekleyen.zaman);
+        plakaBekleyen = null;
+        if (m.ok && Array.isArray(m.plakalar)) {
+            d.plakaDurum[gun] = null;
+            d.kayit.iade[gun] = {
+                zaman: Date.now(),
+                plakalar: m.plakalar.filter(function (p) { return p && /^\d{2}[A-ZÇĞİÖŞÜ]{1,3}\d{2,5}$/.test(String(p.plaka || '')); }).slice(0, 3)
+            };
+            kayitYaz();
+        } else {
+            d.plakaDurum[gun] = String(m.sebep || 'panel');
+        }
+        plakaCiz();
+    }
 
     /* Katalogda adı ya da barkodu olmayan ürünler: Asistan, açık depo paneli
        sekmesinden panelin kendi ürün isteğiyle sorar */
@@ -813,7 +912,7 @@
 
     function formCiz() {
         if (document.activeElement !== el('mkTelefon')) el('mkTelefon').value = d.ayar.telefon;
-        if (document.activeElement !== el('mkPlaka')) el('mkPlaka').value = d.ayar.plaka;
+        plakaCiz();
         el('mkKap').checked = d.ayar.kapDahil;
         document.querySelectorAll('#mkDomain [data-domain]').forEach(function (b) {
             b.setAttribute('aria-checked', String(b.getAttribute('data-domain') === d.ayar.domain));
@@ -908,7 +1007,7 @@
             palet: t.palet,
             transferId: t.transferId,
             urunBarkod: t.barkod,
-            plaka: t.alt === 'Palet Kalite/Hasar Problemleri' ? d.ayar.plaka : '',
+            plaka: t.alt === 'Palet Kalite/Hasar Problemleri' ? plakaDegeri() : '',
             aciklama: t.aciklama
         };
     }
@@ -957,6 +1056,10 @@
             }
             return;
         }
+        if (m.type === 'JB_IADE_PLAKA_SONUC') {
+            plakaBitti(m);
+            return;
+        }
         if (m.type === 'JB_URUN_BILGI_SONUC') {
             if (bilgiBekleyen && m.no === bilgiBekleyen.no) bilgiBitti(m);
             return;
@@ -994,6 +1097,7 @@
             d.bilgi.sebep = '';
             ciz();
             eksikleriTamamla();
+            plakaIste(false);
         });
         el('mkDomain').addEventListener('click', function (e) {
             var b = e.target.closest('[data-domain]');
@@ -1003,8 +1107,15 @@
             formCiz();
         });
         el('mkTelefon').addEventListener('input', function () { d.ayar.telefon = this.value.replace(/[^\d+ ]/g, '').slice(0, 20); ayarYaz(); });
-        el('mkPlaka').addEventListener('input', function () { d.ayar.plaka = this.value.toLocaleUpperCase('tr').slice(0, 20); ayarYaz(); });
-        el('mkPlaka').addEventListener('blur', function () { this.value = d.ayar.plaka; });
+        el('mkPlaka').addEventListener('input', function () {
+            var v = this.value.toLocaleUpperCase('tr').slice(0, 20);
+            d.ayar.plaka = v;
+            ayarYaz();
+            d.kayit.plakaElle[gunAnahtari(d.gunGeri)] = v;
+            kayitYaz();
+            plakaCiz();
+        });
+        el('mkPlaka').addEventListener('blur', function () { this.value = plakaDegeri(); });
         el('mkKap').addEventListener('change', function () {
             // Palet/kasa açılıp kapanınca elle düzenlenmiş yazılar da satır satır güncellenir
             var g = gunVerisi();
@@ -1152,9 +1263,10 @@
         olaylar();
         // Kayıtlı veride adı eksik ürün varsa Asistan tanınınca sor
         if (global.JetBarkodAsistan && global.JetBarkodAsistan.dinle) {
-            global.JetBarkodAsistan.dinle(function (dr) { if (dr && dr.kurulu) eksikleriTamamla(); });
+            global.JetBarkodAsistan.dinle(function (dr) { if (dr && dr.kurulu) { eksikleriTamamla(); plakaIste(false); } });
         }
         setTimeout(eksikleriTamamla, 1500);
+        setTimeout(function () { plakaIste(false); }, 1500);
         // Gün içinde sayfa açık kaldıysa gece yarısı temizlensin
         setInterval(function () {
             if (d.kayit && d.kayit.tarih !== gunAnahtari(0)) { kayitOku(); ciz(); }

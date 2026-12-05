@@ -75,6 +75,38 @@
         });
     } catch (e) { /* yetim bağlam */ }
 
+    /* Mal Kabul: hasar talebinin araç plakası, o günün Merkez Depoya İade
+       Teslimatı kaydından (sayfa köprüsü panelin kendi iki isteğini atar) */
+    var plakaNo = 0;
+    function iadePlakasiSor(gun) {
+        return new Promise(function (coz) {
+            var no = 'p' + Date.now() + '-' + (++plakaNo);
+            var bitti = false;
+            function dinle(e) {
+                if (e.source !== global || e.origin !== location.origin) return;
+                var d = e.data;
+                if (!d || d.type !== 'JB_IADE_PLAKA' || d.no !== no) return;
+                bitir(d.sonuc || { ok: false });
+            }
+            function bitir(v) {
+                if (bitti) return;
+                bitti = true;
+                global.removeEventListener('message', dinle);
+                coz(v);
+            }
+            global.addEventListener('message', dinle);
+            setTimeout(function () { bitir({ ok: false, sebep: 'zaman aşımı' }); }, 15000);
+            global.postMessage({ type: 'JB_IADE_PLAKA_SOR', no: no, gun: gun }, location.origin);
+        });
+    }
+    try {
+        chrome.runtime.onMessage.addListener(function (m, gonderen, cevapla) {
+            if (!m || m.type !== 'JBA_IADE_PLAKA_SOR') return false;
+            iadePlakasiSor(String(m.gun || '').slice(0, 10)).then(cevapla);
+            return true;
+        });
+    } catch (e) { /* yetim bağlam */ }
+
     /* Siparişte katalog dışı ürün (arka-plan/getir-urun.js): satırlar sayfa
        köprüsüne gider, köprü raf etiketinin ürün aramasını panelin kendi
        başlıklarıyla atar. Arama 1,1 sn arayla; süre satır sayısına göre. */

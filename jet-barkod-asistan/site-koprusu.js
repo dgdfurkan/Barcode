@@ -204,6 +204,17 @@
             });
             return;
         }
+        /* Mal Kabul: hasar talebinin araç plakası (arka-plan/talep-formu.js iadePlakasi) */
+        if (d.type === 'JB_IADE_PLAKA_ISTE' && /^\d{4}-\d{2}-\d{2}$/.test(String(d.gun || ''))) {
+            var pno = String(d.no || '').slice(0, 40);
+            arkaPlana({ type: 'JBA_IADE_PLAKA', gun: String(d.gun) }, function (y) {
+                var l = y && Array.isArray(y.plakalar) ? y.plakalar.slice(0, 3).map(function (p) {
+                    return { plaka: String((p && p.plaka) || '').slice(0, 12), saat: String((p && p.saat) || '').slice(0, 30) };
+                }).filter(function (p) { return /^\d{2}[A-ZÇĞİÖŞÜ]{1,3}\d{2,5}$/.test(p.plaka); }) : null;
+                gonder({ type: 'JB_IADE_PLAKA_SONUC', no: pno, ok: !!(y && y.ok), plakalar: l, sebep: String((y && y.sebep) || (y ? '' : 'asistan')).slice(0, 40) });
+            });
+            return;
+        }
         if (d.type === 'JB_URUN_BILGI_ISTE' && Array.isArray(d.idler)) {
             var uno = String(d.no || '').slice(0, 40);
             arkaPlana({ type: 'JBA_URUN_BILGI', idler: d.idler.slice(0, 100) }, function (y) {

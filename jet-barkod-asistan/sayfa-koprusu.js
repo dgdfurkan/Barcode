@@ -827,6 +827,79 @@
     }
 
     // ==================================================================
+    // Mal Kabul Talepleri: hasar talebindeki araç plakası. Transferi getiren
+    // araç merkez depoya iadeyi de alıyor; plaka "Merkez Depoya İade Teslimat"
+    // detayında. Panelin kendi iki isteği:
+    //   liste POST /outbound/return/deliveries/filter/warehouse?offset=0&limit=20
+    //         { startDate, endDate }  (İstanbul günü, 21:00Z → 20:59:59.999Z)
+    //   detay GET /outbound/return/deliveries/<id>?populate=...
+    // Yalnız plaka ve saat döner. Sürücünün adı ve kimlik numarası okunmaz,
+    // sayfadan çıkmaz. Aynı gün 1 dk içinde yeniden sorulmaz, en çok 3 detay.
+    // ==================================================================
+
+    var IADE_POPULATE = 'populate=fromWarehouse+toWarehouse+picker+eWaybill+deliveryReport';
+    var iadeOnbellek = {};
+
+    function iadeAraligi(gun) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(gun || ''))) return null;
+        var bas = Date.parse(gun + 'T00:00:00+03:00');
+        if (!isFinite(bas) || bas > Date.now() || Date.now() - bas > 9 * 86400000) return null;
+        return { startDate: new Date(bas).toISOString(), endDate: new Date(bas + 86400000 - 1).toISOString() };
+    }
+
+    function iadePlakasiAl(d) {
+        var p = (d && d.driverInfo && d.driverInfo.licencePlate) || (d && d.eWaybill && d.eWaybill.plate) || '';
+        p = String(p).toLocaleUpperCase('tr').replace(/[^0-9A-ZÇĞİÖŞÜ]/g, '');
+        return /^\d{2}[A-ZÇĞİÖŞÜ]{1,3}\d{2,5}$/.test(p) ? p : '';
+    }
+
+    function iadePlakasi(gun) {
+        var aralik = iadeAraligi(gun);
+        if (!aralik) return Promise.resolve({ ok: false, sebep: 'gün' });
+        var o = iadeOnbellek[gun];
+        if (o && Date.now() - o.zaman < 60000) return Promise.resolve(o.sonuc);
+        if (!jetonVarMi() || !asilFetch) return Promise.resolve({ ok: false, sebep: 'oturum' });
+        var b2 = {};
+        Object.keys(panelBasliklari).forEach(function (k) { b2[k] = panelBasliklari[k]; });
+        var b1 = { 'content-type': 'application/json' };
+        Object.keys(b2).forEach(function (k) { b1[k] = b2[k]; });
+        return asilFetch(TEMEL + '/outbound/return/deliveries/filter/warehouse?offset=0&limit=20', {
+            method: 'POST', headers: b1, body: JSON.stringify(aralik), credentials: 'include'
+        }).then(function (r) {
+            if (r.status === 401 || r.status === 403) return { ok: false, sebep: 'oturum' };
+            if (!r.ok) return { ok: false, sebep: 'http ' + r.status };
+            return r.json().then(function (j) {
+                var l = (j && j.data && Array.isArray(j.data.returnDeliveries)) ? j.data.returnDeliveries : [];
+                l = l.filter(function (x) { return x && /^[a-f0-9]{24}$/.test(String(x.id || '')); })
+                    .sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); })
+                    .slice(0, 3);
+                var plakalar = [];
+                var zincir = Promise.resolve();
+                l.forEach(function (x, i) {
+                    zincir = zincir.then(function () {
+                        return new Promise(function (c) { setTimeout(c, i ? 400 : 0); });
+                    }).then(function () {
+                        return asilFetch(TEMEL + '/outbound/return/deliveries/' + x.id + '?' + IADE_POPULATE, { method: 'GET', headers: b2, credentials: 'include' });
+                    }).then(function (r) {
+                        return r.ok ? r.json() : null;
+                    }).then(function (dj) {
+                        var dd = dj && dj.data;
+                        var p = iadePlakasiAl(dd);
+                        if (p && !plakalar.some(function (y) { return y.plaka === p; })) {
+                            plakalar.push({ plaka: p, saat: String((dd && dd.createdAt) || x.createdAt || '').slice(0, 30) });
+                        }
+                    }).catch(function () { /* bu kayıt okunamadı */ });
+                });
+                return zincir.then(function () {
+                    var sonuc = { ok: true, plakalar: plakalar, kayit: l.length };
+                    iadeOnbellek[gun] = { zaman: Date.now(), sonuc: sonuc };
+                    return sonuc;
+                });
+            });
+        }).catch(function () { return { ok: false, sebep: 'ağ' }; });
+    }
+
+    // ==================================================================
     // Siparişte katalog dışı ürün: raf etiketinin ürün araması
     //
     // Depo panelinin Raf Etiketi sayfasındaki "Ürünler" kutusu yazdıkça
@@ -1499,6 +1572,13 @@
             var aramaNo = d.no;
             getirUrunAra(d.satirlar).then(function (sonuc) {
                 gonder({ type: 'JB_GETIR_URUN', no: aramaNo, sonuc: sonuc });
+            });
+            return;
+        }
+        if (d && d.type === 'JB_IADE_PLAKA_SOR') {
+            var ino = d.no;
+            iadePlakasi(String(d.gun || '')).then(function (sonuc) {
+                gonder({ type: 'JB_IADE_PLAKA', no: ino, sonuc: sonuc });
             });
             return;
         }

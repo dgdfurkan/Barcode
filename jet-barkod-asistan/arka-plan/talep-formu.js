@@ -224,6 +224,36 @@ async function urunBilgisi(m) {
     return { ok: false, sebep };
 }
 
+/*
+ * Hasar talebinin araç plakası: o günün Merkez Depoya İade Teslimatı kaydı,
+ * açık depo paneli sekmesinden (moduller/depo-jeton.js → sayfa köprüsü).
+ * Yalnız plaka ve saat döner.
+ */
+async function iadePlakasi(m) {
+    const gun = String((m && m.gun) || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(gun)) return { ok: false, sebep: 'gun' };
+    let sekmeler = [];
+    try {
+        sekmeler = (await chrome.tabs.query({ url: 'https://warehouse.getir.com/r/*' }))
+            .filter((t) => t.status === 'complete' && !t.discarded);
+    } catch (e) { sekmeler = []; }
+    if (!sekmeler.length) return { ok: false, sebep: 'panel-yok' };
+    let sebep = 'panel';
+    for (const t of sekmeler.slice(0, 3)) {
+        let c = null;
+        try { c = await chrome.tabs.sendMessage(t.id, { type: 'JBA_IADE_PLAKA_SOR', gun }); } catch (e) { c = null; }
+        if (c && c.ok && Array.isArray(c.plakalar)) return { ok: true, plakalar: c.plakalar.slice(0, 3) };
+        if (c && c.sebep === 'oturum') sebep = 'oturum';
+    }
+    return { ok: false, sebep };
+}
+
+chrome.runtime.onMessage.addListener((istek, gonderen, cevapla) => {
+    if (!istek || istek.type !== 'JBA_IADE_PLAKA') return false;
+    iadePlakasi(istek).then(cevapla, () => cevapla({ ok: false, sebep: 'panel' }));
+    return true;
+});
+
 chrome.runtime.onMessage.addListener((istek, gonderen, cevapla) => {
     if (!istek || istek.type !== 'JBA_URUN_BILGI') return false;
     urunBilgisi(istek).then(cevapla, () => cevapla({ ok: false, sebep: 'Ürün bilgisi okunamadı.' }));
