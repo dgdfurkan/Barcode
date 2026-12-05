@@ -275,7 +275,7 @@
         if (GU && eslestirDizin) c = GU.coz(satir, eslestirDizin);
         else if (E && eslestirDizin) {
             var r = E.eslestir(satir, eslestirDizin);
-            c = { durum: r.urun ? 'katalog' : 'hayalet', urun: r.urun, getir: null, metin: r.urun ? '' : 'Katalogda yok' };
+            c = { durum: r.urun ? 'katalog' : 'hayalet', urun: r.urun, getir: null, metin: r.urun ? '' : 'Barkod bulunamadı' };
         } else {
             // Eşleştirici yüklenmediyse eski yol: görsel, sonra ad
             var urun = null;
@@ -283,7 +283,7 @@
                 try { urun = global.GetirCdnPaste.findProductByGetirImageUrlFromIndex(gorselDizin, u.gorsel); } catch (e) { urun = null; }
             }
             if (!urun && u.ad && katalogDizin) urun = katalogDizin.get(sade(u.ad)) || null;
-            c = { durum: urun ? 'katalog' : 'hayalet', urun: urun, getir: null, metin: urun ? '' : 'Katalogda yok' };
+            c = { durum: urun ? 'katalog' : 'hayalet', urun: urun, getir: null, metin: urun ? '' : 'Barkod bulunamadı' };
         }
         /* Başka cihaz (Asistan'lı bilgisayar) raf etiketinden bulup siparişe
            yazmış: kimlik ve barkodlar satırda. Telefon Getir'e soramıyor. */
@@ -1371,18 +1371,20 @@
 
     /* Adın altındaki tek satırlık yuva (28 px): katalog dışı satırın durumu.
        Hayalet satır bulununca yuva yerinde kalıyor, içi değişiyor: satır
-       boyu oynamıyor. */
+       boyu oynamıyor. Katalogdaki ürüne yazı konmaz; hayaletten kataloğa
+       dönen satırda yuva boş kalır. "Katalogda yok" yalnız Getir'den gelen
+       katalog dışı üründe. */
     function urunYuvasi(bilgi) {
         if (bilgi.durum === 'hayalet') {
             var bekliyor = /aranıyor/.test(bilgi.durumMetni || '');
             return '<div class="sip-urun__stok"><span class="sip-urun__durum' + (bekliyor ? ' is-araniyor' : '') + '">' +
-                '<i aria-hidden="true"></i><span>' + kacir(bilgi.durumMetni || 'Katalogda yok') + '</span></span></div>';
+                '<i aria-hidden="true"></i><span>' + kacir(bilgi.durumMetni || 'Barkod bulunamadı') + '</span></span></div>';
         }
         if (bilgi.durum === 'getir') {
-            return '<div class="sip-urun__stok"><span class="sip-urun__durum sip-urun__durum--getir"><i aria-hidden="true"></i><span>Katalogda yok · Getir\'den</span></span></div>';
+            return '<div class="sip-urun__stok"><span class="sip-urun__durum sip-urun__durum--getir"><i aria-hidden="true"></i><span>Katalogda yok</span></span></div>';
         }
         if (bilgi.rafla) {
-            return '<div class="sip-urun__stok"><span class="sip-urun__durum sip-urun__durum--raf"><i aria-hidden="true"></i><span>Getir\'den doğrulandı</span></span></div>';
+            return '<div class="sip-urun__stok sip-urun__stok--bos" aria-hidden="true"></div>';
         }
         return '';
     }
@@ -2148,7 +2150,7 @@
             '</div>' +
             '<div class="sip-tb__barkod">' +
                 '<div class="sip-tb__cizim" data-tb-kod="' + kacir(kodlar[0] || '') + '"' +
-                    (bilgi.durum === 'hayalet' ? ' data-tb-bos="' + kacir(bilgi.durumMetni || 'Katalogda yok') + '"' : '') + '></div>' +
+                    (bilgi.durum === 'hayalet' ? ' data-tb-bos="' + kacir(bilgi.durumMetni || 'Barkod bulunamadı') + '"' : '') + '></div>' +
             '</div>' +
             (cok
                 ? '<div class="sip-tb__gecis">' +
@@ -2179,7 +2181,7 @@
             if (hayaletti && bilgi.durum === 'hayalet') {
                 // Yalnız durum metni değişti
                 if (cizim && cizim.getAttribute('data-tb-bos') !== bilgi.durumMetni) {
-                    cizim.setAttribute('data-tb-bos', bilgi.durumMetni || 'Katalogda yok');
+                    cizim.setAttribute('data-tb-bos', bilgi.durumMetni || 'Barkod bulunamadı');
                     tbCiz(cizim, '');
                 }
                 return;
@@ -2518,8 +2520,8 @@
             }).join('');
         } else {
             el('kodBos').textContent = bilgi.durum === 'hayalet' && /aranıyor/.test(bilgi.durumMetni)
-                ? 'Bu ürün katalogda yok. Barkodu raf etiketinden aranıyor; bulununca burada görünecek.'
-                : 'Bu ürün katalogda eşleşmedi. Barkodu panelden okutman gerekiyor.';
+                ? 'Barkod aranıyor; bulununca burada görünecek.'
+                : 'Bu ürünün barkodu bulunamadı. Barkodu panelden okutman gerekiyor.';
             el('kodListe').innerHTML = '';
         }
         katAc('siparisKodlar');

@@ -39,11 +39,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <script src="../veri/temp_products.js?v=20261129a"></script>
-    <script src="../js/getir-urun-eslestir.js?v=20261205d"></script>
+    <script src="../veri/gorsel-gecmisi.js?v=20261205e"></script>
+    <script src="../js/getir-urun-eslestir.js?v=20261205e"></script>
     <script src="../js/getir-cdn-paste.js?v=20261205b"></script>
     <script src="../js/barcode-inspector.js?v=20260828i"></script>
     <script src="../js/asistan-koprusu.js?v=20261020a"></script>
-    <script src="../js/getir-urun-cozucu.js?v=20261205a"></script>
+    <script src="../js/getir-urun-cozucu.js?v=20261205e"></script>
     <script src="../js/eklenti-rehberi.js?v=20261014a"></script>
     <script src="../js/guest-access-config.js?v=20260828i"></script>
     <script src="../js/auth.js?v=20260919a"></script>
@@ -549,8 +550,6 @@
                 /* Barkod alanının üst satırı: durum yazısı + çoklu barkod gezinmesi, boyu sabit */
         .jb-kart__ust { height: 16px; gap: 6px; }
         .jb-kart__etiket { margin-right: auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--sonuk, #667085); }
-        .jb-kart__etiket--getir, .jb-kart__etiket--raf { color: var(--yesil-koyu, #047857); }
-        .jb-kart__etiket--bekle { color: var(--mavi, #2563eb); }
         /* Barkod gelince yalnız barkod alanı belirir */
         .jb-kart--belir .barcode-svg { animation: jb-belir var(--motion-normal, 180ms) var(--motion-ease-out, ease-out) both; }
         @keyframes jb-belir { from { opacity: 0; } }
@@ -4665,7 +4664,7 @@
         function createBarcodeNavigation(product) {
             const barcodes = product.barcodes || [];
             if (product.hayalet) {
-                const safe = String(product.hayaletMetni || 'Katalogda yok').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const safe = String(product.hayaletMetni || 'Barkod aranıyor').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 return `<div class="barcode-svg jb-hayalet__barkod${/aranıyor/.test(safe) ? ' is-araniyor' : ''}"><i aria-hidden="true"></i><span>${safe}</span></div>`;
             }
             if (product.isPendingProduct) {
@@ -5098,7 +5097,7 @@
         function hayaletKartHtml(product, useAntiGlare) {
             const ad = String(product.name || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             const gorsel = String(product.image || '').replace(/"/g, '&quot;');
-            const metin = String(product.hayaletMetni || 'Raf etiketinden aranıyor').replace(/</g, '&lt;');
+            const metin = String(product.hayaletMetni || 'Barkod aranıyor').replace(/</g, '&lt;');
             const bekliyor = /aranıyor/.test(metin);
             return `
                 <div class="group bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col overflow-hidden jb-kart--hayalet" data-product-id="${product.id}" aria-busy="${bekliyor ? 'true' : 'false'}">
@@ -6805,8 +6804,8 @@
                 barcodes: [],
                 hayalet: true,
                 isPendingProduct: true,
-                pendingProductNote: metin || 'Katalogda yok',
-                hayaletMetni: metin || 'Katalogda yok'
+                pendingProductNote: metin || 'Barkod aranıyor',
+                hayaletMetni: metin || 'Barkod aranıyor'
             };
         }
 
@@ -6825,25 +6824,23 @@
                 let urun = null;
                 let tur = 'katalog';
                 let etiket = null;
+                // Katalogdaki ürün etiketsiz, doğrudan gösterilir; kararsız eşleşmeyi
+                // raf etiketi arkada sessizce doğrular, farklı çıkarsa kart yerinde
+                // değişir. "Katalogda yok" yalnız Getir'den gelen katalog dışı üründe
+                // (görseldeki rozet); bulunamayan satırın durumu hayalet kartta.
                 if (GU && dizin) {
                     const c = GU.coz(satir, dizin);
                     if (c.durum === 'katalog') {
                         urun = c.urun;
-                        if (c.raf) etiket = { tur: 'raf', metin: 'Raf etiketinden doğrulandı' };
-                        else if (c.gecici) etiket = GU.durumu(satir) === 'araniyor'
-                            ? { tur: 'bekle', metin: 'Raf etiketinden doğrulanıyor' }
-                            : { tur: 'yok', metin: 'Eşleşme doğrulanamadı' };
                     } else if (c.durum === 'getir') {
                         urun = GU.geciciUrun(c.getir, satir); tur = 'getir';
-                        etiket = { tur: 'getir', metin: 'Raf etiketinden' };
                     } else {
                         urun = hayaletUrunu(row, i, c.metin); tur = 'hayalet';
-                        etiket = { tur: 'yok', metin: 'Katalogda yok' };
                     }
                 } else if (s.product) {
                     urun = s.product;
                 } else {
-                    urun = hayaletUrunu(row, i, 'Katalogda yok');
+                    urun = hayaletUrunu(row, i, 'Barkod bulunamadı');
                     tur = 'hayalet';
                 }
                 let terim = '';
@@ -6974,9 +6971,8 @@
             return (!a && !b) || (!!a && !!b && a.tur === b.tur && a.metin === b.metin);
         }
 
-        /* Kartın barkod alanındaki 16 px'lik durum satırı. Plan dışındaki aramada
-           yok; planda kesin eşleşmeyen her kartta (hayalet dahil) var, böylece
-           raf etiketi cevabı kartın boyunu değiştirmiyor. */
+        /* Kartın barkod alanındaki 16 px'lik üst satır: çoklu barkod gezinmesi.
+           Plan kartlarına durum yazısı konmuyor (katalogdaki ürün etiketsiz). */
         function kartUstHtml(product, gezinme) {
             const e = planUstleri && planUstleri.get(String(product.id));
             if (!e && !gezinme) return '';

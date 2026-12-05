@@ -110,14 +110,16 @@
         return 'araniyor';
     }
 
+    // Bulunamayan satırın katalogda olup olmadığı bilinmiyor: "Katalogda yok"
+    // denmez. O söz yalnız Getir'den gelip kataloğumuzda olmayan üründe.
     var METIN = {
-        araniyor: 'Raf etiketinden aranıyor',
-        bulunamadi: 'Raf etiketinde bulunamadı',
-        asistan: 'Katalogda yok · Bu cihazda Asistan yok',
-        eski: 'Katalogda yok · Asistan\'ı güncelle',
-        panel: 'Katalogda yok · Depo paneli açık değil',
-        oturum: 'Katalogda yok · Panel oturumu bekleniyor',
-        bekliyor: 'Katalogda yok · Raf etiketine ulaşılamadı',
+        araniyor: 'Barkod aranıyor',
+        bulunamadi: 'Barkod bulunamadı',
+        asistan: 'Barkod bulunamadı · Bu cihazda Asistan yok',
+        eski: 'Barkod bulunamadı · Asistan\'ı güncelle',
+        panel: 'Barkod bulunamadı · Depo paneli açık değil',
+        oturum: 'Barkod bulunamadı · Panel oturumu bekleniyor',
+        bekliyor: 'Barkod bulunamadı · Tekrar denenecek',
         bulundu: ''
     };
 

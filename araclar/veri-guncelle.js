@@ -76,7 +76,7 @@ function bugun() {
     return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
 }
 
-/** temp_products.js'i yükleyen html'lerdeki ?v= sürümünü bumplar. Yeni sürümü döndürür. */
+/** temp_products.js ve gorsel-gecmisi.js'i yükleyen html'lerdeki ?v= sürümünü bumplar. Yeni sürümü döndürür. */
 function surumBumpla(yaz) {
     const htmller = [];
     (function tara(dizin) {
@@ -89,7 +89,7 @@ function surumBumpla(yaz) {
         }
     })(KOK);
 
-    const re = /veri\/temp_products\.js\?v=(\d{8})([a-z]*)/g;
+    const re = /veri\/(?:temp_products|gorsel-gecmisi)\.js\?v=(\d{8})([a-z]*)/g;
     const mevcut = new Set();
     const dokunulan = [];
     for (const h of htmller) {
@@ -108,7 +108,7 @@ function surumBumpla(yaz) {
     const yazilan = [];
     for (const h of dokunulan) {
         const s = fs.readFileSync(h, 'utf8');
-        const s2 = s.replace(/veri\/temp_products\.js\?v=\d{8}[a-z]*/g, 'veri/temp_products.js?v=' + yeni);
+        const s2 = s.replace(/veri\/(temp_products|gorsel-gecmisi)\.js\?v=\d{8}[a-z]*/g, (_, ad) => 'veri/' + ad + '.js?v=' + yeni);
         if (s2 !== s) { if (yaz) fs.writeFileSync(h, s2, 'utf8'); yazilan.push(path.relative(KOK, h)); }
     }
     return { yeni, yazilan };
@@ -154,6 +154,12 @@ for (const rel of TEMP_HEDEF) {
     console.log(`  temp_products.js → ${rel}`);
 }
 
+// Görseli değişen ürünler: eski görsel → kimlik (siparişler eski görselle gelmeye devam ediyor)
+if (!KURU) {
+    try { execSync(`node '${path.join(KOK, 'araclar/gorsel-gecmisi.js')}'`, { stdio: 'inherit' }); }
+    catch (e) { cik('gorsel-gecmisi.js başarısız: ' + e.message); }
+}
+
 const { yeni, yazilan } = surumBumpla(!KURU);
 console.log(`  sürüm → ?v=${yeni} (${yazilan.length} html)`);
 
@@ -162,7 +168,7 @@ if (KURU) { console.log('✅ Önizleme bitti. Gerçek güncelleme için --kuru o
 if (YAYINLA) {
     try {
         // .gitignore'daki kopyalar (pages/*, root temp_products.js) eklenemez; ayıkla
-        const aday = [...PRODUCTS_HEDEF, ...TEMP_HEDEF, ...yazilan];
+        const aday = [...PRODUCTS_HEDEF, ...TEMP_HEDEF, 'veri/gorsel-gecmisi.js', ...yazilan];
         const yoksay = new Set();
         try {
             const o = execSync(`git -C '${KOK}' check-ignore ${aday.map((r) => `'${r}'`).join(' ')}`, { encoding: 'utf8' });

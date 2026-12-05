@@ -27,6 +27,9 @@ const KOK = path.resolve(__dirname, '..');
 const ctx = { console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
+ctx.window = ctx;
+// Katalogdan düşmüş eski görseller (araclar/gorsel-gecmisi.js üretir); sayfalarda da eşleştiriciden önce yüklenir
+if (fs.existsSync(path.join(KOK, 'veri/gorsel-gecmisi.js'))) vm.runInContext(fs.readFileSync(path.join(KOK, 'veri/gorsel-gecmisi.js'), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(path.join(KOK, 'js/getir-urun-eslestir.js'), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(path.join(KOK, 'js/getir-cdn-paste.js'), 'utf8'), ctx);
 const E = ctx.JBUrunEslestir;
@@ -168,6 +171,23 @@ const kisaSatir = bugun
 const t3 = olc('Sipariş: panel adı ölçüsüz, kendi görseli', kisaSatir, { eski: eskiYol(bugun), rafsz: rafsizYol(bugun), yeni: yeniYol(bugun) });
 if (t3.yeni.yanlis > 0) hata++;
 
+// Sipariş katalog yenilenmeden önceki görselle geliyor (Erikli 5 L: "…ERIKLI-5L-01.jpg"),
+// ad kısa. Ürün katalogda; raf etiketine sormadan bulunmalı.
+const gecmis = ctx.JB_GORSEL_GECMISI || {};
+const bugunId = new Map(bugun.map((p) => [String(p.id).toLowerCase(), p]));
+const eskiGorselSatir = [];
+Object.keys(gecmis).forEach((k) => {
+    const ids = Array.isArray(gecmis[k]) ? gecmis[k] : [gecmis[k]];
+    if (ids.length !== 1) return;
+    const p = bugunId.get(ids[0]);
+    if (!p || !p.name) return;
+    eskiGorselSatir.push({ ad: E.kisaAd(p.name), gorsel: 'https://cdn.getir.com/product/' + k + '.jpg', dogru: p });
+});
+if (eskiGorselSatir.length) {
+    const t4 = olc('Sipariş: katalogdan düşmüş eski görsel, kısa ad', eskiGorselSatir, { eski: eskiYol(bugun), rafsz: rafsizYol(bugun), yeni: yeniYol(bugun) });
+    if (t4.yeni.yanlis > 0 || t4.rafsz.yanlis > 0) hata++;
+}
+
 // Kullanıcının örneği
 const su = (re) => bugun.find((p) => re.test(p.name));
 // "%18" ölçü değil: kısa adın sayıları katalog adında da varsa çelişki yok
@@ -187,6 +207,13 @@ ornekler.forEach((c) => {
 });
 const o = olc('Örnek: Erikli ve Kuzeyden 5 L / 1,5 L görselleri yer değiştirdi', ornekSatir, { eski: eskiYol(bugun), rafsz: rafsizYol(bugun), yeni: yeniYol(bugun) });
 if (o.yeni.yanlis > 0 || o.yeni.dogru !== ornekSatir.length) hata++;
+// Kullanıcının örneği: sipariş "Erikli Doğal Kaynak Suyu", görsel katalog yenilenmeden önceki
+const erikli = su(/^Erikli Doğal Kaynak Suyu \(5 L\)$/);
+const erikliEski = Object.keys(gecmis).find((k) => /erikli-5l/.test(k));
+if (erikli && erikliEski) {
+    const e5 = olc('Örnek: "Erikli Doğal Kaynak Suyu" eski 5 L görseliyle', [{ ad: 'Erikli Doğal Kaynak Suyu', gorsel: 'https://cdn.getir.com/product/' + erikliEski.toUpperCase() + '.jpg', dogru: erikli }], { rafsz: rafsizYol(bugun) });
+    if (e5.rafsz.dogru !== 1) hata++;
+}
 
 console.log(hata ? '\n✗ Yeni yol bir senaryoda kötüleşti' : '\n✓ Yeni yolda yanlış eşleşme yok');
 process.exit(hata ? 1 : 0);

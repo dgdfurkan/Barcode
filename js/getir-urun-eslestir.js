@@ -159,8 +159,34 @@
                 ekle(d.byKisa, kisaAd(p.name), p);
             }
         }
+        gecmisiEkle(d);
         if (dizinler) dizinler.set(liste, d);
         return d;
+    }
+
+    /*
+     * Katalogdan düşmüş eski görseller (veri/gorsel-gecmisi.js). Katalog raf
+     * etiketinden yenilenince bazı ürünlerin görseli değişti, siparişler eski
+     * görselle gelmeye devam ediyor (Erikli 5 L). Eski anahtar, katalogdaki
+     * aynı ürüne bağlanır; bugünkü katalogda duran anahtara dokunulmaz.
+     */
+    function gecmisiEkle(d) {
+        var g = global.JB_GORSEL_GECMISI;
+        if (!g || typeof g !== 'object') return;
+        Object.keys(g).forEach(function (k) {
+            if (d.byGorsel.has(k)) return;
+            var ids = Array.isArray(g[k]) ? g[k] : [g[k]];
+            var sahipler = k.match(/[a-f0-9]{24}/g) || [];
+            var u = gorselUuid(k);
+            var uYeni = u && !d.byUuid.has(u);
+            ids.forEach(function (id) {
+                var p = d.byId.get(String(id).toLowerCase());
+                if (!p) return;
+                var sahip = sahipler.indexOf(String(id).toLowerCase()) !== -1;
+                ekle(d.byGorsel, k, p, sahip);
+                if (uYeni) ekle(d.byUuid, u, p, sahip);
+            });
+        });
     }
 
     function gorselAdaylari(d, adres) {
