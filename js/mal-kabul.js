@@ -32,11 +32,14 @@
  * ARAÇ PLAKASI (hasar talebi): transferi getiren araç merkez depoya iadeyi de
  * alıyor. Plaka o günün Merkez Depoya İade Teslimatı kaydından, Asistan'ın
  * açık depo paneli sekmesinden okunur (sürücünün adı ve kimliği okunmaz).
- * Elle yazılan plaka o gün için kazanır; kayıt yoksa son yazılan kullanılır.
+ * Her gün kendi kaydıyla: Dün seçilince dünün, Bugün seçilince bugünün
+ * plakası. Elle yazılan plaka yalnız yazıldığı gün için kazanır; boş bırakılan
+ * alan elle yazılmış sayılmaz. O günün kaydı yoksa alan boş kalır, başka günün
+ * plakası asla gelmez.
  *
  * SAKLAMA: o günün verisi ve düzenlemeler yalnız bu tarayıcıda, gün değişince
- * silinir (jb_malkabul_<kullanıcı>). Telefon, plaka, domain ve palet/kasa
- * tercihi kalıcı (jb_malkabul_ayar_<kullanıcı>).
+ * silinir (jb_malkabul_<kullanıcı>). Telefon, domain ve palet/kasa tercihi
+ * kalıcı (jb_malkabul_ayar_<kullanıcı>).
  * ============================================================================
  */
 (function (global) {
@@ -92,7 +95,7 @@
         yukleniyor: false,
         hata: null,
         kayit: null,         // { tarih, gunler: { 'YYYY-AA-GG': { zaman, liste } }, secim, taslak }
-        ayar: { telefon: '', plaka: '', domain: 'Getir10/GetirBüyük', kapDahil: false },
+        ayar: { telefon: '', domain: 'Getir10/GetirBüyük', kapDahil: false },
         acik: {},            // açılmış katlanır listeler
         istekNo: 0,
         bilgi: { suruyor: false, sebep: '' },  // panelden ad/barkod sorusu
@@ -169,7 +172,6 @@
             var a = JSON.parse(localStorage.getItem(ayarAnahtari()) || 'null');
             if (a && typeof a === 'object') {
                 d.ayar.telefon = String(a.telefon || '').slice(0, 20);
-                d.ayar.plaka = String(a.plaka || '').slice(0, 20);
                 if (a.domain === 'GetirSu' || a.domain === 'Getir10/GetirBüyük') d.ayar.domain = a.domain;
                 d.ayar.kapDahil = a.kapDahil === true;
             }
@@ -302,13 +304,19 @@
         return i && Array.isArray(i.plakalar) ? i : null;
     }
 
-    /* Elle yazılan (o gün) > iade kaydındaki ilk araç > son yazılan */
+    /* O gün elle yazılan; boş yazı elle yazılmış sayılmaz */
+    function elleYazilan(gun) {
+        var v = d.kayit.plakaElle[gun];
+        return typeof v === 'string' && v.trim() ? v : '';
+    }
+
+    /* Seçili günün plakası: elle yazılan > o günün iade kaydındaki ilk araç > boş.
+       Başka günün plakası hiçbir durumda gösterilmez. */
     function plakaDegeri() {
-        var gun = gunAnahtari(d.gunGeri);
-        if (typeof d.kayit.plakaElle[gun] === 'string') return d.kayit.plakaElle[gun];
+        var e = elleYazilan(gunAnahtari(d.gunGeri));
+        if (e) return e;
         var i = gunIadesi();
-        if (i && i.plakalar.length) return plakaBicim(i.plakalar[0].plaka);
-        return d.ayar.plaka;
+        return i && i.plakalar.length ? plakaBicim(i.plakalar[0].plaka) : '';
     }
 
     var PLAKA_SEBEP = { 'panel-yok': 'depo paneli açık değil', oturum: 'panel oturumu bekleniyor', asistan: 'Asistan güncel değil' };
@@ -316,8 +324,8 @@
     function plakaNotu() {
         var gun = gunAnahtari(d.gunGeri);
         var i = gunIadesi();
-        if (typeof d.kayit.plakaElle[gun] === 'string' && i && i.plakalar.length &&
-            d.kayit.plakaElle[gun] !== plakaBicim(i.plakalar[0].plaka)) return { metin: 'elle yazıldı', ipucu: '' };
+        var e = elleYazilan(gun);
+        if (e && !(i && i.plakalar.length && e === plakaBicim(i.plakalar[0].plaka))) return { metin: 'elle yazıldı', ipucu: '' };
         if (i && i.plakalar.length) {
             var ipucu = i.plakalar.map(function (p) { return plakaBicim(p.plaka) + ' (' + saat(p.saat) + ')'; }).join(', ');
             return { metin: 'iade teslimatı, ' + saat(i.plakalar[0].saat) + (i.plakalar.length > 1 ? ' · ' + i.plakalar.length + ' araç' : ''), ipucu: ipucu };
@@ -1093,6 +1101,8 @@
             var b = e.target.closest('[data-gun]');
             if (!b) return;
             d.gunGeri = Number(b.getAttribute('data-gun')) || 0;
+            // Plaka kutusu odaktaysa değeri yenilenmez; gün değişince eski günün plakası kalmasın
+            if (document.activeElement === el('mkPlaka')) el('mkPlaka').blur();
             d.hata = null;
             d.bilgi.sebep = '';
             ciz();
@@ -1109,9 +1119,9 @@
         el('mkTelefon').addEventListener('input', function () { d.ayar.telefon = this.value.replace(/[^\d+ ]/g, '').slice(0, 20); ayarYaz(); });
         el('mkPlaka').addEventListener('input', function () {
             var v = this.value.toLocaleUpperCase('tr').slice(0, 20);
-            d.ayar.plaka = v;
-            ayarYaz();
-            d.kayit.plakaElle[gunAnahtari(d.gunGeri)] = v;
+            var gun = gunAnahtari(d.gunGeri);
+            // Silinen alan o günün iade plakasına döner (boş yazı kaydı ezmez)
+            if (v.trim()) d.kayit.plakaElle[gun] = v; else delete d.kayit.plakaElle[gun];
             kayitYaz();
             plakaCiz();
         });
