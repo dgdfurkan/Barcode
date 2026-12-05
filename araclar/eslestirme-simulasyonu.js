@@ -160,8 +160,22 @@ const t1 = olc('Takas: boyut kardeşinin görseli, ad aynı', takas, { eski: esk
 const t2 = olc('Takas: boyut kardeşinin görseli, panel adı ölçüsüz', takasParantezsiz, { eski: eskiYol(bugun), rafsz: rafsizYol(bugun), yeni: yeniYol(bugun) });
 if (t1.yeni.yanlis > 0 || t2.yeni.yanlis > 0) hata++;
 
+// Sipariş adı ölçüsüz gelir (depo panelinin sipariş detayında yalnız kısa ad
+// var: "Erikli Doğal Kaynak Suyu"), görsel ürünün kendi görseli
+const kisaSatir = bugun
+    .filter((p) => /\(/.test(p.name) && p.image)
+    .map((p) => ({ ad: p.name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim(), gorsel: p.image, dogru: p }));
+const t3 = olc('Sipariş: panel adı ölçüsüz, kendi görseli', kisaSatir, { eski: eskiYol(bugun), rafsz: rafsizYol(bugun), yeni: yeniYol(bugun) });
+if (t3.yeni.yanlis > 0) hata++;
+
 // Kullanıcının örneği
 const su = (re) => bugun.find((p) => re.test(p.name));
+// "%18" ölçü değil: kısa adın sayıları katalog adında da varsa çelişki yok
+const krema = su(/^İçim %18 Yağlı Yemeklik Krema \(200 ml\)$/);
+if (krema) {
+    const k = olc('Örnek: "İçim %18 Yağlı Yemeklik Krema" kısa adla', [{ ad: 'İçim %18 Yağlı Yemeklik Krema', gorsel: krema.image, dogru: krema }], { rafsz: rafsizYol(bugun), yeni: yeniYol(bugun) });
+    if (k.rafsz.dogru !== 1 || k.yeni.dogru !== 1) hata++;
+}
 const ornekler = [
     [su(/^Erikli Doğal Kaynak Suyu \(5 L\)$/), su(/^Erikli Doğal Kaynak Suyu \(1,5 L\)$/)],
     [su(/^Kuzeyden Doğal Mineralli Su \(5 L\)$/), su(/^Kuzeyden Doğal Mineralli Su \(1,5 L\)$/)]

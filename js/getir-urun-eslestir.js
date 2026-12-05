@@ -15,7 +15,11 @@
  *   2. Görsel ve ad aynı ürünü gösteriyorsa o. Kesin.
  *   3. Ad birebir tutuyorsa ad kazanır; görsel başka ürünü gösterse bile.
  *      Getir adı değiştirmiyor, fotoğrafı değiştiriyor.
- *   4. Yalnız görsel tutuyorsa ad benzerliğine ve ölçüye bakılır. "5 L"
+ *   4. Sipariş adı kısa gelir ("Erikli Doğal Kaynak Suyu", katalogda
+ *      "Erikli Doğal Kaynak Suyu (5 L)"). Ad parantezsizse katalog adının
+ *      parantezsiz hâliyle de bakılır; görsel de aynı ürünü gösteriyorsa ya
+ *      da o kısa adla tek ürün varsa o gösterilir, kesin sayılmaz.
+ *   5. Yalnız görsel tutuyorsa ad benzerliğine ve ölçüye bakılır. "5 L"
  *      isteyen satıra "1,5 L" ürünü verilmez; kararsız kalırsa satır
  *      bulunamadı sayılır, raf etiketinden aranır.
  *
@@ -68,12 +72,29 @@
         return l.map(function (x) { return String(parseFloat(x)); }).sort();
     }
 
-    /** İki adda da sayı varsa ve sayılar farklıysa ölçü çakışıyor (5 L ↔ 1,5 L, 500 g ↔ 1 kg). */
+    /**
+     * Satır adının (a) ölçüsü katalog adıyla (b) çelişiyor mu (5 L ↔ 1,5 L, 500 g ↔ 1 kg).
+     * Tam ad (parantezli) birebir aynı sayıları ister. Sipariş adı kısa gelir
+     * ("İçim %18 Yağlı Yemeklik Krema", katalogda "... (200 ml)"): parantezsiz
+     * adın sayıları katalog adında da varsa çelişki yok.
+     */
     function olcuCakisir(a, b) {
         var x = olcuSayilari(a);
         var y = olcuSayilari(b);
         if (!x.length || !y.length) return false;
-        return x.join(',') !== y.join(',');
+        if (/\(/.test(String(a))) return x.join(',') !== y.join(',');
+        var kalan = y.slice();
+        for (var i = 0; i < x.length; i++) {
+            var k = kalan.indexOf(x[i]);
+            if (k === -1) return true;
+            kalan.splice(k, 1);
+        }
+        return false;
+    }
+
+    /** Parantezli ölçü atılmış ad: "Erikli Doğal Kaynak Suyu (5 L)" → "erikli dogal kaynak suyu". */
+    function kisaAd(ad) {
+        return sade(String(ad || '').replace(/\([^()]*\)/g, ' '));
     }
 
     var BIRIM = /^(g|gr|kg|l|lt|ml|cl|cm|mm|m|mt|x|adet|ad|li|lu|lik|luk|paket|pk|demet)$/;
@@ -123,7 +144,7 @@
         if (!Array.isArray(liste)) liste = [];
         var hazir = dizinler && dizinler.get(liste);
         if (hazir) return hazir;
-        var d = { byId: new Map(), byGorsel: new Map(), byUuid: new Map(), byAd: new Map(), boyut: liste.length };
+        var d = { byId: new Map(), byGorsel: new Map(), byUuid: new Map(), byAd: new Map(), byKisa: new Map(), boyut: liste.length };
         for (var i = 0; i < liste.length; i++) {
             var p = liste[i];
             if (!p) continue;
@@ -133,7 +154,10 @@
                 ekle(d.byGorsel, gorselAnahtari(p.image), p, sahip);
                 ekle(d.byUuid, gorselUuid(p.image), p, sahip);
             }
-            if (p.name) ekle(d.byAd, sade(p.name), p);
+            if (p.name) {
+                ekle(d.byAd, sade(p.name), p);
+                ekle(d.byKisa, kisaAd(p.name), p);
+            }
         }
         if (dizinler) dizinler.set(liste, d);
         return d;
@@ -155,7 +179,7 @@
      * @param {{ad?: string, gorsel?: string, urunId?: string}} satir
      * @param {object} d  dizin(liste)
      * @returns {{urun: object|null, yol: string, kesin: boolean, cakisma: boolean}}
-     *   yol: kimlik | ikisi | ad | gorsel | yok
+     *   yol: kimlik | ikisi | ad | kisa | gorsel | yok
      */
     function eslestir(satir, d) {
         satir = satir || {};
@@ -178,6 +202,18 @@
             // ad gösterilir ama kesin sayılmaz; raf etiketi kimliği doğrular.
             var temiz = A.length === 1 && !G.length;
             return { urun: A[0], yol: 'ad', kesin: temiz, cakisma: !temiz };
+        }
+        // Kısa sipariş adı: katalog adının parantezsiz hâli. Aynı görsel başka
+        // boyuta da verilebildiği için kesin değil; raf etiketi ya da franchise
+        // sipariş detayı kimliği doğrular.
+        var K = (satir.ad && !/\(/.test(String(satir.ad)) && d.byKisa) ? (d.byKisa.get(kisaAd(satir.ad)) || []) : [];
+        if (K.length) {
+            var KG = G.length ? K.filter(function (p) { return G.indexOf(p) !== -1; }) : [];
+            if (KG.length) {
+                var sahibi = KG.filter(gorselinSahibi)[0];
+                return { urun: sahibi || KG[0], yol: 'kisa', kesin: false, cakisma: KG.length > 1 && !sahibi };
+            }
+            if (K.length === 1 && !G.length) return { urun: K[0], yol: 'kisa', kesin: false, cakisma: false };
         }
         if (G.length) {
             if (!satir.ad) {
@@ -207,6 +243,7 @@
         sade: sade,
         gorselAnahtari: gorselAnahtari,
         olcuCakisir: olcuCakisir,
+        kisaAd: kisaAd,
         benzerlik: benzerlik,
         dizin: dizin,
         eslestir: eslestir,

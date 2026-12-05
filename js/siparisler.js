@@ -230,6 +230,8 @@
            katalog adı 2 çeşitten doğru olanı bulur; onu öncelikli tut.
            Görsel eşleşmezse panel adı, o da yoksa katalog adı. */
         if (bilgi.gorselEsti && bilgi.katalogAdi) return bilgi.katalogAdi;
+        // Katalog dışı: franchise sipariş detayındaki tam ad ölçüyü de taşıyor
+        if (u.tamAd) return u.tamAd;
         if (u.ad) return u.ad;
         if (bilgi.katalogAdi) return bilgi.katalogAdi;
         if (bilgi.barkodlar.length) return bilgi.barkodlar[0];
@@ -261,6 +263,13 @@
             var kp = eslestirDizin.byId.get(String(uid).toLowerCase());
             if (kp && E.olcuCakisir(u.ad, kp.name)) uid = '';
         }
+        /* Kimlik katalogda yok ama barkodları biliniyor (franchise sipariş
+           detayı ya da raf etiketi bulmuş, belki başka cihaz satıra yazmış):
+           ad ya da görselle tahmin edilen katalog ürününe hiç bakılmaz. */
+        var disiBarkod = (u.frBarkodlar && u.frBarkodlar.length) ? u.frBarkodlar : (u.dbBarkodlar || []);
+        if (uid && eslestirDizin && !eslestirDizin.byId.has(String(uid).toLowerCase()) && disiBarkod.length) {
+            return { durum: 'getir', urun: null, getir: { id: String(uid).toLowerCase(), ad: u.tamAd || u.ad, gorsel: u.gorsel, barkodlar: disiBarkod.slice() }, metin: '', kimlik: true };
+        }
         var satir = { ad: u.ad, gorsel: u.gorsel, urunId: uid };
         var c;
         if (GU && eslestirDizin) c = GU.coz(satir, eslestirDizin);
@@ -286,7 +295,8 @@
 
     /** @returns {{barkodlar: string[], katalogAdi: string, gorselEsti: boolean, katalogGorsel: string, urunId: string, durum: string, durumMetni: string, rafla: boolean}} */
     function barkodBul(u) {
-        var anahtar = (u.urunId || '') + '|' + (u.gorsel || '') + '|' + (u.ad || '') + '|' + ((u.dbBarkodlar || []).join(','));
+        var anahtar = (u.urunId || '') + '|' + (u.gorsel || '') + '|' + (u.ad || '') + '|' + ((u.dbBarkodlar || []).join(',')) +
+            '|' + ((u.frBarkodlar || []).join(',')) + '|' + (u.tamAd || '');
         if (barkodOnbellek.has(anahtar)) return barkodOnbellek.get(anahtar);
 
         katalogHazirla();
@@ -320,6 +330,8 @@
         };
         barkodOnbellek.set(anahtar, sonuc);
         kimlikYazPlanla(u, sonuc, c);
+        // Ad ve görsel kesin bağlayamadı: franchise sipariş detayı kimliği söyler
+        if (c.durum === 'hayalet' || c.gecici || (c.durum === 'getir' && !sonuc.barkodlar.length)) frIste(u);
         return sonuc;
     }
 
@@ -335,7 +347,7 @@
     function kimlikYazPlanla(u, bilgi, c) {
         // Yalnız raf etiketinin bağladığı satır; katalog eşleşmesi zaten her cihazda aynı
         if (!c.raf || !u || !u.siparisId || !bilgi.urunId) return;
-        var kimlikAyni = String(u.urunId || '').toLowerCase() === bilgi.urunId.toLowerCase();
+        var kimlikAyni = String((u.dbUrunId != null ? u.dbUrunId : u.urunId) || '').toLowerCase() === bilgi.urunId.toLowerCase();
         var barkodEksik = c.durum === 'getir' && !barkodKolonuYok && !(u.dbBarkodlar || []).length;
         if (kimlikAyni && !barkodEksik) return;
         var k = u.siparisId + '|' + u.sira + '|' + bilgi.urunId;
@@ -364,8 +376,132 @@
         }
         if (sonuc && !sonuc.error) {
             u.urunId = bilgi.urunId;
+            u.dbUrunId = bilgi.urunId;
             if (govde.barkodlar) u.dbBarkodlar = bilgi.barkodlar.slice();
         }
+    }
+
+    /* FRANCHISE SİPARİŞ DETAYI
+       Depo panelinin sipariş detayında ürün kimliği yok, ad kısa geliyor
+       ("Erikli Doğal Kaynak Suyu": 500 ml mi, 5 L mi belli değil). Franchise
+       panelinin Sipariş Detayı isteği (js/franchise-oturum.js; İtiraz Yazıcı
+       da aynısını kullanıyor) her ürünün kimliğini, tam adını ve barkodlarını
+       veriyor. Jeton hesapta durduğu için telefon da sorabiliyor.
+
+       Yalnız ad ve görselle kesin bağlanamayan satırı olan sipariş için,
+       sipariş başına bir kez, istekler arasında 1,1 sn. Ürün `index` ile
+       satırın `sira`sı eşleşir; ad ya da görsel de tutmalı. Sonuç sipariş
+       satırına yazılır (katalog dışıysa barkodlarla), öbür cihazlar sormaz. */
+    var frBilgi = new Map();          // order_id → { urunler: Map(sira → ürün), liste }
+    var frSorulan = new Map();        // order_id → son deneme
+    var frKuyruk = [];
+    var frCalisiyor = false;
+    var frSon = 0;
+    var frOturumYok = 0;
+    var FR_TEKRAR_MS = 60 * 1000;
+    var FR_ARA_MS = 1100;
+
+    function frIste(u) {
+        var no = String((u && u.getirNo) || '').toLowerCase();
+        if (!/^[a-f0-9]{24}$/.test(no) || !global.franchiseOturum || typeof global.franchiseOturum.siparisOzeti !== 'function') return;
+        var b = frBilgi.get(no);
+        if (b && frEsle(b, u)) return;
+        var simdi = Date.now();
+        if (simdi < frOturumYok || simdi - (frSorulan.get(no) || 0) < FR_TEKRAR_MS) return;
+        frSorulan.set(no, simdi);
+        if (frKuyruk.indexOf(no) === -1) frKuyruk.push(no);
+        frCalistir();
+    }
+
+    async function frCalistir() {
+        if (frCalisiyor) return;
+        frCalisiyor = true;
+        try {
+            while (frKuyruk.length) {
+                var no = frKuyruk.shift();
+                var bekle = frSon + FR_ARA_MS - Date.now();
+                if (bekle > 0) await new Promise(function (r) { setTimeout(r, bekle); });
+                frSon = Date.now();
+                var o;
+                try {
+                    o = await global.franchiseOturum.siparisOzeti(no);
+                } catch (e) {
+                    // Jeton yok ya da eski: bir dakika sorulmaz, raf etiketi devam eder
+                    if (e && (e.kod === 'oturum' || e.kod === 'depo')) { frOturumYok = Date.now() + FR_TEKRAR_MS; frKuyruk.length = 0; break; }
+                    continue;
+                }
+                var liste = (o && o.urunler || []).filter(function (p) { return p && p.id; });
+                var harita = new Map();
+                liste.forEach(function (p) { if (p.sira != null && !harita.has(p.sira)) harita.set(p.sira, p); });
+                frBilgi.set(no, { urunler: harita, liste: liste });
+                frSonucUygula(no);
+            }
+        } finally {
+            frCalisiyor = false;
+        }
+    }
+
+    /** Satırın franchise ürünü: aynı sıra ve aynı ad (ya da görsel); sıra kaydıysa tek adlı aday. */
+    function frEsle(b, u) {
+        var E = global.JBUrunEslestir;
+        var ayni = function (p) {
+            return !!p && (sade(p.ad) === sade(u.ad) ||
+                (!!E && !!p.gorsel && !!u.gorsel && E.gorselAnahtari(p.gorsel) === E.gorselAnahtari(u.gorsel)));
+        };
+        var p = b.urunler.get(u.sira);
+        if (ayni(p)) return p;
+        var l = b.liste.filter(function (x) { return sade(x.ad) === sade(u.ad); });
+        return l.length === 1 ? l[0] : null;
+    }
+
+    /** Önbellekteki franchise bilgisini siparişin satırlarına işler; değişen olduysa true. */
+    function frUygula(s) {
+        var b = s && s.order_id && frBilgi.get(String(s.order_id).toLowerCase());
+        if (!b) return false;
+        var degisti = false;
+        (s.urunler || []).forEach(function (u) {
+            var p = frEsle(b, u);
+            if (!p) return;
+            if (u.urunId === p.id && u.tamAd === p.tamAd && Array.isArray(u.frBarkodlar)) return;
+            u.urunId = p.id;
+            u.tamAd = p.tamAd || '';
+            u.frBarkodlar = (p.barkodlar || []).slice(0, 8);
+            degisti = true;
+        });
+        return degisti;
+    }
+
+    function frSonucUygula(no) {
+        var hepsi = (durum.siparisler || []).slice();
+        if (durum.secili && hepsi.indexOf(durum.secili) === -1) hepsi.push(durum.secili);
+        var degisti = false;
+        hepsi.forEach(function (s) {
+            if (String(s.order_id || '').toLowerCase() !== no) return;
+            if (frUygula(s)) degisti = true;
+            (s.urunler || []).forEach(frYazPlanla);
+        });
+        if (degisti) cozumTazele();
+    }
+
+    /* Franchise kimliğini satıra yaz: ad ve görsel o ürünü kesin bulmuyorsa
+       (telefonda jeton eskiyse de doğru çıksın) ya da ürün katalog dışıysa. */
+    function frYazPlanla(u) {
+        if (!u || !u.siparisId || !u.urunId || !Array.isArray(u.frBarkodlar)) return;
+        katalogHazirla();
+        var E = global.JBUrunEslestir;
+        if (!E || !eslestirDizin) return;
+        var disi = !eslestirDizin.byId.has(u.urunId);
+        var dbAyni = String(u.dbUrunId || '') === u.urunId;
+        if (dbAyni && (!disi || barkodKolonuYok || (u.dbBarkodlar || []).length || !u.frBarkodlar.length)) return;
+        if (!dbAyni && !disi && !u.dbUrunId) {
+            var r = E.eslestir({ ad: u.ad, gorsel: u.gorsel }, eslestirDizin);
+            if (r.kesin && r.urun && String(r.urun.id).toLowerCase() === u.urunId) return;
+        }
+        var k = u.siparisId + '|' + u.sira + '|' + u.urunId;
+        if (kimlikYazilan.has(k)) return;
+        kimlikYazilan.add(k);
+        var bilgi = { urunId: u.urunId, durum: disi ? 'getir' : 'katalog', barkodlar: disi ? u.frBarkodlar.slice() : [] };
+        setTimeout(function () { kimlikYaz(u, bilgi); }, 0);
     }
 
     /* Bant adları panelin kendi kolon adlarıyla aynı; depocu iki ekranda
@@ -447,6 +583,8 @@
                     ad: r.urun_adi || '',
                     gorsel: r.gorsel_id || '',
                     urunId: /^[a-f0-9]{24}$/i.test(String(r.urun_id || '')) ? String(r.urun_id).toLowerCase() : '',
+                    dbUrunId: /^[a-f0-9]{24}$/i.test(String(r.urun_id || '')) ? String(r.urun_id).toLowerCase() : '',
+                    getirNo: s.order_id || '',
                     dbBarkodlar: r.barkodlar ? String(r.barkodlar).split(',').map(function (b) { return b.trim(); }).filter(Boolean).slice(0, 8) : [],
                     adet: r.adet,
                     birim: r.birim || '',
@@ -459,6 +597,7 @@
             s.urunler = (global.JBSiparisSirala && global.JBSiparisSirala.sirala)
                 ? global.JBSiparisSirala.sirala(ham, { sira: durum.bantSirasi, kurallar: kategoriKurallari() })
                 : ham;
+            frUygula(s);
             paketBekleyenUygula(s);
         });
 
@@ -1240,10 +1379,10 @@
                 '<i aria-hidden="true"></i><span>' + kacir(bilgi.durumMetni || 'Katalogda yok') + '</span></span></div>';
         }
         if (bilgi.durum === 'getir') {
-            return '<div class="sip-urun__stok"><span class="sip-urun__durum sip-urun__durum--getir"><i aria-hidden="true"></i><span>Katalogda yok · raf etiketinden</span></span></div>';
+            return '<div class="sip-urun__stok"><span class="sip-urun__durum sip-urun__durum--getir"><i aria-hidden="true"></i><span>Katalogda yok · Getir\'den</span></span></div>';
         }
         if (bilgi.rafla) {
-            return '<div class="sip-urun__stok"><span class="sip-urun__durum sip-urun__durum--raf"><i aria-hidden="true"></i><span>Raf etiketinden bulundu</span></span></div>';
+            return '<div class="sip-urun__stok"><span class="sip-urun__durum sip-urun__durum--raf"><i aria-hidden="true"></i><span>Getir\'den doğrulandı</span></span></div>';
         }
         return '';
     }
@@ -2066,16 +2205,15 @@
 
     /* Raf etiketinden sonuç geldi: önbellek boşalır, açık detay ve Tüm
        Barkodlar yerinde tazelenir; barkodu bekleyen pencere açıksa dolar. */
-    if (global.JBGetirUrun) {
-        global.JBGetirUrun.dinle(function () {
-            barkodOnbellek.clear();
-            cizIste();
-            tbTazele();
-            var ku = durum.kodUrun;
-            var kp = el('siparisKodlar');
-            if (ku && kp && !kp.hidden && el('kodBos') && !el('kodBos').hidden && barkodBul(ku).barkodlar.length) kodlariAc(ku);
-        });
+    function cozumTazele() {
+        barkodOnbellek.clear();
+        cizIste();
+        tbTazele();
+        var ku = durum.kodUrun;
+        var kp = el('siparisKodlar');
+        if (ku && kp && !kp.hidden && el('kodBos') && !el('kodBos').hidden && barkodBul(ku).barkodlar.length) kodlariAc(ku);
     }
+    if (global.JBGetirUrun) global.JBGetirUrun.dinle(cozumTazele);
 
     function tumBarkodlarAc() {
         var s = durum.secili;

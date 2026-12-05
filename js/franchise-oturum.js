@@ -12,6 +12,8 @@
  * window.franchiseOturum.siparisOzeti(id, tur) → { urunler, kalem, adet, teslimDk, tarih, kurye, toplayici }
  *   Panelin "Sipariş Detayı" isteği. Yalnız ürünler, süreler, kurye ve
  *   toplayıcının adı ve fotoğraf adresi alınır; müşteri bilgisi hiç okunmaz.
+ *   Ürün: { ad, tamAd, adet, id, gorsel, sira, barkodlar }. `sira` depo
+ *   panelinin sipariş detayındaki sıra (order_items.sira ile aynı).
  * ============================================================================
  */
 (function (global) {
@@ -149,10 +151,19 @@
             var ad = u && u.name && typeof u.name === 'object' ? (u.name.tr || u.name.en || '') : (u && (u.name || u.fullName)) || '';
             if (ad && typeof ad === 'object') ad = ad.tr || ad.en || '';
             var pid = u && (u.product && typeof u.product === 'object' ? (u.product.id || u.product._id) : (u.product || u.productId || u.id || u._id));
+            var tam = u && u.fullName && typeof u.fullName === 'object' ? (u.fullName.tr || u.fullName.en || '') : (u && typeof u.fullName === 'string' ? u.fullName : '');
+            // EAN-13 önce, en çok 8 (order_items.barkodlar ile aynı biçim)
+            var barkodlar = (u && Array.isArray(u.barcodes) ? u.barcodes : []).map(function (b) {
+                return String(typeof b === 'string' ? b : (b && (b.barcode || b.code)) || '').trim();
+            }).filter(function (b, i, l) { return /^[0-9A-Za-z]{3,40}$/.test(b) && l.indexOf(b) === i; });
+            barkodlar.sort(function (x, y) { return (/^\d{13}$/.test(y) ? 1 : 0) - (/^\d{13}$/.test(x) ? 1 : 0); });
             return {
                 ad: String(ad || '').slice(0, 120), adet: Number(u && u.count) || 1,
+                tamAd: String(tam || '').slice(0, 200),
                 id: KIMLIK.test(String(pid || '')) ? String(pid).toLowerCase() : '',
-                gorsel: gorselAl(u) || gorselAl(u && u.product)
+                gorsel: gorselAl(u) || gorselAl(u && u.product),
+                sira: Number.isFinite(Number(u && u.index)) ? Number(u.index) : null,
+                barkodlar: barkodlar.slice(0, 8)
             };
         }).filter(function (u) { return u.ad; });
         var zaman = function (yol) { var x = o && o[yol] && o[yol].date; var ms = Date.parse(x); return Number.isFinite(ms) ? ms : null; };
