@@ -91,6 +91,17 @@
         } catch (e) { /* sessiz */ }
     }
 
+    /* Asistan'lı bilgisayarda sessiz işler: Asistan güncellemesi ve Hızlı Bul
+       etiket dizini (js/asistan-arka.js). Telefona hiç inmez. */
+    function arkaYukle() {
+        if (global.__jbAsistanArka || document.querySelector('script[data-jb-arka]')) return;
+        var s = document.createElement('script');
+        s.src = '/js/asistan-arka.js?v=20261206a';
+        s.async = true;
+        s.setAttribute('data-jb-arka', '');
+        (document.head || document.documentElement).appendChild(s);
+    }
+
     global.addEventListener('message', function (e) {
         if (e.source !== global) return;
         if (e.origin !== location.origin) return;
@@ -107,6 +118,7 @@
                `JB_ASISTAN_YALNIZ_JETON` sayfaları (sayım, ajanda...) hak
                listesine dokunmuyor: orada haklar geç yükleniyor, eksik bir
                liste eklentideki modülleri kapatabilirdi. Yalnız jeton. */
+            if (ilkKez) arkaYukle();
             if (ilkKez && !global.JB_ASISTAN_YALNIZ_JETON) moduleriBildir();
             /* Eklenti her selam verdiğinde jetonu yeniden ver. Eklenti
                güncellenip yeniden kurulunca kendi deposu sıfırlanıyor;

@@ -15,6 +15,9 @@
 #   araclar/eklenti-paketle.sh --kontrol    Hiçbir şey yazmaz, bayatları listeler
 #   araclar/eklenti-paketle.sh --zorla      Bayat olmasa da yeniden paketler
 #
+# Asistan için ayrıca eklentiler/asistan-surum.json yazılır (sürüm + dosya
+# parmak izleri). Site kullanıcının Asistan klasörünü buna göre günceller.
+#
 # ZIP YAPISI
 # Asistan düz kök (manifest.json ZIP'in kökünde), diğerleri tek üst
 # klasör taşıyor. İkisi de sahada kurulu; yapıyı değiştirmek kurulum
@@ -106,6 +109,16 @@ for satir in "${EKLENTILER[@]}"; do
   boyut="$(du -h "$HEDEF/$zipAdi.zip" | cut -f1 | tr -d ' ')"
   echo "  yazıldı  $yeni  ($boyut)  ·  $zipAdi"
 done
+
+# Sitenin Asistan klasörünü güncellediği liste (js/asistan-guncelle.js).
+# Sürüm artmasa da dosya değiştiyse liste yenilenir.
+if [ -z "$SECILEN" ] || [ "$SECILEN" = "asistan" ]; then
+  if [ "$KONTROL" -eq 1 ]; then
+    node "$KOK/araclar/asistan-surum.js" --kontrol || bayat=$((bayat + 1))
+  else
+    node "$KOK/araclar/asistan-surum.js"
+  fi
+fi
 
 if [ "$KONTROL" -eq 1 ] && [ "$bayat" -gt 0 ]; then
   echo "$bayat eklenti bayat. Paketlemek için: araclar/eklenti-paketle.sh" >&2

@@ -29,7 +29,13 @@
  *
  * Uyarı depo panelinin sipariş ekranında sol üstte (moduller/kurye-uyari.js).
  * Ertele: eksik için, her kurye için ayrı; 2/5/10/15 dk. Asistan'daki
- * "Ertelemeleri Sıfırla" hepsini kaldırır. Ses: uyarı başlayınca
+ * "Ertelemeleri Sıfırla" hepsini kaldırır.
+ * Eksik ertelemesi O ANKİ DURUMA bağlı (eksik sayısı + o an meşgul olan
+ * kuryeler). Plan 6, aktif 5 iken ertelenen uyarı, eksik 2'ye çıkarsa ya da
+ * yeni bir kurye molaya girerse süre dolmadan yeniden gelir; molaya giren
+ * kurye dönüp başkası girerse de. Eksik kapanınca erteleme silinir.
+ * Ayar `yakitHaric`: nedeni Yakıt Alımı olan meşgul kurye aktif sayılır,
+ * uzun meşgul kartı da çıkmaz. Ses: uyarı başlayınca
  * ve sürdükçe seçilen aralıkla, ertelenmişse çalmaz. Mesai 08:00-01:00.
  * ============================================================================
  */
@@ -41,7 +47,7 @@ const KN_SEHIR = 'jbaKuryeSehir';
 const KN_GETIR = 'https://franchise-api-gateway.getirapi.com';
 const KN_PANO = 'https://warehouse.getir.com/r/*/dashboard/orders*';
 const KN_KIMLIK = /^[0-9a-f]{24}$/;
-const KN_VARSAYILAN = { acik: true, sn: 15, eksik: true, mola: true, esik: { mesgul: 60 }, ses: 'kampana', sesAcik: true, sesAralik: 2 };
+const KN_VARSAYILAN = { acik: true, sn: 15, eksik: true, mola: true, yakitHaric: false, esik: { mesgul: 60 }, ses: 'kampana', sesAcik: true, sesAralik: 2 };
 const KN_SIM_MS = 10 * 60 * 1000; // simülasyon çarpıya basılana kadar; en çok 10 dk
 const KN_GRUP = 'jbaKuryeGrup';
 /* Süre eşiği adımları. Sıra önemli: bir kurye için ilk tutan adım bildirilir
@@ -90,6 +96,7 @@ async function knAyarOku() {
             sn: [15, 20, 30, 60].includes(Number(a.sn)) ? Number(a.sn) : KN_VARSAYILAN.sn,
             eksik: a.eksik !== false,
             mola: a.mola !== false,
+            yakitHaric: a.yakitHaric === true,
             esik: knEsikOku(a),
             ses: typeof a.ses === 'string' && a.ses ? a.ses : KN_VARSAYILAN.ses,
             sesAcik: a.sesAcik !== false,
@@ -180,6 +187,16 @@ function knNeden(c) {
     return (ad + (not && not !== ad ? ': ' + not : '')).slice(0, 60);
 }
 
+/** Meşgul nedeni yakıt alımı mı (panel seçeneği "Yakıt Alımı"; not hesaba katılmaz) */
+function knYakitMi(k) {
+    return /^(yak[ıi]t|fuel)/i.test(String((k && k.neden) || '').trim());
+}
+
+/** Yakıt alımı ayarla es geçiliyor mu */
+function knYakitEsGec(k) {
+    return !!knAyar.yakitHaric && Number(k && k.status) === 200 && knYakitMi(k);
+}
+
 function knDurumGrubu(s, alan, molaNedeni) {
     s = Number(s) || 0;
     if (s >= 4000 && s <= 4200) return 'mesgul';
@@ -214,17 +231,19 @@ function knHesapla(plan, kuryeler, depo, simdi) {
 
 /** Kurye listesinden sayılar ve meşgul listesi (gerçek ve simülasyon ortak) */
 function knOzet(planlanan, liste, simdi) {
-    const sayi = { toplam: 0, musait: 0, sipariste: 0, donen: 0, mesgul: 0, iade: 0 };
+    const sayi = { toplam: 0, musait: 0, sipariste: 0, donen: 0, mesgul: 0, iade: 0, yakit: 0 };
     const mola = [];
     liste.forEach((k) => {
         k.dk = k.bas != null ? Math.max(0, Math.floor((simdi - k.bas) / 60000)) : null;
         if (k.grupBas != null) k.dkGrup = Math.max(0, Math.floor((simdi - k.grupBas) / 60000));
         sayi.toplam++;
         const g = knDurumGrubu(k.status, k.alan, k.molaNedeni);
+        // Yakıt alımı es geçiliyorsa kurye aktif sayılır, meşgul listesine girmez
+        if (g === 'mesgul' && knYakitEsGec(k)) { sayi.yakit++; return; }
         if (g !== 'diger') sayi[g]++;
         if (g === 'mesgul') mola.push({ id: k.id, ad: k.ad, foto: k.foto, dk: k.dk, neden: k.neden });
     });
-    const aktif = sayi.musait + sayi.sipariste + sayi.donen;
+    const aktif = sayi.musait + sayi.sipariste + sayi.donen + sayi.yakit;
     return { planlanan, aktif, eksik: Math.max(0, planlanan - aktif), sayi, mola, kuryeler: liste, zaman: simdi };
 }
 
@@ -290,17 +309,38 @@ async function knErteleOku() {
     try { return (await chrome.storage.local.get(KN_ERTELE))[KN_ERTELE] || { eksik: 0, mola: {} }; } catch (e) { return { eksik: 0, mola: {} }; }
 }
 
+/** Eksik ertelemesinin bitişi (eski kayıt düz sayı, yenisi { bitis, eksik, mesgul }) */
+function knEksikBitis(x) {
+    return x && typeof x === 'object' ? Number(x.bitis) || 0 : Number(x) || 0;
+}
+
+/**
+ * Eksik uyarısı ertelenmiş mi. Erteleme ertelendiği andaki duruma bağlı:
+ * eksik sayısı artarsa ya da ertelerken meşgul olmayan bir kurye meşgule
+ * geçerse süre dolmadan yeniden gösterilir.
+ */
+function knEksikErtelendi(e, sonuc, simdi) {
+    const x = e && e.eksik;
+    if (!x) return false;
+    if (typeof x !== 'object') return Number(x) > simdi;   // eski kayıt: yalnız süre
+    if (!(Number(x.bitis) > simdi)) return false;
+    if (sonuc.eksik > (Number(x.eksik) || 0)) return false;
+    const bilinen = new Set(Array.isArray(x.mesgul) ? x.mesgul : []);
+    return (sonuc.mola || []).every((m) => bilinen.has(m.id));
+}
+
 /** Sekmelere gidecek uyarı: ayar ve ertelemeler uygulanmış hali */
 async function knUyari(sonuc, sim, esikler) {
     const e = await knErteleOku();
     const simdi = Date.now();
-    const eksikGoster = !!sonuc && (knAyar.eksik || sim) && sonuc.eksik > 0 && (sim || !(e.eksik > simdi));
+    const eksikGoster = !!sonuc && (knAyar.eksik || sim) && sonuc.eksik > 0 && (sim || !knEksikErtelendi(e, sonuc, simdi));
     const uzun = [];
     if (sonuc && (knAyar.mola || sim)) {
         (sonuc.kuryeler || []).forEach((k) => {
             for (const x of KN_ADIMLAR) {
                 const esik = (esikler || knAyar.esik)[x.ad];
                 if (!esik || !x.tut(k.status)) continue;
+                if (x.ad === 'mesgul' && knYakitEsGec(k)) break;
                 const dk = x.grup ? k.dkGrup : k.dk;
                 if (dk == null || dk < esik) continue;
                 const id = k.id + ':' + x.ad;
@@ -379,6 +419,11 @@ async function knKontrol(zorla) {
         knSon = sonuc;
         knHataSay = 0;
         knSonBasari = Date.now();
+        // Eksik kapandı: o durumun ertelemesi biter, yeni eksik yeniden uyarır
+        if (sonuc.eksik <= 0) {
+            const e = await knErteleOku();
+            if (e.eksik) { e.eksik = 0; try { await chrome.storage.local.set({ [KN_ERTELE]: e }); } catch (x) { /* sessiz */ } }
+        }
         const mesaj = await knUyari(knSon, false);
         await knYay(mesaj, sekmeler);
         await knSes(mesaj);
@@ -467,7 +512,8 @@ chrome.runtime.onMessage.addListener((m, gonderen, cevapla) => {
         (async () => {
             const e = await knErteleOku();
             const bitis = Date.now() + Math.max(1, Math.min(60, Number(m.dk) || 5)) * 60000;
-            if (m.tur === 'eksik') e.eksik = bitis;
+            // Eksik ertelemesi o anki duruma bağlanır (eksik sayısı + meşgul kuryeler)
+            if (m.tur === 'eksik') e.eksik = { bitis, eksik: knSon ? knSon.eksik : 0, mesgul: knSon ? (knSon.mola || []).map((x) => x.id) : [] };
             else if (m.tur === 'mola' && m.id) {
                 e.mola = e.mola || {};
                 Object.keys(e.mola).forEach((k) => { if (e.mola[k] < Date.now()) delete e.mola[k]; });

@@ -51,6 +51,8 @@ Token'ın çoğu araç çıktısında gidiyor, cevaplarda değil. Sıralama en p
   çalıştırılır ve güncellenen ZIP aynı commit'e girer. Kullanıcı ayarlardan
   `eklentiler/` altındaki ZIP'i indiriyor; depo güncel olup ZIP eski kalırsa
   sahaya eski sürüm gider. `--kontrol` hiçbir şey yazmadan bayatları listeler.
+  Betik `eklentiler/asistan-surum.json`'u da yazar; o da aynı commit'e girer
+  (sahadaki Asistan 1.0.0+ kendini bu listeyle günceller).
 - Kayma, zıplama, boyut oynaması kabul edilmez. Ölç ve kanıtla.
 - Dış CDN kullanma. Her şey yerelde: `js/vendor/`, `css/tailwind.build.css`.
 
@@ -91,6 +93,12 @@ ADR de güncellenir, yoksa bir sonraki oturum eski kararla çalışır.
 
 **Premium:** `js/premium-features.js`, `js/feature-definitions.js`, `js/feature-manager.js`, `js/feature-checker.js`.
 Özellik kartına tıklanınca açılan modal: `pages/product_search.html` içinde `showPremiumFeatureDetail`.
+
+**Asistan sayfası** (`/asistan/`, Yardımcılar > Jet Barkod Asistan): kendini güncelleme
+(`js/asistan-guncelle.js` klasöre File System Access ile yazar, Asistan `arka-plan/kendini-guncelle.js`
+yeniler; dosya adları yalnız harf, rakam, `._-`) ve Hızlı Bul etiketleri (`js/hb-etiket.js`,
+ortak çekirdek `jet-barkod-asistan/ortak/etiket-dizin.js`, Asistan `arka-plan/etiket.js`).
+Sessiz işler `js/asistan-arka.js`, `asistan-koprusu.js` Asistan selam verince yükler.
 
 **Eklenti tanıtım ve kurulum sihirbazı:** `js/eklenti-rehberi.js` + `css/eklenti-rehberi.css`.
 Ekran görüntüsü değil, satır içi SVG sahneler. Adımlar tek ızgara gözünde üst üste durur,
@@ -162,3 +170,5 @@ Arayüze dokunan her işte üçü sırayla kullanılır:
 - `sw.js` (kök) sürümlü dosyaları telefonda saklıyor. Bir sorun olursa dosyanın başındaki "KAPATMAK
   GEREKİRSE" bloğu yayınlanır.
 - VPS'te apt upgrade + reboot bekliyor.
+- Asistan 1.0.0 geçişi: sahadaki 0.63 kendini yenileyemez. Klasör `/asistan/`'dan seçilip
+  güncellendikten sonra chrome://extensions'ta bir kez yeniden yüklenmeli; sonrası kendiliğinden.

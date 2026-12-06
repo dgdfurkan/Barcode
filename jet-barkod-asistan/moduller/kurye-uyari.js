@@ -126,8 +126,10 @@
         return String(ad || '?').trim().split(/\s+/).slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toLocaleUpperCase('tr');
     }
 
+    /* Eksik kartının ertelemesi o anki duruma bağlı: eksik artarsa ya da başka
+       bir kurye meşgule geçerse süre dolmadan yeniden gelir (arka-plan/kurye-nobet.js). */
     function erteleHtml(tur, id) {
-        return '<div class="ertele"><span>Ertele</span>' + ERTELE_DK.map(function (dk) {
+        return '<div class="ertele"><span>' + (tur === 'eksik' ? 'Bu durumu ertele' : 'Ertele') + '</span>' + ERTELE_DK.map(function (dk) {
             return '<button type="button" data-ertele="' + tur + '" data-id="' + kacir(id || '') + '" data-dk="' + dk + '">' + dk + ' dk' + '</button>';
         }).join('') + '</div>';
     }

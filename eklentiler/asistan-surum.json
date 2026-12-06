@@ -1,0 +1,306 @@
+{
+ "ad": "Jet Barkod Asistan",
+ "surum": "1.0.0",
+ "dosyalar": [
+  {
+   "yol": "arayuz/kapi.css",
+   "boy": 15302,
+   "sha": "3becedca60cc7735ef7d9ab3617749161e3e8b16f688152236b8d26142f2b28d"
+  },
+  {
+   "yol": "arayuz/kapi.html",
+   "boy": 22967,
+   "sha": "1deae8e7034bb7a9fb175204524d943fd8cc30f56155c18ed7d7d68071ed5ed7"
+  },
+  {
+   "yol": "arayuz/kapi.js",
+   "boy": 35415,
+   "sha": "2bfda494592327b66988063698a72926cdd10c90fea6e8fa3511159c688e7455"
+  },
+  {
+   "yol": "arayuz/secici.js",
+   "boy": 9337,
+   "sha": "5f7c10f1bd44e6a6a841c12f7f0e955f5e7f2e57ba03c8224692a080d467923a"
+  },
+  {
+   "yol": "arayuz/ses.html",
+   "boy": 210,
+   "sha": "a7a30d1371c583f389f91585d32bbd0f60bc657859ea54afe129718808a7f29c"
+  },
+  {
+   "yol": "arayuz/ses.js",
+   "boy": 643,
+   "sha": "f5fbd70a4e1d2c62967aa6099d9036a8a6631dcd441eae947fc4bd7f2db74ce6"
+  },
+  {
+   "yol": "arka-plan/ayar-yedek.js",
+   "boy": 9775,
+   "sha": "1e77384b75137946620a3dda050460f84b43e5db87e4ff75ec74b5da7c4eb381"
+  },
+  {
+   "yol": "arka-plan/depo-jeton.js",
+   "boy": 6649,
+   "sha": "63136948a6f71145c49b702b78d5d76b9c46adf3a22b89944a27ebbd4cd76131"
+  },
+  {
+   "yol": "arka-plan/dusuk-stok.js",
+   "boy": 15694,
+   "sha": "7e315d325db029cfea94f946b7a53a2e50336710e229f88f7f803d255b243b25"
+  },
+  {
+   "yol": "arka-plan/etiket.js",
+   "boy": 3937,
+   "sha": "bf890fcb8725641c09e9883c1f0e492afd8981da816d2ab44a6bb6bc3e93b20b"
+  },
+  {
+   "yol": "arka-plan/firin-nobet.js",
+   "boy": 12895,
+   "sha": "2d5d9ac7db028e5880a1a992d839a3b7841acc88eb31e236ee2820a73f515c8b"
+  },
+  {
+   "yol": "arka-plan/firin-ses.js",
+   "boy": 18274,
+   "sha": "2d1c53dc8573bc98d9d41b4138744c50cc618c4aac238dad6d79ffb03cb0bb90"
+  },
+  {
+   "yol": "arka-plan/firin-tedarik.js",
+   "boy": 22390,
+   "sha": "d9593253c1142cbe21b59740c131b3b33eada89bd202bed9758893ffd96da080"
+  },
+  {
+   "yol": "arka-plan/franchise-jeton.js",
+   "boy": 3126,
+   "sha": "dfb4b397c0c662dd36e002c54fdbf6488e337a9e0de9af74345ae7d398c3a7cc"
+  },
+  {
+   "yol": "arka-plan/gece-raporu.js",
+   "boy": 18663,
+   "sha": "5e328b4fee248b23c1988d04c119b88b1c2337d51f1f81c3905111f2b88627bf"
+  },
+  {
+   "yol": "arka-plan/getir-urun.js",
+   "boy": 4492,
+   "sha": "fe27e6b152cdfc7af8fa3f39cdb3460eda8288b5dfc89947c1222a40fcc7e44f"
+  },
+  {
+   "yol": "arka-plan/gunluk-sayim.js",
+   "boy": 17642,
+   "sha": "de5dc054a984ee58165705424785ba33f5a48bb9b8882b495a1719dfb6f54578"
+  },
+  {
+   "yol": "arka-plan/itiraz.js",
+   "boy": 2910,
+   "sha": "a1e4192c51524d30612d1f71254588ab8fb694d98de87f3b4d7cd7356cb5c5db"
+  },
+  {
+   "yol": "arka-plan/kaldirma-nobet.js",
+   "boy": 11927,
+   "sha": "9a4b6883c3fc0b47ed762664960befa43e09dd04b99cf7c5fa305db0ca5d0bc4"
+  },
+  {
+   "yol": "arka-plan/kendini-guncelle.js",
+   "boy": 3689,
+   "sha": "a82df52efdaf3417a133f450a9116cfbf3bf9fd3bb16c3dac87876cc70028c32"
+  },
+  {
+   "yol": "arka-plan/kurye-nobet.js",
+   "boy": 28594,
+   "sha": "f3a47a32187999f6b327d5817b974abe0bb76d133c8bb43a6361986fb6ad9424"
+  },
+  {
+   "yol": "arka-plan/pano-nobet.js",
+   "boy": 4069,
+   "sha": "6d81002ac354b682866acc3a3e61922fcf4c04e779a9f12354be806f8916cd0d"
+  },
+  {
+   "yol": "arka-plan/performans.js",
+   "boy": 12262,
+   "sha": "a9ae5300d415c4ac68b1f6480fb14fedde95b5db4c3d19576fc7edb2fe6796ea"
+  },
+  {
+   "yol": "arka-plan/raf-etiketi.js",
+   "boy": 101983,
+   "sha": "88ad8737a678efc4b98f1bbd43ff4878cc8a81af371e3c0a2a4b137eab009120"
+  },
+  {
+   "yol": "arka-plan/sayim-gecmisi.js",
+   "boy": 18603,
+   "sha": "a878441c6c6a47fa3badddf2dccb7f59b76a605a45c93047375704693eabb64d"
+  },
+  {
+   "yol": "arka-plan/sayim-hazirligi.js",
+   "boy": 39730,
+   "sha": "153c7b81e575c1df38db6594632fa91c0ca85bc536e14fee8d94edc32a554eb5"
+  },
+  {
+   "yol": "arka-plan/siparis-kopru.js",
+   "boy": 44673,
+   "sha": "bbd7ddec7ba18af7507aa3723abc093f59bf515a9f71cdba3ad3d35a7e80be42"
+  },
+  {
+   "yol": "arka-plan/siteye-git.js",
+   "boy": 3262,
+   "sha": "8589e84d01cd6bc6c9492154c0145eca6d2f9bf434ef93e74729102da1ac8c90"
+  },
+  {
+   "yol": "arka-plan/skt-getir.js",
+   "boy": 9812,
+   "sha": "5670665b77ab6e0e0197b6fcad5f38711c0ad6227ecc25812bc1561dc6024fd7"
+  },
+  {
+   "yol": "arka-plan/talep-formu.js",
+   "boy": 12761,
+   "sha": "90b24eb4bcae8b629ea61b51f03542b3f2f5eddff764194a39a3c0f6a74be4e1"
+  },
+  {
+   "yol": "arka-plan/urun-cekici.js",
+   "boy": 30655,
+   "sha": "af58db0550ac95a573f671f2823f2f1647deb586eae58a147c47a08de7359214"
+  },
+  {
+   "yol": "arka-plan.js",
+   "boy": 5113,
+   "sha": "f36f03bc99810f1cbbae32dd3cc16f7a09ce12eb9b9ae794005753aa6c8afb8c"
+  },
+  {
+   "yol": "manifest.json",
+   "boy": 3321,
+   "sha": "c07588f91f36ec9ec85b066cc33e0e9e95ae93d08e891e3bec59fa450e8f872b"
+  },
+  {
+   "yol": "moduller/depo-jeton.js",
+   "boy": 6526,
+   "sha": "58f671f40e5296b66b1fad4b4cefdcfffec01156e0803c11c59ab573d9fa13fa"
+  },
+  {
+   "yol": "moduller/dusuk-stok.js",
+   "boy": 6643,
+   "sha": "ede51ba9aeab02d64f1e1e84a74e5d4980611faae28948119287d08d1bf8afd5"
+  },
+  {
+   "yol": "moduller/firin-hesap.js",
+   "boy": 22297,
+   "sha": "0f898889b7b2fd42b3f45babc8d92ec30d7cdc400b28e80bf41c1102424f6a3d"
+  },
+  {
+   "yol": "moduller/firin-pisirme.js",
+   "boy": 98007,
+   "sha": "7c44b4885e7afab8485e1abce4abc4fb5ff0616810b8eac2a5d64dc8b8647c53"
+  },
+  {
+   "yol": "moduller/firin-uyari.js",
+   "boy": 41506,
+   "sha": "d8bb0e2c946375f861f34034bcd0360f9db7fb46efb3481f9beee5f7833448fd"
+  },
+  {
+   "yol": "moduller/gunluk-sayim.js",
+   "boy": 18378,
+   "sha": "e32cb9534f0fdab4c9af8364ec5c4338965aa5aa76b9272a89bf0a786d7edf21"
+  },
+  {
+   "yol": "moduller/hizli-bul.js",
+   "boy": 119292,
+   "sha": "f5c3a9689baf1ae82f7fc1a435e6ca85290eb8086022a44b7ac0c191029a0e76"
+  },
+  {
+   "yol": "moduller/itiraz.js",
+   "boy": 13323,
+   "sha": "027c7cc67f4ff62928076a04b2aac1d70b1ecabf2a34b17e3ca4dfa2cd29bed0"
+  },
+  {
+   "yol": "moduller/kaldirma.js",
+   "boy": 3952,
+   "sha": "1cccecc43e9b2ccba1276eb889ea90b4676057ec7ac7786d33b21ef4f8e1947d"
+  },
+  {
+   "yol": "moduller/kurye-uyari.js",
+   "boy": 18039,
+   "sha": "b81d2582b2fd9f93c672608d8c3e524ee3c8a024de12538d27f6eb592ec9c7bd"
+  },
+  {
+   "yol": "moduller/raf-etiketi.js",
+   "boy": 2035,
+   "sha": "758db8736d154ef27d6b7bd6b37d50ecff556a237a9caa804b32cae3f7f5690b"
+  },
+  {
+   "yol": "moduller/sayim-hazirligi.js",
+   "boy": 92074,
+   "sha": "3aa011734969cdeec04134b1206a1b521f5367fb8199e6df2c8a2cbcfbf4f6fe"
+  },
+  {
+   "yol": "moduller/sayim-kopyalama.js",
+   "boy": 11957,
+   "sha": "bd5a9bec07a88a1f39b17c883d8c36421616801ef3169386128c015d4a2eddc2"
+  },
+  {
+   "yol": "moduller/stok-barkodlari.js",
+   "boy": 11975,
+   "sha": "b585c2f933e2feb0b1e575a80d5424a1a741da4c6b5d262b9b57d1993a363d8b"
+  },
+  {
+   "yol": "moduller/toplu-kopyalama.js",
+   "boy": 17157,
+   "sha": "b722391a53e2946518f45f38577b75d73eda0855ebf22bf4c47c7f8027dcfc94"
+  },
+  {
+   "yol": "moduller/urun-cekici.js",
+   "boy": 5699,
+   "sha": "a8fd6700a6bd2cf4f3cb930a03a1e9aaded3e8795c5b780ff3c118a91d77be4c"
+  },
+  {
+   "yol": "ortak/cekirdek.js",
+   "boy": 16419,
+   "sha": "347ed6b2412d34f47d00be438f392a41bee781feaebb1351d809485190d0b118"
+  },
+  {
+   "yol": "ortak/etiket-dizin.js",
+   "boy": 7857,
+   "sha": "d4cd5ac4700f49a659bbe4e81696030851ff350541ada00f2152323be78b4085"
+  },
+  {
+   "yol": "ortak/ses-sentez.js",
+   "boy": 18795,
+   "sha": "83aa44cdfd000e2b17100f9d84761f730f62eca5aa38af5cad1396fad05fc556"
+  },
+  {
+   "yol": "sayfa-koprusu.js",
+   "boy": 80517,
+   "sha": "3c68a72ebee955e0838afb8d9f2ebed5842220df0431af5cfe38b1a8dc03176e"
+  },
+  {
+   "yol": "site-koprusu.js",
+   "boy": 23032,
+   "sha": "592329c5cc2df1977393bbc1f1aadbda071f6931925b083f900d6b43877bc7cf"
+  },
+  {
+   "yol": "site-yardimci.js",
+   "boy": 5301,
+   "sha": "e6e64007f4e91fd4fc34217414b8cad4138abedfa1c5474a1a47d8f454ba2840"
+  },
+  {
+   "yol": "varliklar/ikon128.png",
+   "boy": 15858,
+   "sha": "f348fab4f633ee4fe8ec283a6a200a8d66559f44494f6a7be21b9a7a33eb4862"
+  },
+  {
+   "yol": "varliklar/ikon16.png",
+   "boy": 675,
+   "sha": "6c5c4ed4053129fba32e79f4afcfeac3dc67e87ef18b33690b7d5c08eaa24f48"
+  },
+  {
+   "yol": "varliklar/ikon32.png",
+   "boy": 1995,
+   "sha": "bfc2c07de1d9edaed7f257edf72b47a7f6b6368233cf4cf88d6b9364dda48e50"
+  },
+  {
+   "yol": "varliklar/ikon48.png",
+   "boy": 3717,
+   "sha": "07f1d5261a1f7261473e1356e7f5cc66e2e02a39e4a9e56bcba41a91e04a0333"
+  },
+  {
+   "yol": "yukleyici.js",
+   "boy": 8981,
+   "sha": "273c95385d864a1d68dce5d5bcb783b89a9e7fa66fef1a26910e122dd366e57c"
+  }
+ ]
+}

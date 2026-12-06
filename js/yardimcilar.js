@@ -51,6 +51,15 @@
                     ikon: '<path d="M2.5 7h11v8h-11zM13.5 10h4l3 3v2h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'
                 },
                 {
+                    kimlik: 'asistan',
+                    haklar: ['jetBarkodAsistan'],
+                    ad: 'Jet Barkod Asistan',
+                    ozet: 'Asistan kendiliğinden güncellensin; Hızlı Bul etiketlerini (Su, Fırın, Dondurma, Donuk) ürün ve alt kategoriyle kur.',
+                    adres: '../asistan/',
+                    renk: 'mavi',
+                    ikon: '<path d="M12 3.5 4.5 7v5c0 4.4 3.2 7.6 7.5 8.5 4.3-.9 7.5-4.1 7.5-8.5V7z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>'
+                },
+                {
                     kimlik: 'sayimFark',
                     haklar: ['stokSayimi', 'jetBarkodAsistan'],
                     ad: 'Sayım Farkı',

@@ -245,6 +245,24 @@
             return;
         }
 
+        /* Site Asistan klasörüne yeni sürümü yazdı (js/asistan-guncelle.js).
+           Arka plan klasördeki sürüm çalışandan yeniyse eklentiyi yeniden
+           yükler; ayarlar silinmez. Cevap yenilemeden önce gelir. */
+        if (d.type === 'JB_ASISTAN_YENILE') {
+            arkaPlana({ type: 'JBA_KENDINI_YENILE' }, function (y) {
+                gonder({ type: 'JB_ASISTAN_YENILE_SONUC', yenilendi: !!(y && y.yenilendi), surum: y && y.surum, sebep: y && y.sebep });
+            });
+            return;
+        }
+
+        // Hızlı Bul etiketleri hesapta değişti: dizini hemen indir
+        if (d.type === 'JB_ETIKET_GUNCELLENDI') {
+            arkaPlana({ type: 'JBA_ETIKET_YENILE' }, function (y) {
+                gonder({ type: 'JB_ETIKET_GUNCELLENDI_TAMAM', ok: !!(y && y.ok), adet: y && y.adet, sebep: y && y.sebep });
+            });
+            return;
+        }
+
         // Sayfa açık modül listesini bildiriyor.
         if (d.type === 'JB_ASISTAN_MODULLER' && Array.isArray(d.moduller)) {
             var temiz = d.moduller.filter(function (x) { return typeof x === 'string'; });

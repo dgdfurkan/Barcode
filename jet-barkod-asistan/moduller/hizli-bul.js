@@ -410,6 +410,11 @@
     border-radius: 10px;
 }
 #jba-hb .kat-ust { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+#jba-hb .jba-etk-bas { display: flex; flex-direction: column; gap: 2px; padding: 0 2px 4px; }
+#jba-hb .jba-etk-bas strong { font-size: 13px; color: var(--yazi); }
+#jba-hb .jba-etk-bas span { font-size: 11px; line-height: 16px; color: var(--sonuk); }
+#jba-hb .jba-etk-sayi { flex: none; font-size: 11px; color: var(--sonuk); }
+#jba-hb .jba-etk-yeni { margin-top: 4px; }
 #jba-hb .kat-ad {
     font-size: 12.5px;
     font-weight: 600;
@@ -698,6 +703,58 @@
         }
         kategorileriHesaptanAl();
 
+        /*
+         * ETİKETLER (ürünle tanımlı)
+         * Jet Barkod > Yardımcılar > Jet Barkod Asistan'da ürün ve Getir alt
+         * kategorisiyle kuruluyor. Arka plan (arka-plan/etiket.js) hesaptaki
+         * dizini jbaEtiketDizin'e indiriyor; sipariş satırı ad + görselle
+         * eşleşiyor (ortak/etiket-dizin.js). Getir'e ek istek yok.
+         * Etiket varsa kelime kategorileri devre dışı kalır.
+         */
+        const ETIKET_SAYFASI = 'https://jetbarkod.com.tr/asistan/#etiketler';
+        let etiketHazir = [];
+        let etiketHam = [];
+        let etiketSurum = 0;
+        const etiketOnbellek = new WeakMap();
+        function etiketleriKur(v) {
+            const E = window.JBEtiketDizin;
+            etiketHam = v && Array.isArray(v.etiketler) ? v.etiketler : [];
+            etiketHazir = E ? E.hazirla(v) : [];
+            etiketSurum++;
+        }
+        function etiketDegisti() {
+            try { applyUI(); } catch (e) { /* henüz yok */ }
+            try { if (isSettingsOpen) renderCategories(); } catch (e) { /* panel kapalı */ }
+        }
+        try {
+            chrome.storage.local.get('jbaEtiketDizin', (r) => {
+                if (chrome.runtime.lastError) return;
+                etiketleriKur(r && r.jbaEtiketDizin);
+                etiketDegisti();
+            });
+            chrome.storage.onChanged.addListener((ch, alan) => {
+                if (alan !== 'local' || !ch.jbaEtiketDizin) return;
+                etiketleriKur(ch.jbaEtiketDizin.newValue);
+                etiketDegisti();
+            });
+        } catch (e) { /* yetim bağlam */ }
+
+        /** Siparişin etiket renkleri (sıralı, tekrarsız). Sipariş kaydı değişmedikçe yeniden hesaplanmaz. */
+        function etiketRenkleri(entry) {
+            if (!entry || typeof entry !== 'object') return [];
+            const o = etiketOnbellek.get(entry);
+            if (o && o.s === etiketSurum) return o.r;
+            const E = window.JBEtiketDizin;
+            const bulunan = new Map();
+            const satirlar = !Array.isArray(entry) && Array.isArray(entry.detay) && entry.detay.length
+                ? entry.detay.map(x => [x.ad, x.gorsel])
+                : getProducts(entry).map(ad => [ad, '']);
+            satirlar.forEach(([ad, g]) => E.etiketleri(etiketHazir, ad, g).forEach(e => bulunan.set(e.id, e)));
+            const r = Array.from(bulunan.values()).sort((a, b) => a.sira - b.sira).map(e => e.renk);
+            etiketOnbellek.set(entry, { s: etiketSurum, r });
+            return r;
+        }
+
         let userToken = localStorage.getItem('getir_manual_token') || '';
         let warehouseId = '';
 
@@ -926,7 +983,8 @@
                 let hitCount = 0;
 
                 if (products.length > 0) {
-                    userSettings.forEach(cat => {
+                    if (etiketHazir.length) colors = etiketRenkleri(entry).slice();
+                    else userSettings.forEach(cat => {
                         const hit = products.some(p =>
                             (cat.includes || []).some(inc => wordsMatch(p, inc)) &&
                             !(cat.excludes || []).some(exc => wordsMatch(p, exc))
@@ -1334,6 +1392,24 @@
         };
 
         // === PANEL AÇ / KAPA ===
+        /* ARAMA DURUMU SEKMEDE KALIR
+           Siparişe tıklayınca panel sipariş ekranından çıkıyor (ya da sayfa
+           yeniden yükleniyor), kabuk yeniden kuruluyor ve yazılan arama
+           kayboluyordu: "simit" yazıp bir siparişe girip dönen kullanıcı
+           boş kutu görüyordu. Açık mı ve arama terimi sekmenin oturum
+           belleğinde; dönüşte panel aynı aramayla açılır. Yalnız çarpıyla
+           kapatınca silinir. */
+        const HB_DURUM = 'jba_hb_durum';
+        const durumYaz = (acik, terim) => {
+            try {
+                if (!acik) sessionStorage.removeItem(HB_DURUM);
+                else sessionStorage.setItem(HB_DURUM, JSON.stringify({ acik: true, terim: String(terim || '').slice(0, 80) }));
+            } catch (e) { /* oturum belleği yok */ }
+        };
+        const durumOku = () => {
+            try { return JSON.parse(sessionStorage.getItem(HB_DURUM) || 'null'); } catch (e) { return null; }
+        };
+
         const panelAcikMi = () => {
             const p = document.getElementById('jba-hb-panel');
             return !!p && p.style.display !== 'none';
@@ -1345,6 +1421,8 @@
             document.getElementById('jba-hb-fab').style.display = 'none';
             document.getElementById('jba-hb-panel').style.display = 'flex';
             kap.classList.add('jba-hb--acik');
+            const g = document.getElementById('jba-hb-girdi');
+            durumYaz(true, g ? g.value : '');
             setTimeout(() => { document.getElementById('jba-hb-girdi')?.focus(); }, 50);
         };
 
@@ -1360,6 +1438,7 @@
 
             const g = document.getElementById('jba-hb-girdi');
             if (g) { g.value = ''; applyUI(); }
+            durumYaz(false);
         };
 
         // === WIDGET ===
@@ -1502,6 +1581,8 @@
             let aramaZaman = null;
             let cizimKare = 0;
             const aramaDegisti = () => {
+                const g = document.getElementById('jba-hb-girdi');
+                durumYaz(true, g ? g.value : '');
                 clearTimeout(aramaZaman);
                 aramaZaman = setTimeout(() => {
                     /* Sekme arka plandayken requestAnimationFrame hiç
@@ -1513,6 +1594,17 @@
                 }, 120);
             };
             document.getElementById('jba-hb-girdi').oninput = aramaDegisti;
+
+            // Siparişten dönüş: panel aynı aramayla açık gelsin
+            const once = durumOku();
+            if (once && once.acik) {
+                const g = document.getElementById('jba-hb-girdi');
+                if (g) g.value = once.terim || '';
+                document.getElementById('jba-hb-fab').style.display = 'none';
+                document.getElementById('jba-hb-panel').style.display = 'flex';
+                container.classList.add('jba-hb--acik');
+                if (once.terim) applyUI();
+            }
         };
 
         /* Kullanıcı metni HTML'e gömülüyor; kaçırılmazsa kendi ayar yazısı
@@ -1549,6 +1641,19 @@
         const renderCategories = () => {
             const list = document.getElementById('jba-hb-kat-liste');
             if (!list) return;
+            const form = document.querySelector('#jba-hb .settings-form');
+            if (form) form.style.display = etiketHam.length ? 'none' : '';
+            if (etiketHam.length) {
+                list.innerHTML = `
+                    <div class="jba-etk-bas"><strong>Etiketler</strong><span>Ürünle tanımlı. Adı ya da görseli değişse de bozulmaz.</span></div>
+                    ${etiketHam.map(e => `
+                        <div class="category-card" style="border-left-color:${kacir(e.renk)};background:${hexToRgba(e.renk, 0.07)}">
+                            <div class="kat-ust"><span class="kat-ad">${kacir(e.ad)}</span><span class="jba-etk-sayi">${Number(e.urun) || 0} ürün</span></div>
+                        </div>`).join('')}
+                    <button type="button" class="btn-primary" id="jba-hb-etk-duzenle">Jet Barkod'da Düzenle</button>`;
+                document.getElementById('jba-hb-etk-duzenle').onclick = () => window.open(ETIKET_SAYFASI, '_blank', 'noopener');
+                return;
+            }
             if (userSettings.length === 0) {
                 list.innerHTML = `<div class="kat-bos">Henüz kategori yok.<br>Yukarıdan ekleyebilirsin.</div>`;
                 return;
@@ -1567,7 +1672,8 @@
                         ${(cat.excludes || []).map(k => `<span class="badge exc">${kacir(k)}</span>`).join('')}
                     </div>
                 </div>
-            `).join('');
+            `).join('') + `<button type="button" class="ekle-btn jba-etk-yeni" id="jba-hb-etk-yeni"><span>Ürünle etiketle (kelimesiz, daha kesin)</span><span class="isaret">↗</span></button>`;
+            document.getElementById('jba-hb-etk-yeni').onclick = () => window.open(ETIKET_SAYFASI, '_blank', 'noopener');
 
             list.querySelectorAll('.del-btn').forEach(btn => {
                 btn.onclick = (e) => {

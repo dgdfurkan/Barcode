@@ -500,7 +500,7 @@
     }
 
     /* Kurye uyarısı (arka-plan/kurye-nobet.js okuyor; varsayılanlar orada da aynı) */
-    var KURYE_VARSAYILAN = { acik: true, sn: 15, eksik: true, mola: true, esik: { mesgul: 60 }, ses: 'kampana', sesAcik: true, sesAralik: 2 };
+    var KURYE_VARSAYILAN = { acik: true, sn: 15, eksik: true, mola: true, yakitHaric: false, esik: { mesgul: 60 }, ses: 'kampana', sesAcik: true, sesAralik: 2 };
     var esikKutulari = Array.prototype.slice.call(document.querySelectorAll('[data-esik]'));
     var kEl = function (id) { return document.getElementById(id); };
     if (kEl('kuryeSn')) {
@@ -524,6 +524,7 @@
             kEl('kuryeAcik').checked = a.acik;
             kEl('kuryeEksik').checked = a.eksik;
             kEl('kuryeMola').checked = a.mola;
+            kEl('kuryeYakit').checked = a.yakitHaric === true;
             kEl('kuryeSesAcik').checked = a.sesAcik;
             kEl('kuryeSn').value = String(a.sn);
             esikKutulari.forEach(function (k) {
@@ -545,6 +546,7 @@
                 sn: parseInt(kEl('kuryeSn').value, 10) || 15,
                 eksik: kEl('kuryeEksik').checked,
                 mola: kEl('kuryeMola').checked,
+                yakitHaric: kEl('kuryeYakit').checked,
                 esik: esikKutulari.reduce(function (e, k) {
                     var n = Math.round(Number(k.value));
                     if (k.value !== '' && n >= 1 && n <= 600) e[k.getAttribute('data-esik')] = n;
@@ -565,7 +567,7 @@
                 kFormu(y);
                 chrome.storage.local.set({ jbaKurye: y });
             };
-            ['kuryeAcik', 'kuryeEksik', 'kuryeMola', 'kuryeSesAcik', 'kuryeSn', 'kuryeSes', 'kuryeSesAralik'].forEach(function (id) {
+            ['kuryeAcik', 'kuryeEksik', 'kuryeMola', 'kuryeYakit', 'kuryeSesAcik', 'kuryeSn', 'kuryeSes', 'kuryeSesAralik'].forEach(function (id) {
                 kEl(id).addEventListener('change', kKaydet);
             });
             var esikZaman = null;
@@ -598,7 +600,8 @@
             kDurum.appendChild(b);
             var metin = v.hata ? String(v.hata)
                 : 'Planlanan ' + v.planlanan + ' · Aktif ' + v.aktif + ' · Meşgul ' + ((v.sayi && v.sayi.mesgul) || 0) +
-                    (v.sayi && v.sayi.iade ? ' · İadede ' + v.sayi.iade : '');
+                    (v.sayi && v.sayi.iade ? ' · İadede ' + v.sayi.iade : '') +
+                    (v.sayi && v.sayi.yakit ? ' · Yakıtta ' + v.sayi.yakit + ' (aktif)' : '');
             kDurum.appendChild(document.createTextNode(' · ' + metin));
         };
         chrome.storage.local.get('jbaKuryeDurum', function (r) { kDurumCiz(r && r.jbaKuryeDurum); });
@@ -626,7 +629,8 @@
             var e = kErtKayit || {};
             var simdi = Date.now();
             var parca = [];
-            if (Number(e.eksik) > simdi) parca.push('Kurye eksiği ' + Math.max(1, Math.ceil((e.eksik - simdi) / 60000)) + ' dk daha ertelendi');
+            var eb = e.eksik && typeof e.eksik === 'object' ? Number(e.eksik.bitis) || 0 : Number(e.eksik) || 0;
+            if (eb > simdi) parca.push('Kurye eksiği ' + Math.max(1, Math.ceil((eb - simdi) / 60000)) + ' dk daha ertelendi (durum değişirse yeniden uyarır)');
             var kisi = {};
             Object.keys(e.mola || {}).forEach(function (k) { if (Number(e.mola[k]) > simdi) kisi[k.split(':')[0]] = 1; });
             var n = Object.keys(kisi).length;
