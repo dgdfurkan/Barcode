@@ -100,6 +100,10 @@ yeniler; dosya adları yalnız harf, rakam, `._-`) ve Hızlı Bul etiketleri (`j
 ortak çekirdek `jet-barkod-asistan/ortak/etiket-dizin.js`, Asistan `arka-plan/etiket.js`).
 Sessiz işler `js/asistan-arka.js`, `asistan-koprusu.js` Asistan selam verince yükler.
 
+**Franchise duyuruları → Telegram:** Asistan `arka-plan/duyuru.js` saatte bir duyuru listesini ve
+yeni duyurunun ürün stoğunu okur; `vps-api/duyuru/` ayrıştırır, kartı çizer, hesap başına bir kez yollar.
+Ayar Telegram Raporları > Duyurular (`ayar.duyuru`).
+
 **Eklenti tanıtım ve kurulum sihirbazı:** `js/eklenti-rehberi.js` + `css/eklenti-rehberi.css`.
 Ekran görüntüsü değil, satır içi SVG sahneler. Adımlar tek ızgara gözünde üst üste durur,
 panel boyu hiçbir genişlikte oynamaz. Bu kuralı bozma.
@@ -170,5 +174,6 @@ Arayüze dokunan her işte üçü sırayla kullanılır:
 - `sw.js` (kök) sürümlü dosyaları telefonda saklıyor. Bir sorun olursa dosyanın başındaki "KAPATMAK
   GEREKİRSE" bloğu yayınlanır.
 - VPS'te apt upgrade + reboot bekliyor.
+- `vps-api/duyuru/` (Duyurular, Asistan 1.0.2) VPS'e gönderilecek; SQL yok (`asistan_ayar` kullanıyor). Önce VPS, sonra Asistan güncellemesi.
 - Asistan 1.0.0 geçişi: sahadaki 0.63 kendini yenileyemez. Klasör `/asistan/`'dan seçilip
   güncellendikten sonra chrome://extensions'ta bir kez yeniden yüklenmeli; sonrası kendiliğinden.
