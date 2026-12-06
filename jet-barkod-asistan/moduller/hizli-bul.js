@@ -166,7 +166,7 @@
 #jba-hb .auto-token-note { display: none; }
 
 #jba-hb .arama-kutu { position: relative; }
-#jba-hb .arama-kutu svg {
+#jba-hb .arama-kutu > svg {
     position: absolute;
     left: 11px;
     top: 50%;
@@ -468,6 +468,91 @@
     line-height: 1.45;
 }
 
+/* ---------------- ARAMA SİLME DÜĞMESİ ----------------
+   Kutuda takılı kalan arama tek dokunuşla silinir. Yalnız yazı varken
+   görünür; görünmezken visibility ile klavye sırasından da çıkar. */
+#jba-hb .arama-kutu .search-input { padding-right: 40px !important; }
+#jba-hb .arama-sil {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 100ms cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 100ms;
+}
+#jba-hb .arama-sil i {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--cizgi);
+    color: var(--sonuk);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: scale(0.6);
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background 100ms ease, color 100ms ease;
+}
+#jba-hb .arama-sil:hover i { background: var(--yazi); color: #fff; }
+#jba-hb .arama-sil:active i { transform: scale(0.88); }
+#jba-hb .arama-sil:focus-visible { outline: none; }
+#jba-hb .arama-sil:focus-visible i { box-shadow: 0 0 0 3px rgba(19,91,236,0.24); }
+#jba-hb .arama-kutu.dolu .arama-sil {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+}
+#jba-hb .arama-kutu.dolu .arama-sil i { transform: scale(1); }
+
+/* Panel kapalıyken kayıtlı arama varsa açma düğmesinde mavi nokta */
+#jba-hb #jba-hb-fab { position: relative; }
+#jba-hb #jba-hb-fab::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: var(--mavi);
+    box-shadow: 0 0 0 2px #fff;
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#jba-hb.jba-hb--kayitli #jba-hb-fab::after { opacity: 1; transform: scale(1); }
+
+/* Aramadan açılmış sipariş: dönünce hangisine bakıldığı belli */
+#jba-hb .sr-row--acildi { background: var(--kagit); }
+#jba-hb .sr-row--acildi .sr-bnk { color: var(--sonuk); }
+#jba-hb .sr-acildi {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--mavi-yumusak);
+    color: var(--mavi);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #jba-hb .arama-sil,
+    #jba-hb .arama-sil i,
+    #jba-hb #jba-hb-fab::after { transition: none; }
+}
+
 /* Kart üstüne konan parça sayısı rozeti (panelin dışında, Getir'in kartında) */
 .g-count-badge {
     display: inline-block !important;
@@ -585,6 +670,8 @@
         kapat: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
         kalem: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
         cop: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+        sil: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+        tik: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
         kilit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>'
     };
 
@@ -919,6 +1006,52 @@
             setTimeout(() => { isRadarActive = false; }, 5000);
         };
 
+        /* ARAMA DURUMU SEKMEDE KALIR
+           Siparişe tıklayınca panel kendiliğinden kapanıyor (ya da sayfa
+           yeniden yükleniyor) ve kapanış kutuyu boşaltıyordu: "simit" yazıp
+           bir siparişe girip dönen kullanıcı boş kutu görüyordu. Arama artık
+           hiçbir kapanışta silinmez; yalnız kutudaki silme düğmesi siler.
+           Açık mı, terim ve bu aramadan açılan siparişler sekmenin oturum
+           belleğinde. Panel kapalıyken arama kartları soluklaştırmaz. */
+        const HB_DURUM = 'jba_hb_durum';
+        const durumOku = () => {
+            try { return JSON.parse(sessionStorage.getItem(HB_DURUM) || 'null'); } catch (e) { return null; }
+        };
+        const terimAyni = (a, b) => String(a || '').trim().toLocaleLowerCase('tr') === String(b || '').trim().toLocaleLowerCase('tr');
+        const durumYaz = (acik, terim) => {
+            try {
+                const t = String(terim || '').slice(0, 80);
+                if (!acik && !t.trim()) { sessionStorage.removeItem(HB_DURUM); return; }
+                const once = durumOku();
+                const acilan = once && terimAyni(once.terim, t) && Array.isArray(once.acilan) ? once.acilan.slice(-50) : [];
+                sessionStorage.setItem(HB_DURUM, JSON.stringify({ acik: !!acik, terim: t, acilan }));
+            } catch (e) { /* oturum belleği yok */ }
+        };
+        const acilanEkle = (kod) => {
+            if (!kod) return;
+            try {
+                const d = durumOku();
+                if (!d || !String(d.terim || '').trim()) return;
+                d.acilan = (Array.isArray(d.acilan) ? d.acilan : []).filter((k) => k !== kod).concat(kod).slice(-50);
+                sessionStorage.setItem(HB_DURUM, JSON.stringify(d));
+            } catch (e) { /* oturum belleği yok */ }
+        };
+        const acilanlar = () => {
+            const d = durumOku();
+            return new Set(d && Array.isArray(d.acilan) ? d.acilan : []);
+        };
+
+        /* Kutuda yazı varsa silme düğmesi görünür; panel kapalıyken kayıtlı
+           arama açma düğmesinde mavi noktayla belli olur. */
+        const aramaGostergesi = () => {
+            const g = document.getElementById('jba-hb-girdi');
+            const deger = g ? g.value : '';
+            document.getElementById('jba-hb-arama-kutu')?.classList.toggle('dolu', !!deger);
+            document.getElementById('jba-hb')?.classList.toggle('jba-hb--kayitli', !!deger.trim());
+            const fab = document.getElementById('jba-hb-fab');
+            if (fab) fab.title = deger.trim() ? 'Hızlı Bul: ' + deger.trim() : 'Hızlı Bul';
+        };
+
         // === ARAMA SONUÇLARI ===
         const renderSearchResults = (term, matches) => {
             const el = document.getElementById('jba-hb-sonuc');
@@ -931,19 +1064,26 @@
                 return;
             }
 
+            // Banko ve kurye adı panelin DOM'undan geliyor; HTML'e kaçırılarak girer
+            const kac = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const acilan = acilanlar();
             el.innerHTML = `<div class="sr-header">${matches.length} siparişte bulundu</div>` +
-                matches.map((m, i) => `
-                    <div class="sr-row" data-idx="${i}">
+                matches.map((m, i) => {
+                    const acildi = !!(m.code && acilan.has(m.code));
+                    return `
+                    <div class="sr-row${acildi ? ' sr-row--acildi' : ''}" data-idx="${i}">
                         <div class="sr-ust">
-                            <span class="sr-bnk">${m.bnk}</span>
-                            <span class="sr-noktalar">${(m.colors || []).map((c) => `<i style="background:${c}"></i>`).join('')}</span>
-                            <span class="sr-courier">${m.courier}</span>
+                            <span class="sr-bnk">${kac(m.bnk)}</span>
+                            <span class="sr-noktalar">${(m.colors || []).map((c) => `<i style="background:${kac(c)}"></i>`).join('')}</span>
+                            ${acildi ? `<span class="sr-acildi" title="Bu siparişi aramadan açtın">${SVG.tik}Açıldı</span>` : ''}
+                            <span class="sr-courier">${kac(m.courier)}</span>
                         </div>
                         <div class="sr-alt">
                             <span class="sr-adet">${m.count !== null ? m.count + ' parça' : 'parça bilinmiyor'}</span>
                             <span class="sr-count">${m.hitCount ? m.hitCount + ' ürün eşleşti' : ''}</span>
                         </div>
-                    </div>`).join('');
+                    </div>`;
+                }).join('');
 
             el.querySelectorAll('.sr-row').forEach(row => {
                 row.addEventListener('click', () => {
@@ -967,7 +1107,12 @@
 
         // === UI GÜNCELLEME ===
         const applyUI = () => {
-            const term = document.getElementById('jba-hb-girdi')?.value?.trim?.() || '';
+            /* Panel kapalıyken arama kutuda bekliyor ama kartları
+               soluklaştırmıyor; yoksa sebebi görünmeyen yarı saydam bir
+               liste kalırdı. Panel açılınca aynı arama geri gelir. */
+            const hbPanel = document.getElementById('jba-hb-panel');
+            const term = hbPanel && hbPanel.style.display !== 'none'
+                ? (document.getElementById('jba-hb-girdi')?.value?.trim?.() || '') : '';
             const cards = document.querySelectorAll('[class*="orderCard--"]');
             const matches = [];
 
@@ -1023,7 +1168,7 @@
                 // Eşleşenleri listeye ekle
                 if (term && isMatch) {
                     const courier = nameTexts.length >= 3 ? nameTexts[2] : 'Bilinmiyor';
-                    matches.push({ card, bnk, courier, hitCount, count, bgColor: newBg, colors });
+                    matches.push({ card, code, bnk, courier, hitCount, count, bgColor: newBg, colors });
                 }
 
                 if (card.dataset.gBg !== newBg) {
@@ -1392,24 +1537,6 @@
         };
 
         // === PANEL AÇ / KAPA ===
-        /* ARAMA DURUMU SEKMEDE KALIR
-           Siparişe tıklayınca panel sipariş ekranından çıkıyor (ya da sayfa
-           yeniden yükleniyor), kabuk yeniden kuruluyor ve yazılan arama
-           kayboluyordu: "simit" yazıp bir siparişe girip dönen kullanıcı
-           boş kutu görüyordu. Açık mı ve arama terimi sekmenin oturum
-           belleğinde; dönüşte panel aynı aramayla açılır. Yalnız çarpıyla
-           kapatınca silinir. */
-        const HB_DURUM = 'jba_hb_durum';
-        const durumYaz = (acik, terim) => {
-            try {
-                if (!acik) sessionStorage.removeItem(HB_DURUM);
-                else sessionStorage.setItem(HB_DURUM, JSON.stringify({ acik: true, terim: String(terim || '').slice(0, 80) }));
-            } catch (e) { /* oturum belleği yok */ }
-        };
-        const durumOku = () => {
-            try { return JSON.parse(sessionStorage.getItem(HB_DURUM) || 'null'); } catch (e) { return null; }
-        };
-
         const panelAcikMi = () => {
             const p = document.getElementById('jba-hb-panel');
             return !!p && p.style.display !== 'none';
@@ -1423,7 +1550,16 @@
             kap.classList.add('jba-hb--acik');
             const g = document.getElementById('jba-hb-girdi');
             durumYaz(true, g ? g.value : '');
-            setTimeout(() => { document.getElementById('jba-hb-girdi')?.focus(); }, 50);
+            applyUI();
+            aramaGostergesi();
+            /* Önceki arama seçili gelir: aynısına bakılacaksa dokunma,
+               yenisi yazılacaksa ilk tuş eskisinin yerine geçer. */
+            setTimeout(() => {
+                const g2 = document.getElementById('jba-hb-girdi');
+                if (!g2) return;
+                g2.focus();
+                if (g2.value) g2.select();
+            }, 50);
         };
 
         const paneliKapat = () => {
@@ -1436,9 +1572,11 @@
             document.getElementById('jba-hb-ana').style.display = 'flex';
             document.getElementById('jba-hb-ayar').style.display = 'none';
 
+            // Arama silinmez, kutuda bekler; kartlar soluk kalmasın diye yeniden çizilir
             const g = document.getElementById('jba-hb-girdi');
-            if (g) { g.value = ''; applyUI(); }
-            durumYaz(false);
+            durumYaz(false, g ? g.value : '');
+            applyUI();
+            aramaGostergesi();
         };
 
         // === WIDGET ===
@@ -1459,9 +1597,10 @@
 
                     <div class="panel-body" id="jba-hb-ana">
                         <div id="jba-hb-jeton-durum" class="token-expiry-badge">${getTokenExpiry(userToken)}</div>
-                        <div class="arama-kutu">
+                        <div class="arama-kutu" id="jba-hb-arama-kutu">
                             ${SVG.ara}
-                            <input type="text" id="jba-hb-girdi" class="custom-input search-input" placeholder="Ürün, kurye ya da banko ara">
+                            <input type="text" id="jba-hb-girdi" class="custom-input search-input" placeholder="Ürün, kurye ya da banko ara" autocomplete="off" spellcheck="false">
+                            <button type="button" class="arama-sil" id="jba-hb-sil" title="Aramayı sil" aria-label="Aramayı sil"><i>${SVG.sil}</i></button>
                         </div>
                         <div id="jba-hb-sonuc" class="search-results" style="display:none;"></div>
                         <div id="jba-hb-kuyruk" class="jba-hb-kuyruk-text">Kuyruk: 0 | Hafıza: 0 sipariş</div>
@@ -1583,6 +1722,7 @@
             const aramaDegisti = () => {
                 const g = document.getElementById('jba-hb-girdi');
                 durumYaz(true, g ? g.value : '');
+                aramaGostergesi();
                 clearTimeout(aramaZaman);
                 aramaZaman = setTimeout(() => {
                     /* Sekme arka plandayken requestAnimationFrame hiç
@@ -1595,15 +1735,33 @@
             };
             document.getElementById('jba-hb-girdi').oninput = aramaDegisti;
 
-            // Siparişten dönüş: panel aynı aramayla açık gelsin
+            /* Silme düğmesi. Basınca odak kutudan kaçmasın diye pointerdown
+               engelleniyor; silinince kutu odakta kalır, yenisi yazılır. */
+            const silDugme = document.getElementById('jba-hb-sil');
+            silDugme.addEventListener('pointerdown', (e) => e.preventDefault());
+            silDugme.onclick = () => {
+                const g = document.getElementById('jba-hb-girdi');
+                if (!g) return;
+                g.value = '';
+                clearTimeout(aramaZaman);
+                durumYaz(true, '');
+                aramaGostergesi();
+                applyUI();
+                g.focus();
+            };
+
+            // Siparişten dönüş: arama kutuda, panel kapatılmadıysa açık gelir
             const once = durumOku();
-            if (once && once.acik) {
+            if (once && (once.acik || once.terim)) {
                 const g = document.getElementById('jba-hb-girdi');
                 if (g) g.value = once.terim || '';
-                document.getElementById('jba-hb-fab').style.display = 'none';
-                document.getElementById('jba-hb-panel').style.display = 'flex';
-                container.classList.add('jba-hb--acik');
-                if (once.terim) applyUI();
+                if (once.acik) {
+                    document.getElementById('jba-hb-fab').style.display = 'none';
+                    document.getElementById('jba-hb-panel').style.display = 'flex';
+                    container.classList.add('jba-hb--acik');
+                }
+                aramaGostergesi();
+                if (once.acik && once.terim) applyUI();
             }
         };
 
@@ -2273,6 +2431,10 @@
             const kap = document.getElementById('jba-hb');
             if (!kap) return;
             if (kap.contains(e.target)) return;
+            /* Aramadan açılan sipariş işaretlenir; dönünce sonuç listesinde
+               hangilerine bakıldığı "Açıldı" diye görünür. */
+            const kart = e.target && e.target.closest ? e.target.closest('[class*="orderCard--"]') : null;
+            if (kart) acilanEkle(getShortCode(kart));
             paneliKapat();
         }, true);
 
