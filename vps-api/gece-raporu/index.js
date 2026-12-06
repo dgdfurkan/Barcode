@@ -82,11 +82,12 @@ const kaldirmaModul = require('../kaldirma');
 /* Jet Barkod'un kendi ürün kataloğu (herkese açık): ürün kimliği ve adıyla görsel */
 const { katalogAl, sadeAd } = require('../katalog');
 const sayimFark = require('../sayim-fark');
+const duyuru = require('../duyuru');
 
 const GUN_MS = 24 * 3600 * 1000;
 /* gece.gonderim.dakika kayması (performans: 10000 / 12000) */
 const KAYMA = { kaldirma: 14000, itiraz: 16000, sayim: 18000 };
-const RAPOR_TURU = new Set(['gece', 'anlik', 'kaldirma', 'itiraz', 'sayim']);
+const RAPOR_TURU = new Set(['gece', 'anlik', 'kaldirma', 'itiraz', 'sayim', 'duyuru']);
 /* Bir rapordaki en çok kart: Telegram'a 10'arlı albümlerle gider (paylas.albumGonder) */
 const AZAMI_KART = 40;
 
@@ -1007,7 +1008,7 @@ function kur(app, { pool, verifyToken, bearerOf }) {
     app.get('/api/telegram-ayar', uye, async (req, res) => {
         const u = req.auth.username;
         try {
-            const [o, h, g, sb] = await Promise.all([
+            const [o, h, g, sb, dy] = await Promise.all([
                 ta.ayarOku(pool, u),
                 alicilar(u),
                 sonGonderimler(u),
@@ -1016,7 +1017,9 @@ function kur(app, { pool, verifyToken, bearerOf }) {
                       WHERE username = $1 AND olusturma > now() - interval '60 days' GROUP BY 1 ORDER BY 2 DESC LIMIT 40`,
                     [u]
                 ).catch(() => ({ rows: [] })),
+                duyuru.sonGonderim(pool, u),
             ]);
+            if (dy) g.duyuru = dy;
             res.json({
                 ok: true, ayar: o.ayar, kurulum: o.kurulum, varsayilan: ta.duzelt({}),
                 performansKatalog: require('../performans/sutunlar').katalog(),
@@ -1065,7 +1068,7 @@ function kur(app, { pool, verifyToken, bearerOf }) {
         try {
             const o = await ta.ayarOku(pool, u);
             const A = b.ayar && typeof b.ayar === 'object' ? ta.duzelt(ta.birlestir(o.ayar, b.ayar)) : o.ayar;
-            const bolum = { anlik: A.anlik, kaldirma: A.kaldirmaRapor, itiraz: A.itirazRapor, sayim: A.sayimFark, gece: A.gece }[tur];
+            const bolum = { anlik: A.anlik, kaldirma: A.kaldirmaRapor, itiraz: A.itirazRapor, sayim: A.sayimFark, duyuru: A.duyuru, gece: A.gece }[tur];
             const aralik = tur === 'kaldirma' || tur === 'sayim' ? aralikOku(b.aralik) : null;
             const anahtar = u + '|' + tur + '|' + (ornek ? 'o' : 'g') + '|' + (aralik ? aralik.basGun + '_' + aralik.sonGun : '') + '|' + JSON.stringify(bolum);
             const eski = onizlemeOnbellek.get(anahtar);
@@ -1073,7 +1076,14 @@ function kur(app, { pool, verifyToken, bearerOf }) {
             if (!pencere('onizleme:' + u, 15, 60000)) return res.status(429).json({ ok: false, error: 'cok_istek' });
 
             let sonuc;
-            if (tur === 'anlik') {
+            if (tur === 'duyuru') {
+                // Son ilgili duyuru (yoksa kurgusal); saat seçimi yok, gelince gider
+                const r = await duyuru.rapor(pool, u, A.duyuru, { ornek, onizleme: true });
+                sonuc = {
+                    ok: true, tur, baslik: r.baslik, ornek: r.ornek,
+                    kartlar: r.kartlar.map((k) => 'data:image/png;base64,' + kucult(k, r.kartlar.length > 6 ? 1100 : 1600).toString('base64')),
+                };
+            } else if (tur === 'anlik') {
                 const mesajlar = await anlikOrnek(u, A.anlik, ornek);
                 sonuc = {
                     ok: true, tur,
@@ -1184,6 +1194,14 @@ function kur(app, { pool, verifyToken, bearerOf }) {
             const A = b.ayar && typeof b.ayar === 'object' ? ta.duzelt(ta.birlestir(o.ayar, b.ayar)) : o.ayar;
             const hedefler = await alicilar(u);
             if (!hedefler.length) return res.status(409).json({ ok: false, error: 'baglanti_yok' });
+            if (tur === 'duyuru') {
+                const r = await duyuru.rapor(pool, u, A.duyuru, { ornek: b.veri === 'ornek' });
+                if (!r.kartlar.length) return res.status(409).json({ ok: false, error: 'bos' });
+                r.baslik = '🧪 Deneme' + (r.ornek ? ' (örnek duyuru)' : '') + '\n' + r.baslik;
+                const s = await gonder(u, r);
+                if (!s.giden) return res.status(502).json({ ok: false, error: 'gonderilemedi' });
+                return res.json({ ok: true, kart: r.kartlar.length, giden: s.giden });
+            }
             if (tur === 'anlik') {
                 const mesajlar = await anlikOrnek(u, A.anlik, false, false);
                 if (!mesajlar.length) return res.status(409).json({ ok: false, error: 'bos' });

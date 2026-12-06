@@ -10,6 +10,9 @@
  *                   gönderimden önce siparişi henüz okunmamış kayıtlar bu
  *                   tarayıcıdaki franchise oturumuyla okunur (siparisleriTazele)
  *   Anlık Bildirim  ayar.anlik: satıştan kaldırma durum değişince giden mesaj
+ *   Duyurular       ayar.duyuru: saat yok; Asistan franchise duyurularına saatte
+ *                   bir bakar (arka-plan/duyuru.js), ürünü depoda olan yeni
+ *                   duyuru hemen gider. Önizleme son ilgili duyuruyu çizer
  *   Elle Gönderim   ayar.kaldirmaGonder: Satıştan Kaldırma sayfasındaki
  *                   "Telegram'a Gönder" panelinin açılış seçimi
  *   DPS, Kurye CDI  ayar.performans.dps / .kurye: ayrı raporlar, ayrı saatler;
@@ -84,11 +87,12 @@
         bos: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M8 10h8M8 14h5"/></svg>',
         uyari: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17v.5"/></svg>',
         siparis: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 6.5h11l-1 9.5h-9z"/><path d="M7.5 8V5.5a2.5 2.5 0 0 1 5 0V8"/></svg>',
-        kisi: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3"/><path d="M4.5 16.5a5.5 5.5 0 0 1 11 0"/></svg>'
+        kisi: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3"/><path d="M4.5 16.5a5.5 5.5 0 0 1 11 0"/></svg>',
+        duyuru: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8v4h2.5l6.5 3.5v-11L6 8z"/><path d="m6 12 1 4h2l-.8-3.4M15 7.5a3.5 3.5 0 0 1 0 5"/></svg>'
     };
 
     /* Sekme → ayar alanı (zamanlı raporlar) */
-    var BOLUM = { gece: 'gece', kaldirma: 'kaldirmaRapor', itiraz: 'itirazRapor', sayim: 'sayimFark' };
+    var BOLUM = { gece: 'gece', kaldirma: 'kaldirmaRapor', itiraz: 'itirazRapor', sayim: 'sayimFark', duyuru: 'duyuru' };
 
     /* Tarih aralığı seçilebilen sekmeler (önizleme ve Kendime Gönder) */
     function krSekmesi() { return d.sekme === 'kaldirma' || d.sekme === 'sayim'; }
@@ -400,6 +404,26 @@
         '<p class="tg-not">Ayrıntılı liste, tarih aralığı, barkod kopyalama ve panelden güncelleme <a href="../sifirlanan/">Sayım Farkı</a> sayfasında.</p>';
     }
 
+    function duyuruHtml() {
+        if (!d.ayar.duyuru) {
+            return kartHtml({ ikon: IKON.duyuru, baslik: 'Sunucu güncellemesi bekleniyor', aciklama: 'Duyuru bildirimi sunucu güncellenince burada ayarlanır.' });
+        }
+        var acik = !!al('duyuru.acik');
+        return kartHtml({
+            ikon: IKON.duyuru, baslik: 'Duyuru Bildirimi', anahtar: 'duyuru.acik',
+            aciklama: acik ? 'Asistan franchise panelindeki duyurulara saatte bir bakar. Ürünü depoda olan yeni duyuru gelince hemen gelir; aynı duyuru bir kez gider.'
+                : 'Kapalı. Yeni duyuru gelmez.',
+            govde: satirSegment('Hangi Ürünler', 'Duyuru bu ürünlerden biri varsa gelir', 'duyuru.kapsam', [['stokta', 'Stokta Olan'], ['satilan', 'Depoda Satılan'], ['hepsi', 'Hepsi']], !acik)
+        }) +
+        kartHtml({
+            ikon: IKON.mesaj, baslik: 'Kart İçeriği', aciklama: 'Ürün, son gün, işlem, sebep, tarihler ve tedarikçi her zaman yazar.',
+            govde: satirAnahtar('Stokta Olmayanlar', 'Duyuruda geçen, depoda stoğu olmayan ürünler', 'duyuru.stoksuz') +
+                satirAnahtar('Dikkat Notları', 'İmha, iade ve saklama uyarıları', 'duyuru.notlar') +
+                tamKaliteSatiri('duyuru.tamKalite')
+        }) +
+        '<p class="tg-not">Kontrol, franchise paneli açık bir bilgisayardaki Jet Barkod Asistan ile yapılır. Panel kapalıyken bakılamaz; açılınca kaçan saat hemen yoklanır.</p>';
+    }
+
     function anlikHtml() {
         return kartHtml({
             ikon: IKON.zil, baslik: 'Hangi Durumda Gelsin', aciklama: 'Satıştan kaldırma kaydının durumu değişince gelir. Red ve iptal 2 dk beklenir, peş peşe düşenler hasar fotoğraflarıyla tek kartta gelir.',
@@ -646,7 +670,7 @@
         var odak = document.activeElement && document.activeElement.getAttribute ? document.activeElement.getAttribute('data-odak') : null;
         kutu.innerHTML = d.sekme === 'anlik' ? anlikHtml() : d.sekme === 'gonder' ? gonderHtml() : d.sekme === 'dps' ? dpsHtml()
             : d.sekme === 'kurye' ? kuryeHtml() : d.sekme === 'kaldirma' ? kaldirmaHtml() : d.sekme === 'itiraz' ? itirazHtml()
-            : d.sekme === 'sayim' ? sayimHtml() : geceHtml();
+            : d.sekme === 'sayim' ? sayimHtml() : d.sekme === 'duyuru' ? duyuruHtml() : geceHtml();
         if (odak) {
             var hedef = kutu.querySelector('[data-odak="' + odak.replace(/"/g, '\\"') + '"]');
             if (hedef) hedef.focus({ preventScroll: true });
@@ -682,9 +706,10 @@
 
     function sonYazi() {
         var son = (d.sonlar || {})[d.sekme] || (d.sekme === 'gece' ? d.son : null);
-        if (!son || !son.gonderildi) return 'Henüz zamanlı rapor gönderilmedi.';
+        var dy = d.sekme === 'duyuru';
+        if (!son || !son.gonderildi) return dy ? 'Henüz duyuru gönderilmedi.' : 'Henüz zamanlı rapor gönderilmedi.';
         var t = new Date(son.gonderildi).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-        return 'Son rapor: ' + t + (son.kart ? ' · ' + son.kart + ' kart' : '');
+        return (dy ? 'Son duyuru: ' : 'Son rapor: ') + t + (son.kart ? ' · ' + son.kart + ' kart' : '');
     }
 
     function cubukCiz() {
@@ -877,17 +902,22 @@
                     : pfSekmesi() ? bosHtml('Gönderilecek kart yok', d.sekme === 'kurye' ? 'Bu tarihlerde sipariş taşıyan kurye görünmüyor.' : 'Bu tarihler için DPS verisi gelmedi.')
                     : d.sekme === 'kaldirma' ? bosHtml('Gönderilecek kart yok', d.veri === 'gercek' ? (krAralik() ? 'Seçilen tarihlerde seçili gruplarda kayıt yok. Aralığı genişletebilir ya da Örnek Veri ile görünümü inceleyebilirsin.' : 'Son 24 saatte seçili gruplarda kayıt yok; rapor bu saatte gitmez. Örnek Veri ile görünümü inceleyebilirsin.') : 'Bütün gruplar kapalı.')
                     : d.sekme === 'sayim' ? bosHtml('Gönderilecek kart yok', d.veri === 'gercek' ? (krAralik() ? 'Seçilen tarihlerde bu ayara uyan fark yok. Sayımlar Sayım Farkı sayfasındaki "Panelden Güncelle" ile ya da rapor saatinden önce Asistan tarafından okunur.' : 'Henüz raporlanmamış yeni bir fark yok; rapor bu saatte gitmez. Örnek Veri ile görünümü inceleyebilirsin.') : 'Bu ayarla gösterilecek ürün yok.')
+                    : d.sekme === 'duyuru' ? bosHtml('Gönderilecek kart yok', 'Son duyuruda bu ayarla gösterilecek ürün yok.')
                     : d.sekme === 'itiraz' ? bosHtml('Gönderilecek kart yok', d.veri === 'gercek' ? 'İtiraz bekleyen ya da son 24 saatte sonuçlanan kayıt yok; rapor bu saatte gitmez. Örnek Veri ile görünümü inceleyebilirsin.' : 'Bekleyenler ve sonuçlananlar kapalı.')
                     : bosHtml('Gönderilecek kart yok', d.veri === 'gercek' ? 'Bu ayarla rapor aralığında içerik yok; rapor bu saatte gitmez. Örnek Veri ile görünümü inceleyebilirsin.' : 'Bütün bölümler kapalı.');
             } else {
-                var zb = BOLUM[d.sekme] ? d.ayar[BOLUM[d.sekme]] : null;
+                // Duyurunun saati yok: yeni duyuru gelince gider
+                var dyAcik = d.sekme === 'duyuru' && d.ayar.duyuru && d.ayar.duyuru.acik;
+                if (d.sekme === 'duyuru' && d.veri === 'gercek') el('tgSohbetAlt').textContent = j.ornek ? 'örnek duyuruyla (henüz ilgili duyuru yok)' : 'son ilgili duyuruyla';
+                var zb = BOLUM[d.sekme] && d.sekme !== 'duyuru' ? d.ayar[BOLUM[d.sekme]] : null;
                 var saatler = zb ? (zb.saatler || [60]).map(saatYazi) : [];
                 var yazi = d.sekme === 'gonder'
                     ? 'Satıştan Kaldırma · son 7 gün' + (j.gruplar ? '\n' + [j.gruplar.red ? j.gruplar.red + ' reddedilen / iptal' : '', j.gruplar.bekleyen ? j.gruplar.bekleyen + ' onay bekleyen' : '', j.gruplar.tamam ? j.gruplar.tamam + ' tamamlanan' : ''].filter(Boolean).join('\n') : '')
                     : j.baslik;
                 var pr = pfSekmesi() ? d.ayar.performans[d.sekme] : null;
                 var pfSaatler = pr ? (pr.saatler || [600]).map(saatYazi) : null;
-                kutu.innerHTML = (zb && zb.acik ? '<span class="tg-etiket">' + kacis(saatler.join(' · ')) + '</span>'
+                kutu.innerHTML = (dyAcik ? '<span class="tg-etiket">Yeni duyuru gelince</span>'
+                    : zb && zb.acik ? '<span class="tg-etiket">' + kacis(saatler.join(' · ')) + '</span>'
                     : pfSaatler && pr.acik ? '<span class="tg-etiket">' + kacis(pfSaatler.join(' · ')) + '</span>' : '') +
                     albumHtml(kartlar, yazi, zb ? saatler[0] : simdiSaat());
             }
@@ -950,7 +980,8 @@
             if (d.sekme === 'itiraz') { siparisSon = 0; await siparisleriTazele(); }
             c = await istek('/api/telegram-ayar/test', {
                 rapor: d.sekme === 'anlik' ? 'anlik' : BOLUM[d.sekme] ? d.sekme : 'gece', ayar: sekmeAyari(),
-                aralik: krSekmesi() ? krAralik() : undefined
+                aralik: krSekmesi() ? krAralik() : undefined,
+                veri: d.sekme === 'duyuru' ? d.veri : undefined
             });
         }
         d.gonderiyor = false;
@@ -1153,7 +1184,7 @@
         });
         try {
             var q = new URLSearchParams(location.search).get('sekme');
-            if (['anlik', 'gonder', 'dps', 'kurye', 'kaldirma', 'itiraz', 'sayim'].indexOf(q) !== -1) d.sekme = q;
+            if (['anlik', 'gonder', 'dps', 'kurye', 'kaldirma', 'itiraz', 'sayim', 'duyuru'].indexOf(q) !== -1) d.sekme = q;
             else if (q === 'performans') d.sekme = 'kurye';
         } catch (e) { /* adres okunamadı */ }
         d.pf.bas = d.pf.son = pfDun();

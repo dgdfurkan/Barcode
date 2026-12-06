@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.1",
+ "surum": "1.0.2",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -46,6 +46,11 @@
    "yol": "arka-plan/dusuk-stok.js",
    "boy": 15694,
    "sha": "7e315d325db029cfea94f946b7a53a2e50336710e229f88f7f803d255b243b25"
+  },
+  {
+   "yol": "arka-plan/duyuru.js",
+   "boy": 9491,
+   "sha": "eae888bd9880e19463167136bf5dec243d3a8924f18d3256a4390dc688f4e8a7"
   },
   {
    "yol": "arka-plan/etiket.js",
@@ -159,13 +164,13 @@
   },
   {
    "yol": "arka-plan.js",
-   "boy": 5113,
-   "sha": "f36f03bc99810f1cbbae32dd3cc16f7a09ce12eb9b9ae794005753aa6c8afb8c"
+   "boy": 5145,
+   "sha": "bd01a80740aa37f7ffcec8321a7d86e26d8c638fc326e69e650b0defcf1a6895"
   },
   {
    "yol": "manifest.json",
    "boy": 3321,
-   "sha": "05f37f97ea752e69a2ec6571cb5a44af16507772fcaed224c3200b7501dd9de8"
+   "sha": "fd99d50ea25d065381332650c6e6de3879b77ea2c7585b078c2b75046ab54bca"
   },
   {
    "yol": "moduller/depo-jeton.js",

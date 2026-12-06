@@ -68,6 +68,9 @@ const VARSAYILAN = Object.freeze({
         kategori: true,
         tamKalite: false,
     },
+    /* Franchise duyuruları: Asistan saatte bir bakar; stokta ürünü olan yeni
+       duyuru gelince hemen gider (saat seçimi yok). kapsam: stokta | satilan | hepsi */
+    duyuru: { acik: true, kapsam: 'stokta', stoksuz: true, notlar: true, tamKalite: true },
     anlik: { iptal: true, red: false, tamam: false, gorsel: true, olusturan: true },
     kaldirmaGonder: { ozet: true, red: true, bekleyen: true, tamam: false, foto: false },
     /* Performans raporları: DPS ve Kurye CDI ayrı ayrı (ayrı saat, ayrı mesaj).
@@ -93,6 +96,7 @@ const SIKLIK = new Set([1, 2, 3, 7]);
 const SF_ICERIK = new Set(['sifir', 'eksik', 'hepsi']);
 const SF_TUR = new Set(['hepsi', 'gunluk', 'elle']);
 const SF_SINIR = new Set([0, 20, 40, 80]);
+const DY_KAPSAM = new Set(['stokta', 'satilan', 'hepsi']);
 
 const kopya = (o) => JSON.parse(JSON.stringify(o));
 const mantik = (v, varsayilan) => (typeof v === 'boolean' ? v : varsayilan);
@@ -150,6 +154,7 @@ function duzelt(ham) {
     const sf = nesne(h.sayimFark);
     const VS = V.sayimFark;
     const kg = nesne(h.kaldirmaGonder);
+    const dy = nesne(h.duyuru);
     const pf = nesne(h.performans);
     const pk = nesne(pf.kontrol);
     const pe = nesne(pk.erteleme);
@@ -198,6 +203,13 @@ function duzelt(ham) {
             barkod: mantik(sf.barkod, true),
             kategori: mantik(sf.kategori, true),
             tamKalite: mantik(sf.tamKalite, false),
+        },
+        duyuru: {
+            acik: mantik(dy.acik, V.duyuru.acik),
+            kapsam: DY_KAPSAM.has(dy.kapsam) ? dy.kapsam : V.duyuru.kapsam,
+            stoksuz: mantik(dy.stoksuz, true),
+            notlar: mantik(dy.notlar, true),
+            tamKalite: mantik(dy.tamKalite, true),
         },
         anlik: {
             iptal: mantik(a.iptal, true), red: mantik(a.red, false), tamam: mantik(a.tamam, false),

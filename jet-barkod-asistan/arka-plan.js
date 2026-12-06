@@ -29,6 +29,7 @@ import './arka-plan/gece-raporu.js';
 import './arka-plan/performans.js';
 import './arka-plan/kendini-guncelle.js';
 import './arka-plan/etiket.js';
+import './arka-plan/duyuru.js';
 
 /**
  * Güncelleme sonrası açık panel sekmelerini tazele.

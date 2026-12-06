@@ -625,4 +625,7 @@ function sayimFarkKartlari(olaylar, s = {}) {
     return sayfala(ogeler, ust, 'Jet Barkod · Sayım Farkı', s.altSag || 'jetbarkod.com.tr');
 }
 
-module.exports = { kaldirmaKartlari, itirazKartlari, sayimFarkKartlari, kalanYazi };
+// Duyuru kartı (duyuru/kart.js) aynı parçalarla çizilir
+const parcalar = { satirlar, cip, gorselKutu, ozetSeridi, bolumBandi, sayfala, tarihSaat, ARA, IC, W };
+
+module.exports = { kaldirmaKartlari, itirazKartlari, sayimFarkKartlari, kalanYazi, parcalar };
