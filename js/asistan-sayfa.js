@@ -21,8 +21,8 @@
         { name: 'Dondurma', includes: ['cornetto', 'golf', 'algida', 'carte', 'magnum', 'dondurma', 'mochiko'], excludes: [], color: '#7c3aed' },
         { name: 'Donuk', includes: ['superfresh', 'donuk', 'dondurulmuş'], excludes: [], color: '#0891b2' }
     ];
-    var SONUC_SINIR = 30;
-    var UYE_SINIR = 120;
+    var SAYFA_BOY = 100;      // listelerde bir seferde gösterilen satır; fazlası "Devamını Göster" ile
+    var TOPLU_SINIR = 300;    // "Tümünü Ekle" en çok bu kadar sonuçta
 
     var SVG = {
         yenile: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.8v3.6h-3.6"/></svg>',
@@ -60,7 +60,12 @@
         altAra: '',
         urunAra: '',
         uyeAra: '',
-        haricAcik: false
+        haricAcik: false,
+        sonuclar: [],
+        urunGoster: 100,
+        uyeGoster: 100,
+        panelAcik: false,
+        aktif: -1
     };
     var urunHar = new Map();     // id → ürün
     var altDizini = {};          // alt kategori → [id]
@@ -444,7 +449,7 @@
         if (!k) return;
         k.innerHTML = d.taslak.etiketler.map(function (e) {
             var n = etiketSayisi(e);
-            return '<button type="button" class="as-satir' + (e.acik === false ? ' is-kapali' : '') + '" data-as="sec" data-id="' + kacis(e.id) + '" aria-current="' + (e.id === d.secili) + '">' +
+            return '<button type="button" class="as-satir' + (e.acik === false ? ' is-kapali' : '') + '" data-as="sec" data-id="' + kacis(e.id) + '" aria-current="' + (e.id === d.secili) + '" style="--etk:' + kacis(e.renk) + '">' +
                 '<span class="as-nokta" style="background:' + kacis(e.renk) + '"></span>' +
                 '<span class="as-satir__metin"><span class="as-satir__ad">' + kacis(e.ad || 'Adsız') + '</span>' +
                 '<span class="as-satir__sayi">' + (e.acik === false ? 'Kapalı · ' : '') + (n === null ? '' : sayi(n) + ' ürün') + '</span></span></button>';
@@ -461,7 +466,9 @@
                     '<label class="as-girdi"><span>Etiket Adı</span><input type="text" id="asAd" maxlength="40" autocomplete="off" value="' + kacis(e.ad) + '"></label>' +
                     '<button type="button" class="as-anahtar" role="switch" id="asAcik" data-as="acik" aria-checked="' + (e.acik !== false) + '"><span class="as-anahtar__ray"></span><span id="asAcikMetin">' + (e.acik !== false ? 'Açık' : 'Kapalı') + '</span></button>' +
                 '</div>' +
-                '<div class="as-bolum"><h3 id="asRenkBaslik">Renk</h3><div class="as-renkler" role="radiogroup" aria-labelledby="asRenkBaslik" id="asRenkler"></div></div>' +
+                '<div class="as-bolum"><h3 id="asRenkBaslik">Renk</h3><div class="as-renkler" role="radiogroup" aria-labelledby="asRenkBaslik" id="asRenkler"></div>' +
+                    '<div class="as-onizleme" id="asOnizleme" aria-hidden="true"><span class="as-onizleme__kod">BNK.07</span><span class="as-onizleme__ad" id="asOnizlemeAd"></span><span class="as-onizleme__not">Sipariş kartı panelde böyle boyanır</span><span class="as-onizleme__rozet">×3</span></div>' +
+                '</div>' +
                 '<div class="as-bolum">' +
                     '<div class="as-bolum__bas"><h3>Alt Kategoriler</h3><span class="as-bolum__not">Alt kategoriye depoya sonradan giren ürünler de kendiliğinden katılır.</span></div>' +
                     '<div class="as-cipler" id="asAltCipler"></div>' +
@@ -472,21 +479,31 @@
                     '</div>' +
                 '</div>' +
                 '<div class="as-bolum">' +
-                    '<div class="as-bolum__bas"><h3>Tek Tek Ürün Ekle</h3><span class="as-bolum__not">Ad ya da barkodla ara.</span></div>' +
-                    '<div class="as-ara">' + SVG.ara + '<input type="search" id="asUrunAra" placeholder="Ör. erikli 5 l ya da 8690…" autocomplete="off" value="' + kacis(d.urunAra) + '"></div>' +
-                    '<div class="as-urunler" id="asUrunSonuc"></div>' +
+                    '<div class="as-bolum__bas"><h3 id="asUrunBaslik">Tek Tek Ürün Ekle</h3><span class="as-bolum__not">Satıra dokun, eklensin. Yeniden dokun, çıksın.</span></div>' +
+                    '<div class="as-acilan" id="asAcilan">' +
+                        '<div class="as-ara as-ara--buyuk">' + SVG.ara +
+                            '<input type="search" id="asUrunAra" role="combobox" aria-labelledby="asUrunBaslik" aria-expanded="false" aria-controls="asUrunListe" aria-autocomplete="list" placeholder="Ürün adı ya da barkod yaz" autocomplete="off" spellcheck="false" value="' + kacis(d.urunAra) + '">' +
+                            '<button type="button" class="as-ara__temizle" id="asUrunTemizle" data-as="temizle" aria-label="Aramayı temizle"' + (d.urunAra ? '' : ' hidden') + '>' + SVG.carpi + '</button>' +
+                        '</div>' +
+                        '<div class="as-panel" id="asUrunPanel">' +
+                            '<div class="as-panel__bas" id="asPanelBas" hidden></div>' +
+                            '<div class="as-panel__liste" id="asUrunListe" role="listbox" aria-multiselectable="true" aria-labelledby="asUrunBaslik"></div>' +
+                            '<div class="as-panel__alt" id="asPanelAlt" hidden></div>' +
+                        '</div>' +
+                    '</div>' +
                 '</div>' +
                 '<div class="as-bolum">' +
                     '<div class="as-bolum__bas"><h3 id="asUyeBaslik">Etiketteki Ürünler</h3><span class="as-bolum__not">Alt kategoriden gelen istemediğin ürünü çıkar.</span></div>' +
                     '<div class="as-ara">' + SVG.ara + '<input type="search" id="asUyeAra" placeholder="Etiketteki ürünlerde ara" autocomplete="off" value="' + kacis(d.uyeAra) + '"></div>' +
-                    '<div class="as-urunler" id="asUyeler"></div>' +
+                    '<div class="as-urunler as-urunler--kaydir" id="asUyeler"></div>' +
                     '<div id="asHaric"></div>' +
                 '</div>' +
             '</div>' +
             '<div class="as-bar" id="asBar"></div>';
         renkCiz();
         altCiz();
-        urunSonucCiz();
+        sonucHesapla();
+        panelCiz();
         uyeCiz();
         barCiz();
     }
@@ -495,6 +512,8 @@
         var e = seciliEtiket();
         var k = el('asRenkler');
         if (!e || !k) return;
+        var on = el('asOnizleme');
+        if (on) { on.style.setProperty('--etk', e.renk); el('asOnizlemeAd').textContent = e.ad || 'Etiket'; }
         var ozel = RENKLER.indexOf(e.renk) < 0;
         k.innerHTML = RENKLER.map(function (r) {
             return '<button type="button" class="as-renk" role="radio" data-as="renk" data-renk="' + r + '" aria-checked="' + (e.renk === r) + '" aria-label="Renk ' + r + '" style="color:' + r + '"><span></span></button>';
@@ -549,28 +568,201 @@
         return sonuc;
     }
 
-    function urunSonucCiz() {
-        var e = seciliEtiket();
-        var k = el('asUrunSonuc');
-        if (!e || !k) return;
-        if (!D.sade(d.urunAra)) { k.innerHTML = ''; return; }
-        var bulunan = urunAra(d.urunAra);
-        if (!bulunan.length) { k.innerHTML = '<div class="as-daha">Depoda eşleşen ürün yok.</div>'; return; }
-        var uye = etiketUyeleri(e);
-        k.innerHTML = bulunan.slice(0, SONUC_SINIR).map(function (u) {
-            var var_ = uye.has(u.id);
-            var alt = kacis(u.altAd || u.ust || '') + (u.barkodlar[0] ? ' · ' + kacis(u.barkodlar[0]) : '');
-            var eylem = var_
-                ? '<button type="button" class="as-dugme as-dugme--kucuk" disabled>' + SVG.tamam + '<span>Etikette</span></button>'
-                : '<button type="button" class="as-dugme as-dugme--kucuk" data-as="ekle" data-id="' + u.id + '">' + SVG.arti + '<span>Ekle</span></button>';
-            return urunSatiri(u, alt, eylem);
-        }).join('') + (bulunan.length > SONUC_SINIR ? '<div class="as-daha">' + sayi(bulunan.length - SONUC_SINIR) + ' sonuç daha; aramayı daralt.</div>' : '');
+    /* ---------- ürün arama: açılır liste ---------- */
+
+    var HARF_RE = { i: '[iıİI]', g: '[gğGĞ]', u: '[uüUÜ]', s: '[sşSŞ]', o: '[oöOÖ]', c: '[cçCÇ]' };
+
+    /** Arama sözcüklerini adın içinde koyulaştırır (Türkçe harf farkı gözetmez) */
+    function vurgula(metin, kelimeler) {
+        metin = String(metin || '');
+        if (!kelimeler.length) return kacis(metin);
+        var re = new RegExp('(' + kelimeler.slice().sort(function (a, b) { return b.length - a.length; }).map(function (w) {
+            return w.split('').map(function (h) { return HARF_RE[h] || h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('');
+        }).join('|') + ')', 'gi');
+        var cikti = '', son = 0;
+        metin.replace(re, function (m) {
+            var i = arguments[arguments.length - 2];
+            cikti += kacis(metin.slice(son, i)) + '<mark>' + kacis(m) + '</mark>';
+            son = i + m.length;
+            return m;
+        });
+        return cikti + kacis(metin.slice(son));
     }
 
-    function uyeCiz() {
+    function hareketAz() { return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
+    /** Etiketin üyelik kümeleri: alt kategoriden gelen, elle eklenen, çıkarılan */
+    function kapsam(e) {
+        var alt = new Set();
+        e.alt.forEach(function (a) { (altDizini[a.id] || []).forEach(function (id) { alt.add(id); }); });
+        return { alt: alt, elle: new Set(idListesi(e.urunler)), haric: new Set(idListesi(e.haric)) };
+    }
+    function uyeMi(k, id) { return !k.haric.has(id) && (k.elle.has(id) || k.alt.has(id)); }
+
+    /** Ürünü etikete katar ya da çıkarır; alt kategoriden geliyorsa çıkarılanlara yazar */
+    function ayarla(e, id, ekle, k) {
+        var ad = urunAdi(id);
+        if (ekle) {
+            if (k.haric.has(id)) { e.haric = e.haric.filter(function (x) { return D.kimlikOf(x) !== id; }); k.haric.delete(id); }
+            if (!k.alt.has(id) && !k.elle.has(id)) { e.urunler.push({ id: id, ad: ad }); k.elle.add(id); }
+        } else {
+            if (k.elle.has(id)) { e.urunler = e.urunler.filter(function (x) { return D.kimlikOf(x) !== id; }); k.elle.delete(id); }
+            if (k.alt.has(id) && !k.haric.has(id)) { e.haric.push({ id: id, ad: ad }); k.haric.add(id); }
+        }
+    }
+
+    function aramaKelimeleri() {
+        return D.sade(d.urunAra).split(' ').filter(function (w) { return w.length >= 2 || /\d/.test(w); });
+    }
+    function rakamAramasi() { var q = String(d.urunAra || '').trim(); return /^\d{4,}$/.test(q) ? q : ''; }
+
+    function sonucHesapla() {
+        d.sonuclar = D.sade(d.urunAra) ? urunAra(d.urunAra) : [];
+        d.urunGoster = SAYFA_BOY;
+        d.aktif = -1;
+    }
+
+    function secimSatiri(u, k, i, kelimeler, rakam, gecikme) {
+        var g = u.gorsel ? '<img src="' + kacis(u.gorsel) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="36" height="36">' : SVG.kutu;
+        var barkod = rakam ? (u.barkodlar.find(function (b) { return b.indexOf(rakam) >= 0; }) || '') : (u.barkodlar[0] || '');
+        var bHtml = '';
+        if (barkod && rakam) {
+            var bi = barkod.indexOf(rakam);
+            bHtml = kacis(barkod.slice(0, bi)) + '<mark>' + kacis(rakam) + '</mark>' + kacis(barkod.slice(bi + rakam.length));
+        } else if (barkod) bHtml = kacis(barkod);
+        var alt = [u.altAd ? kacis(u.altAd) : '', bHtml].filter(Boolean).join(' · ');
+        return '<div class="as-secim' + (gecikme != null ? ' is-gir' : '') + '" role="option" id="asOpt' + i + '" data-as="sec-urun" data-id="' + u.id + '" aria-selected="' + uyeMi(k, u.id) + '"' +
+            (gecikme != null ? ' style="--i:' + gecikme + '"' : '') + '>' +
+            '<span class="as-gorsel">' + g + '</span>' +
+            '<span class="as-urun__metin"><span class="as-urun__ad">' + vurgula(u.ad, rakam ? [] : kelimeler) + '</span>' +
+            '<span class="as-urun__alt">' + (k.alt.has(u.id) ? '<span class="as-etk-kaynak">Alt kategoriden</span>' : '') + alt + '</span></span>' +
+            '<span class="as-isaret" aria-hidden="true">' + SVG.arti + SVG.tamam + '</span></div>';
+    }
+
+    function panelCiz() {
+        var e = seciliEtiket();
+        var liste = el('asUrunListe');
+        if (!e || !liste) return;
+        var k = kapsam(e);
+        var kel = aramaKelimeleri(), rakam = rakamAramasi();
+        if (!d.sonuclar.length) {
+            liste.innerHTML = '<div class="as-panel__bos">' + SVG.ara + '<strong>Depoda eşleşen ürün yok</strong><span>Adın bir kısmını ya da barkodun en az 4 hanesini yaz.</span></div>';
+        } else {
+            liste.innerHTML = d.sonuclar.slice(0, d.urunGoster).map(function (u, i) { return secimSatiri(u, k, i, kel, rakam, null); }).join('');
+        }
+        liste.scrollTop = 0;
+        ozetCiz(k);
+        devamCiz();
+    }
+
+    /** "Devamını Göster": sonraki 100 satır listenin sonuna eklenir, liste yeniden çizilmez */
+    function panelEkle() {
+        var e = seciliEtiket();
+        var liste = el('asUrunListe');
+        if (!e || !liste) return;
+        var k = kapsam(e), kel = aramaKelimeleri(), rakam = rakamAramasi();
+        var bas = d.urunGoster;
+        d.urunGoster = Math.min(d.sonuclar.length, d.urunGoster + SAYFA_BOY);
+        liste.insertAdjacentHTML('beforeend', d.sonuclar.slice(bas, d.urunGoster).map(function (u, j) {
+            return secimSatiri(u, k, bas + j, kel, rakam, Math.min(j, 8));
+        }).join(''));
+        devamCiz();
+        var ilk = el('asOpt' + bas);
+        if (ilk) liste.scrollTo({ top: ilk.offsetTop - 4, behavior: hareketAz() ? 'auto' : 'smooth' });
+    }
+
+    function ozetCiz(k) {
+        var b = el('asPanelBas');
+        var e = seciliEtiket();
+        if (!b || !e) return;
+        var n = d.sonuclar.length;
+        b.hidden = !n;
+        if (!n) { b.innerHTML = ''; return; }
+        k = k || kapsam(e);
+        var ekli = 0;
+        d.sonuclar.forEach(function (u) { if (uyeMi(k, u.id)) ekli++; });
+        var toplu = n <= TOPLU_SINIR
+            ? '<button type="button" class="as-metin-dugme" data-as="toplu" data-ekle="' + (ekli < n) + '">' + (ekli < n ? 'Tümünü Ekle' : 'Tümünü Çıkar') + '</button>'
+            : '<span class="as-panel__ipucu">Çok sonuç; alt kategori seçmek daha kalıcı</span>';
+        b.innerHTML = '<span class="as-panel__sayi"><b>' + sayi(n) + '</b> ürün' +
+            (ekli ? '<span class="as-panel__ekli"><i></i>' + sayi(ekli) + ' etikette</span>' : '') + '</span>' + toplu;
+    }
+
+    function devamCiz() {
+        var a = el('asPanelAlt');
+        if (!a) return;
+        var kalan = d.sonuclar.length - d.urunGoster;
+        a.hidden = kalan <= 0;
+        a.innerHTML = kalan > 0 ? '<button type="button" class="as-devam" data-as="devam">Devamını Göster<span>' + sayi(kalan) + ' ürün daha</span></button>' : '';
+    }
+
+    function panelAc() {
+        var p = el('asUrunPanel'), g = el('asUrunAra');
+        if (!p || !g || !D.sade(d.urunAra)) return;
+        d.panelAcik = true;
+        p.classList.add('is-acik');
+        g.setAttribute('aria-expanded', 'true');
+    }
+
+    function panelKapat() {
+        var p = el('asUrunPanel'), g = el('asUrunAra');
+        d.panelAcik = false;
+        d.aktif = -1;
+        if (p) {
+            p.classList.remove('is-acik');
+            var a = p.querySelector('.as-secim.is-aktif');
+            if (a) a.classList.remove('is-aktif');
+        }
+        if (g) { g.setAttribute('aria-expanded', 'false'); g.removeAttribute('aria-activedescendant'); }
+    }
+
+    function aktifCiz(yeni) {
+        var liste = el('asUrunListe'), g = el('asUrunAra');
+        var satirlar = liste ? liste.querySelectorAll('.as-secim') : [];
+        if (!satirlar.length) return;
+        d.aktif = Math.max(0, Math.min(satirlar.length - 1, yeni));
+        var onceki = liste.querySelector('.as-secim.is-aktif');
+        if (onceki) onceki.classList.remove('is-aktif');
+        var s = satirlar[d.aktif];
+        s.classList.add('is-aktif');
+        g.setAttribute('aria-activedescendant', s.id);
+        s.scrollIntoView({ block: 'nearest' });
+    }
+
+    /** Üyelik başka yerden değişti (alt kategori, Çıkar, Geri Al): açık listedeki işaretler tazelenir */
+    function sonucDurumGuncelle() {
+        var e = seciliEtiket();
+        var liste = el('asUrunListe');
+        if (!e || !liste || !d.sonuclar.length) return;
+        var k = kapsam(e);
+        liste.querySelectorAll('.as-secim').forEach(function (r) { r.setAttribute('aria-selected', String(uyeMi(k, r.getAttribute('data-id')))); });
+        ozetCiz(k);
+    }
+
+    function urunSecimi(id) {
+        var e = seciliEtiket();
+        var liste = el('asUrunListe');
+        if (!e || !urunHar.has(id)) return;
+        var k = kapsam(e);
+        ayarla(e, id, !uyeMi(k, id), k);
+        var r = liste && liste.querySelector('[data-id="' + id + '"]');
+        if (r) r.setAttribute('aria-selected', String(uyeMi(k, id)));
+        kirlet(); ozetCiz(k); uyeCiz(); listeCiz();
+    }
+
+    function topluSecim(ekle) {
+        var e = seciliEtiket();
+        if (!e) return;
+        var k = kapsam(e);
+        d.sonuclar.forEach(function (u) { if (uyeMi(k, u.id) !== ekle) ayarla(e, u.id, ekle, k); });
+        kirlet(); sonucDurumGuncelle(); uyeCiz(); listeCiz();
+    }
+
+    function uyeCiz(basaDon) {
         var e = seciliEtiket();
         var k = el('asUyeler');
         if (!e || !k) return;
+        var kaydir = basaDon ? 0 : k.scrollTop;
         var uye = etiketUyeleri(e);
         var elle = new Set(idListesi(e.urunler));
         var adlar = {};
@@ -591,14 +783,16 @@
         } else if (!liste.length) {
             k.innerHTML = '<div class="as-daha">Aramayla eşleşen ürün yok.</div>';
         } else {
-            k.innerHTML = liste.slice(0, UYE_SINIR).map(function (u) {
+            var goster = Math.min(liste.length, d.uyeGoster);
+            k.innerHTML = liste.slice(0, goster).map(function (u) {
                 var kaynak = u.yok ? 'Depoda yok' : elle.has(u.id) ? 'Elle eklendi' : 'Alt kategori: ' + kacis(altAd[u.alt] || u.altAd || '');
                 var eylem = elle.has(u.id) && !(u.alt && altAd[u.alt] !== undefined)
                     ? '<button type="button" class="as-dugme as-dugme--sade as-dugme--kucuk" data-as="kaldir" data-id="' + u.id + '">Kaldır</button>'
                     : '<button type="button" class="as-dugme as-dugme--sade as-dugme--kucuk" data-as="cikar" data-id="' + u.id + '">Çıkar</button>';
                 return urunSatiri(u, kaynak, eylem, u.yok ? 'is-yok' : '');
-            }).join('') + (liste.length > UYE_SINIR ? '<div class="as-daha">' + sayi(liste.length - UYE_SINIR) + ' ürün daha; aramayla daralt.</div>' : '');
+            }).join('') + (liste.length > goster ? '<div class="as-urunler__alt"><button type="button" class="as-devam" data-as="uye-devam">Devamını Göster<span>' + sayi(liste.length - goster) + ' ürün daha</span></button></div>' : '');
         }
+        k.scrollTop = kaydir;
         var h = el('asHaric');
         var haric = idListesi(e.haric);
         if (!haric.length) { h.innerHTML = ''; return; }
@@ -695,7 +889,7 @@
                 var y = yeniEtiket();
                 d.taslak.etiketler.push(y);
                 d.secili = y.id;
-                d.urunAra = ''; d.uyeAra = ''; d.altAra = '';
+                d.urunAra = ''; d.uyeAra = ''; d.altAra = ''; d.panelAcik = false; d.uyeGoster = SAYFA_BOY;
                 kirlet(); ciz();
                 var ad = el('asAd'); if (ad) { ad.focus(); ad.select(); }
                 return;
@@ -703,7 +897,7 @@
             if (ne === 'sec') {
                 if (id === d.secili) return;
                 d.secili = id;
-                d.urunAra = ''; d.uyeAra = ''; d.altAra = ''; d.haricAcik = false;
+                d.urunAra = ''; d.uyeAra = ''; d.altAra = ''; d.haricAcik = false; d.panelAcik = false; d.uyeGoster = SAYFA_BOY;
                 listeCiz(); duzenKur();
                 return;
             }
@@ -749,36 +943,39 @@
                     if (a) e.alt.push({ id: a.id, ad: a.ad, ust: a.ust });
                 }
                 b.setAttribute('aria-checked', String(!var_));
-                kirlet(); altCiz(); uyeCiz(); urunSonucCiz(); listeCiz();
+                kirlet(); altCiz(); uyeCiz(); sonucDurumGuncelle(); listeCiz();
                 return;
             }
             if (ne === 'alt-sil') {
                 e.alt = e.alt.filter(function (a) { return a.id !== id; });
-                kirlet(); altCiz(); uyeCiz(); urunSonucCiz(); listeCiz();
+                kirlet(); altCiz(); uyeCiz(); sonucDurumGuncelle(); listeCiz();
                 return;
             }
-            if (ne === 'ekle') {
-                var u = urunHar.get(id);
-                if (!u) return;
-                e.haric = e.haric.filter(function (x) { return D.kimlikOf(x) !== id; });
-                if (!etiketUyeleri(e).has(id)) e.urunler.push({ id: id, ad: u.ad });
-                kirlet(); urunSonucCiz(); uyeCiz(); listeCiz();
+            if (ne === 'sec-urun') { urunSecimi(id); return; }
+            if (ne === 'devam') { panelEkle(); return; }
+            if (ne === 'toplu') { topluSecim(b.getAttribute('data-ekle') === 'true'); return; }
+            if (ne === 'uye-devam') { d.uyeGoster += SAYFA_BOY; uyeCiz(); return; }
+            if (ne === 'temizle') {
+                var g = el('asUrunAra');
+                d.urunAra = ''; g.value = ''; b.hidden = true;
+                panelKapat(); sonucHesapla(); panelCiz();
+                g.focus();
                 return;
             }
             if (ne === 'kaldir') {
                 e.urunler = e.urunler.filter(function (x) { return D.kimlikOf(x) !== id; });
-                kirlet(); uyeCiz(); urunSonucCiz(); listeCiz();
+                kirlet(); uyeCiz(); sonucDurumGuncelle(); listeCiz();
                 return;
             }
             if (ne === 'cikar') {
                 e.urunler = e.urunler.filter(function (x) { return D.kimlikOf(x) !== id; });
                 if (etiketUyeleri(e).has(id)) e.haric.push({ id: id, ad: urunAdi(id) });
-                kirlet(); uyeCiz(); urunSonucCiz(); listeCiz();
+                kirlet(); uyeCiz(); sonucDurumGuncelle(); listeCiz();
                 return;
             }
             if (ne === 'geri') {
                 e.haric = e.haric.filter(function (x) { return D.kimlikOf(x) !== id; });
-                kirlet(); uyeCiz(); urunSonucCiz(); listeCiz();
+                kirlet(); uyeCiz(); sonucDurumGuncelle(); listeCiz();
                 return;
             }
             if (ne === 'haric-ac') {
@@ -795,6 +992,7 @@
             if (!e) return;
             if (t.id === 'asAd') {
                 e.ad = t.value.slice(0, 40);
+                if (el('asOnizlemeAd')) el('asOnizlemeAd').textContent = e.ad || 'Etiket';
                 kirlet();
                 geciktir('ad', listeCiz);
             } else if (t.id === 'asOzelRenk') {
@@ -802,9 +1000,47 @@
             } else if (t.id === 'asAltAra') {
                 d.altAra = t.value; geciktir('alt', altCiz);
             } else if (t.id === 'asUrunAra') {
-                d.urunAra = t.value; geciktir('urun', urunSonucCiz);
+                d.urunAra = t.value;
+                el('asUrunTemizle').hidden = !t.value;
+                geciktir('urun', function () {
+                    sonucHesapla(); panelCiz();
+                    if (D.sade(d.urunAra)) panelAc(); else panelKapat();
+                });
             } else if (t.id === 'asUyeAra') {
-                d.uyeAra = t.value; geciktir('uye', uyeCiz);
+                d.uyeAra = t.value;
+                geciktir('uye', function () { d.uyeGoster = SAYFA_BOY; uyeCiz(true); });
+            }
+        });
+
+        // Açılır liste: odakta açılır, dışarı dokununca kapanır, klavyeyle gezilir
+        govde.addEventListener('focusin', function (ev) {
+            if (ev.target.id === 'asUrunAra' && D.sade(d.urunAra)) panelAc();
+        });
+        // Odak zaten girdideyken (liste dışarı dokunarak kapandıysa) girdiye dokunmak yeniden açar
+        govde.addEventListener('click', function (ev) {
+            if (ev.target.id === 'asUrunAra' && !d.panelAcik && D.sade(d.urunAra)) panelAc();
+        });
+        govde.addEventListener('pointerdown', function (ev) {
+            // Fareyle satıra basınca odak girdide kalsın (klavye gezintisi sürsün); dokunmatikte klavye kapansın
+            if (ev.pointerType === 'mouse' && ev.target.closest('#asUrunPanel')) ev.preventDefault();
+        });
+        document.addEventListener('pointerdown', function (ev) {
+            if (!d.panelAcik) return;
+            var a = el('asAcilan');
+            if (!a || !a.contains(ev.target)) panelKapat();
+        });
+        govde.addEventListener('keydown', function (ev) {
+            if (ev.target.id !== 'asUrunAra') return;
+            if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+                if (!d.panelAcik) panelAc();
+                if (!d.panelAcik) return;
+                ev.preventDefault();
+                aktifCiz(d.aktif < 0 ? 0 : d.aktif + (ev.key === 'ArrowDown' ? 1 : -1));
+            } else if (ev.key === 'Enter') {
+                var r = d.panelAcik && d.aktif >= 0 ? el('asOpt' + d.aktif) : null;
+                if (r) { ev.preventDefault(); urunSecimi(r.getAttribute('data-id')); }
+            } else if (ev.key === 'Escape') {
+                if (d.panelAcik) { ev.preventDefault(); panelKapat(); }
             }
         });
 
