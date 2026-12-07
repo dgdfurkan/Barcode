@@ -211,6 +211,7 @@
 
       <div class="ses-ayrac"></div>
       <label class="secenek"><input type="checkbox" id="sesCikis" checked><span>23:30 fırın ürünlerini çıkar sesi</span></label>
+      <label class="secenek"><input type="checkbox" id="sesAtik" checked><span>4 saati dolan ürün: atığa çık sesi</span></label>
       <div class="ses-satir" data-grup="cikis">
         <label class="ses-satir__ad" for="sesCikisTur">Çıkış Sesi</label>
         <select class="ayar__secim" id="sesCikisTur"></select>
@@ -232,8 +233,8 @@
           <option value="3">Üç kez</option>
         </select>
       </div>
-      <div class="ses-satir" data-grup="cikis">
-        <label class="ses-satir__ad" for="sesHatirlat">Tekrar</label>
+      <div class="ses-satir" data-grup="gunsonu">
+        <label class="ses-satir__ad" for="sesHatirlat">23:30 Tekrar</label>
         <select class="ayar__secim" id="sesHatirlat">
           <option value="5">5 dakikada bir, 23:55'e kadar</option>
           <option value="40">23:40'ta bir daha</option>
@@ -242,7 +243,7 @@
           <option value="0">Tekrar etme</option>
         </select>
       </div>
-      <p class="ayar__ozet" data-grup="cikis">Raftaki fırın ürünleri çıkarılınca tekrar susar.</p>
+      <p class="ayar__ozet" data-grup="cikis">Ürün raftan çıkarılınca susar. 4 saat sesi 10 dakikada bir hatırlatır; karttan ertelenen ürün çalmaz.</p>
       <p class="ayar__durum" id="sesDurum">Henüz çalmadı.</p>
           </div>
         </div>

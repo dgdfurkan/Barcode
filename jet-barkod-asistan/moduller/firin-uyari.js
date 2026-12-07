@@ -252,6 +252,8 @@
     /* YENİ YÖNTEM: hesap moduller/firin-hesap.js yeniOneriler (pişirme paneliyle ortak) */
     function yeniYontemListesi(stoklu, simdi, suan) {
         var liste = JBA.firinHesap.yeniOneriler(stoklu, JBA.firinHesap.ayarlar(), null, simdi).map(function (r) {
+            // 4 saati dolan ve rafta duran partiler (FIFO: satış önce en eskiden düşer)
+            var dolan = ((r.motor && r.motor.partiler) || []).filter(function (x) { return x.adet > 0 && x.bitis <= simdi; });
             return Object.assign({
                 ad: r.name, gorsel: r.imgSrc, raf: r.currentStock, donuk: r.frozenStock, oneri: r.currentTarget,
                 pisir: r.amountToCook, eskiCikar: r.eskiCikar, seviye: r.alertLevel, sebep: r.reason,
@@ -259,7 +261,11 @@
                 oneriler: r.recommendations.slice(0, 4), satislar: (r.satislar || []).slice(0, 4),
                 pisenler: (r.pisenler || []).slice(0, 4),
                 // Kritik stok alarm sesi yalnız stok korumasında (arka-plan/firin-ses.js)
-                sadeceOneri: r.sadeceOneri
+                sadeceOneri: r.sadeceOneri,
+                // Atığa çık sesi (arka-plan/firin-ses.js): parti başına bir kez, sonra hatırlatma.
+                // Partinin saati defterde kesin değilse (bugün ilk kontrol, panelden tahmin) ses çalmaz.
+                cikisParti: dolan.length ? Math.min.apply(null, dolan.map(function (x) { return x.z; })) : 0,
+                cikisKesin: dolan.some(function (x) { return !x.tahmini; })
             }, JBA.firinHesap.gunToplamlari(r));
         });
         var SIRA = { danger: 0, 'urgent-prep': 0, cikis: 1, warning: 1, ek: 2, oneri: 2, hazirlik: 3, 'ekmek-az': 3, sinir: 4 };

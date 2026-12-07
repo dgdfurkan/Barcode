@@ -23,6 +23,14 @@
  * edilir; ses yalnız seçilen tekrar süresi (30 sn, 1 dk...) dolunca ve ürün
  * hâlâ bildirimdeyse çalar. Ürün eklenip bildirimden çıkınca çalan ses kesilir.
  *
+ * 4 SAAT: ATIĞA ÇIK
+ * Yeni pişirme yönteminde bir parti 4 saati doldurup rafta duruyorsa (satış
+ * FIFO, önce en eski partiden düşer; yani kalan adet o partinin) fırın
+ * kontrolü onu "ATIĞA ÇIK" satırı olarak döndürür. Parti başına bir kez Çıkış
+ * Sesi çalar, ürün çıkarılana kadar 10 dk'da bir hatırlatır. Raf düşünce ya da
+ * Satıştan Kaldırma'ya girince satır kalkar, ses biter. Karttan ertelenen ürün
+ * çalmaz. Partinin saati tahminse (Asistan o gün geç açıldı) yalnız kart çıkar.
+ *
  * GÜN SONU
  * 23:30'da "fırın ürünlerini çıkar" sesi: seçilen ses, uzunluk (3/5/10 sn) ve
  * kaç kez. Duyulmazsa 23:40/45/50'de bir daha ya da 23:35-23:55 arası 5 dk'da
@@ -48,7 +56,9 @@ const VARSAYILAN = {
     satis: 'her', ses: 'zil', tekrar: 1,
     kritik: true, kritikSes: 'siren', kritikSure: 5, kritikTekrar: 2, kritikAralik: 30, kritikEnCok: 0,
     cikis: true, cikisSes: 'alarm', cikisSure: 5, cikisTekrar: 2, hatirlat: 50,
+    atik: true,
 };
+const ATIK_ARA_MS = 10 * 60 * 1000;
 const ALARM_CIKIS = 'jba-firin-ses-cikis';
 const ALARM_HATIRLAT = 'jba-firin-ses-hatirlat';
 const PANEL = 'https://warehouse.getir.com/*';
@@ -128,6 +138,7 @@ async function ayarOku() {
             cikisSure: secim(Number(k.cikisSure), [3, 5, 10], VARSAYILAN.cikisSure),
             cikisTekrar: secim(Number(k.cikisTekrar), [1, 2, 3], VARSAYILAN.cikisTekrar),
             hatirlat: secim(Number(k.hatirlat), [0, 40, 45, 50, HER_5], VARSAYILAN.hatirlat),
+            atik: k.atik !== false,
         };
         const a = r && r[ADLAR_ANAHTARI];
         if (a && Array.isArray(a.adlar) && !firinAdlari.size) firinAdlari = new Set(a.adlar.map(sade).filter(Boolean));
@@ -273,9 +284,11 @@ globalThis.jbaFirinKontrolSonucu = function (cevap, mod) {
         const n = typeof cevap.gorunenSayisi === 'number' ? cevap.gorunenSayisi : (cevap.liste || []).length;
         sonCikar = { zaman: Date.now(), sayi: n };
         if (aktif.size) { aktif.clear(); durumYaz(); }
+        atikBilinen.clear();
         return;
     }
     sonKontrol = Date.now();
+    atikKontrol(cevap.liste);
     // Pişirme bildirimindeki ürünler; ertelenen sayılmaz
     const kritik = new Map();
     (cevap.liste || []).forEach((u) => {
@@ -305,6 +318,45 @@ globalThis.jbaFirinKontrolSonucu = function (cevap, mod) {
     if (once === 0 && aktif.size > 0) sonAlarm = 0;
     globalThis.jbaFirinSesNabiz();
 };
+
+// ------------------------------------------------------------------
+// 4 saat: atığa çık
+// ------------------------------------------------------------------
+
+/* ad|parti saati -> { son: son çalma } ; bildirimden kalkan parti silinir */
+const atikBilinen = new Map();
+let atikCaliyor = false;
+const atikAnahtar = (u) => sade(u.ad) + '|' + (Number(u.cikisParti) || 0);
+
+async function atikKontrol(liste) {
+    const gorulen = new Map();
+    (liste || []).forEach((u) => {
+        if (u && u.ad && u.eskiCikar > 0 && u.cikisKesin && !u.ertelendi && !tazeMi(u.ad)) gorulen.set(atikAnahtar(u), u);
+    });
+    for (const k of [...atikBilinen.keys()]) if (!gorulen.has(k)) atikBilinen.delete(k);
+    const simdi = Date.now();
+    const calacak = [];
+    gorulen.forEach((u, k) => {
+        const b = atikBilinen.get(k);
+        if (!b) { atikBilinen.set(k, { son: 0 }); calacak.push(u); }
+        else if (simdi - b.son >= ATIK_ARA_MS) calacak.push(u);
+    });
+    if (!calacak.length || atikCaliyor) return;
+    await ayarOku();
+    if (!ayar.atik || !satisSaatiMi()) return;
+    // Başka ses çalıyor: çalma zamanı yazılmaz, sonraki kontrolde yeniden denenir
+    if (Date.now() < calmaBitis) return;
+    atikCaliyor = true;
+    try {
+        const metin = 'Atığa çık: ' + kisaListe(calacak.map((u) => u.eskiCikar + ' ' + u.ad));
+        if (await cal(ayar.cikisSes, ayar.cikisTekrar, ayar.cikisSure, metin)) {
+            const t = Date.now();
+            calacak.forEach((u) => { const b = atikBilinen.get(atikAnahtar(u)); if (b) b.son = t; });
+        }
+    } finally {
+        atikCaliyor = false;
+    }
+}
 
 let nabizCalisiyor = false;
 /** Sipariş panosu nöbetçisi her 2 sn'de bir çağırır */

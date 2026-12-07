@@ -102,6 +102,8 @@ Sessiz işler `js/asistan-arka.js`, `asistan-koprusu.js` Asistan selam verince y
 Sekmeler: Genel ve Fırın Pişirme (`#firin`, `js/firin-sim.js` + `css/firin-sim.css`): yeni fırın yönteminin
 gün simülatörü. Hesap Asistan'ın kendi motoru `jet-barkod-asistan/ortak/firin-motor.js` (bildirim, fırın sayfası
 paneli ve simülatör aynı dosya); kural değişince önce simülatörde denenir. Eski fırın yöntemine dokunulmaz.
+Simülatörde hazır senaryolar olaylarıyla gelir, Kurgula rastgele gün üretir; ürün çizimleri kurgusal SVG.
+4 saati dolan parti için atık sesi `arka-plan/firin-ses.js` (`atikKontrol`).
 
 **Franchise duyuruları → Telegram:** Asistan `arka-plan/duyuru.js` saatte bir duyuru listesini ve
 yeni duyurunun ürün stoğunu okur; `vps-api/duyuru/` ayrıştırır, kartı çizer, hesap başına bir kez yollar.
