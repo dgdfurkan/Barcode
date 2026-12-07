@@ -97,6 +97,18 @@
         '.ad { margin: 0; font-size: 13px; font-weight: 600; line-height: 18px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }',
         '.miktar { margin: 4px 0 0; font-size: 18px; font-weight: 700; line-height: 24px; color: #111827; font-variant-numeric: tabular-nums; }',
         '.sebep { margin: 4px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; color: #4b5563; }',
+        /* Atık tablosu: pişme saati, adet, satılan, atık; altında yeni dilimin pişirmesi */
+        '.atik { grid-column: 1 / -1; margin-top: 8px; padding: 8px; border-radius: 9px; background: #fff; }',
+        '.atik table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }',
+        '.atik th, .atik td { padding: 2px; text-align: center; font-size: 12px; line-height: 18px; }',
+        '.atik thead th { font-size: 10px; font-weight: 600; line-height: 14px; color: #6b7280; letter-spacing: .02em; }',
+        '.atik tbody th { font-weight: 700; color: #111827; }',
+        '.atik td { font-weight: 700; color: #374151; }',
+        '.atik td.atik__n { font-size: 15px; color: #b42318; }',
+        '.atik__dilim { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(17,24,39,.08); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: #4b5563; }',
+        '.atik__dilim b { font-size: 12px; color: #111827; font-variant-numeric: tabular-nums; }',
+        '.atik__dilim b.pisir { color: #1d4ed8; }',
+        '.atik__dilim b.tamam { color: #15803d; }',
         '.jba-dt { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }',
         '.jba-dt th, .jba-dt td { padding: 2px 2px; text-align: center; font-size: 11px; line-height: 15px; border-bottom: 1px solid rgba(17,24,39,.06); }',
         '.jba-dt thead th { font-size: 10px; font-weight: 600; color: #6b7280; }',
@@ -252,7 +264,7 @@
     /* YENİ YÖNTEM: hesap moduller/firin-hesap.js yeniOneriler (pişirme paneliyle ortak) */
     function yeniYontemListesi(stoklu, simdi, suan) {
         var liste = JBA.firinHesap.yeniOneriler(stoklu, JBA.firinHesap.ayarlar(), null, simdi).map(function (r) {
-            // 4 saati dolan ve rafta duran partiler (FIFO: satış önce en eskiden düşer)
+            // Süresi dolan ve rafta duran partiler (FIFO: satış önce en eskiden düşer)
             var dolan = ((r.motor && r.motor.partiler) || []).filter(function (x) { return x.adet > 0 && x.bitis <= simdi; });
             return Object.assign({
                 ad: r.name, gorsel: r.imgSrc, raf: r.currentStock, donuk: r.frozenStock, oneri: r.currentTarget,
@@ -265,7 +277,10 @@
                 // Atığa çık sesi (arka-plan/firin-ses.js): parti başına bir kez, sonra hatırlatma.
                 // Partinin saati defterde kesin değilse (bugün ilk kontrol, panelden tahmin) ses çalmaz.
                 cikisParti: dolan.length ? Math.min.apply(null, dolan.map(function (x) { return x.z; })) : 0,
-                cikisKesin: dolan.some(function (x) { return !x.tahmini; })
+                cikisKesin: dolan.some(function (x) { return !x.tahmini; }),
+                // Atık tablosu: hangi saatte kaç pişti, kaçı satıldı, kaçı atık; altta yeni dilimin pişirmesi
+                cikisPartileri: r.motor && r.motor.cikisPartileri, yeniDilim: r.motor && r.motor.yeniDilim,
+                sebepKisa: r.motor && r.motor.sebepKisa, tur: r.motor && r.motor.tur
             }, JBA.firinHesap.gunToplamlari(r));
         });
         var SIRA = { danger: 0, 'urgent-prep': 0, cikis: 1, warning: 1, ek: 2, oneri: 2, hazirlik: 3, 'ekmek-az': 3, sinir: 4 };
@@ -433,6 +448,26 @@
         kartImza = '';
     }
 
+    /** Süresi dolan partiler: hangi saatte pişti, kaç adet, kaçı satıldı, kaçı atık; altta yeni dilim */
+    function atikHtml(u) {
+        var P = Array.isArray(u.cikisPartileri) ? u.cikisPartileri : [];
+        var M = global.FirinMotor;
+        if (!P.length || !M) return '';
+        var govde = P.map(function (g) {
+            return '<tr><th>' + (g.tahmini ? '~' : '') + kacir(M.saatYazi(g.z)) + '</th><td>' + sayi(g.pisen) + '</td><td>' + sayi(g.satilan) +
+                '</td><td class="atik__n">' + sayi(g.kalan) + '</td></tr>';
+        }).join('');
+        var y = u.yeniDilim, dilim = '';
+        if (y && y.j >= 0 && y.j <= 3) {
+            var deger = u.pisir > 0 ? '<b class="pisir">' + sayi(u.pisir) + (u.tur === 'ek' ? ' ek pişir' : ' pişir') + '</b>'
+                : !y.oneri ? '<b>Öneri yok</b>'
+                : y.pisen >= y.oneri ? '<b class="tamam">' + sayi(y.pisen) + ' / ' + sayi(y.oneri) + ' pişti</b>'
+                : '<b class="pisir">Donukta yok</b>';
+            dilim = '<div class="atik__dilim"><span>' + DILIM_AD[y.j] + ' dilimi</span>' + deger + '</div>';
+        }
+        return '<div class="atik"><table><thead><tr><th>PİŞTİ</th><th>ADET</th><th>SATILDI</th><th>ATIK</th></tr></thead><tbody>' + govde + '</tbody></table>' + dilim + '</div>';
+    }
+
     /** Pişirme panelindeki kartın küçüğü, altında erteleme satırı */
     function kartHtml(u, dilimler, simdiki) {
         var seviye = u.seviye === 'urgent-prep' || u.seviye === 'cikar' || u.seviye === 'cikis' ? 'danger'
@@ -444,6 +479,7 @@
             : '<span class="gorsel"></span>';
         var oneriler = Array.isArray(u.oneriler) ? u.oneriler : [];
         // Öneri / Pişirilen / Satılan tablosu, en sağda Toplam (pişirme paneliyle aynı)
+        var atik = atikHtml(u);
         var dilimHtml = JBA.firinHesap.dilimTablosuHtml({ recommendations: oneriler, pisenler: u.pisenler, satislar: u.satislar, tahmini: !!u.listeDisi }, simdiki);
         // Panelde ekmek de "N Adet Pişirilecek"; eksik yoksa (hedef karşılanmış) kalan adet
         var miktar = u.cikar ? sayi(u.raf) + ' Adet Çıkarılacak'
@@ -472,9 +508,10 @@
                 '<p class="ad" title="' + kacir(u.ad) + '">' + kacir(u.ad) + '</p>' +
                 '<p class="miktar">' + miktar + '</p>' +
                 '<p class="sebep"><span class="hap">' + kacir(ETIKET[u.seviye] || 'PİŞİRME GEREKLİ') + '</span>' +
-                '<span>' + kacir(u.sebep || '') + '</span></p>' +
+                '<span>' + kacir((atik ? u.sebepKisa : u.sebep) || '') + '</span></p>' +
             '</div>' +
             '<div class="sag">' + sag + '</div>' +
+            atik +
             (dilimHtml ? '<div class="dilimler">' + dilimHtml + '</div>' : '') +
             erteleHtml +
         '</li>';

@@ -98,18 +98,19 @@
     /* Satış karakteri: talep = öneri × çarpan (± sapma) */
     var KARAKTER = [
         { id: 'denk', ad: 'önerisi kadar satıyor', carp: [1, 1, 1, 1], sap: 0.15, bek: 'Az atık, ek pişirme nadir' },
-        { id: 'az', ad: 'az satıyor', carp: [0.45, 0.45, 0.45, 0.45], sap: 0.2, bek: '4 saat dolunca ATIĞA ÇIK' },
+        { id: 'az', ad: 'az satıyor', carp: [0.45, 0.45, 0.45, 0.45], sap: 0.2, bek: 'Süresi dolunca ATIĞA ÇIK' },
         { id: 'cok', ad: 'çok satıyor', carp: [1.35, 1.35, 1.35, 1.35], sap: 0.15, bek: 'EK PİŞİR, sınır dolunca satış kaçar' },
         { id: 'ogle', ad: 'öğlen patlıyor', carp: [0.8, 1.7, 0.9, 0.7], sap: 0.15, bek: '12-16 diliminde EK PİŞİR' },
         { id: 'aksam', ad: 'akşam patlıyor', carp: [0.7, 0.8, 1.5, 1.6], sap: 0.15, bek: 'Sabah partisinden atık, akşam EK PİŞİR' }
     ];
     var KURGU_OLAY = [
         { tur: 'sat', ad: 'toplu satış', notlar: ['Toplu sipariş', 'Okul servisi', 'Ofis kahvaltısı', 'Maç öncesi yoğunluk'], bek: 'Raf düşer; boşalırsa ACİL ya da EK PİŞİR' },
-        { tur: 'pisir', ad: 'fazla pişirme', notlar: ['Personel fazladan pişirdi', 'Erken pişirildi'], bek: 'Satılmayan kısmı 4 saat sonra ATIĞA ÇIK' },
+        { tur: 'pisir', ad: 'fazla pişirme', notlar: ['Personel fazladan pişirdi', 'Erken pişirildi'], bek: 'Satılmayan kısmı süresi dolunca ATIĞA ÇIK' },
         { tur: 'cikar', ad: 'atığa çıkış', notlar: ['Tepside yandı', 'Yere düştü', 'Ezilmiş paket'], bek: 'Raf azalır; gerekirse EK PİŞİR' }
     ];
 
     var AYAR_GRUP = [
+        { alan: 'omur', baslik: 'Atık Süresi', secenek: [[240, '4 saat'], [270, '4,5 saat'], [300, '5 saat']] },
         { alan: 'hazirlik', baslik: 'Dilim Hazırlığı', secenek: [[10, '10 dk önce'], [20, '20 dk önce'], [30, '30 dk önce']] },
         { alan: 'tolerans', baslik: 'Ek Pişirme Sınırı', secenek: [[0, 'Yok'], [10, '%10'], [20, '%20'], [30, '%30']] },
         { alan: 'esik', baslik: 'Ek Pişirme Ne Zaman', secenek: [[0, 'Bitince'], [1, '1 kalınca'], [2, '2 kalınca']] },
@@ -446,6 +447,7 @@
         if (!c && !p) return false;
         if (W.kayit) W.kayit.push({ m: m, tur: 'satir', ad: r.ad, yc: !!r.yc });
         W.uygulanan.push({ m: m, ad: r.ad, tur: r.tur, seviye: r.seviye, sebep: r.sebep, c: c, p: p, dilim: r.dilim,
+            cp: c ? r.cikisPartileri : null, yd: r.yeniDilim, cikisNeden: r.cikisNeden,
             miktar: [c ? c + ' atığa çıkıldı' : '', p ? p + ' pişirildi' : ''].filter(Boolean).join(' · ') });
         return true;
     }
@@ -894,7 +896,7 @@
                 '<p>Yeni yöntem bir gün boyunca. Hesap Asistan\'ın kendi motoru: burada ne görürsen panelde de o çıkar.</p></div></div>' +
                 '<ul class="fs-kurallar">' +
                     kural(IKON.saat, 'Dilimden Önce Pişir', 'Öneri dilim başlamadan fırında') +
-                    kural(IKON.kum, '4 Saatte Atık', 'Satılmayan parti raftan çıkar') +
+                    kural(IKON.kum, '<span id="fsKural2"></span>', 'En erken dilimi bitince çıkar') +
                     kural(IKON.fifo, 'Önce Eski Satılır', 'Satış en eski partiden düşer') +
                     kural(IKON.ekle, 'Az Kalınca Ekle', '', 'fsKural4') +
                 '</ul>' +
@@ -965,6 +967,7 @@
         el('fsHiz').innerHTML = hapGrubu('hiz', 'Hız', HIZLAR.map(function (h) { return [h, h + ' dk']; }), d.hiz);
         el('fsSatis').innerHTML = hapGrubu('satis', 'Satışlar', [['talep', 'Talepten'], ['elle', 'Yalnız Elle']], d.satisKaynak);
         el('fsOlayFiltre').innerHTML = hapGrubu('olayFiltre', 'Olay süzgeci', [['hepsi', 'Hepsi'], ['satissiz', 'Satış Hariç'], ['benim', 'Benim']], d.olayFiltre);
+        el('fsKural2').textContent = M.omurYazi(d.ayar.omur).replace(' saat', ' Saatte Atık');
         el('fsKural4').textContent = d.ayar.tolerans
             ? (d.ayar.esik ? 'Raf ' + d.ayar.esik + ' kalınca' : 'Raf bitince') + ', en çok %' + d.ayar.tolerans
             : 'Ek pişirme kapalı';
@@ -1096,7 +1099,7 @@
         });
     }
 
-    /* Motorun atık saati: aynı dakikadaki parçaların en erkeni (4 saat ya da satışsız dilim sonu) */
+    /* Motorun atık saati: aynı dakikadaki parçaların en erkeni (ömür, en erken dilim sonu; satışsızsa dilim sonu) */
     function atikSaati(W, x, p) {
         var k = W.D && W.D.u[x.ad], en = null;
         if (k) k.p.forEach(function (q) {
@@ -1104,7 +1107,7 @@
             var b = (M.bitis(q, x.satis, d.ayar, T0) - T0) / DK - BAS;
             if (en === null || b < en) en = b;
         });
-        if (en === null) en = p.m + M.OMUR_DK;
+        if (en === null) en = p.m + d.ayar.omur;
         return Math.min(en, GUN_SONU - BAS);
     }
 
@@ -1190,7 +1193,7 @@
         if (r.tur === 'gunsonu') return 'Gün sonu, rafta kalan';
         var p = [];
         if (r.seviye === 'danger') p.push('Raf boş');
-        if (r.cikar > 0) p.push(ilkCumle(r.sebep).replace(/\.$/, ''));
+        if (r.cikar > 0) p.push(String(r.cikisNeden || ilkCumle(r.sebep)).replace(/\.$/, ''));
         if (r.tur === 'hazirlik') p.push(M.dkYazi(M.DILIM[r.dilim].bas * 60) + ' dilimi' + (BAS + d.W.m >= r.koyma ? ', hemen fırına' : ', fırına ' + M.dkYazi(r.koyma)));
         else if (r.tur === 'dilim') p.push('Dilim önerisi eksik');
         else if (r.tur === 'ek') p.push((r.raf ? 'Rafta ' + r.raf : 'Raf bitti') + ', ek ' + ((r.ekler ? r.ekler[r.dilim] : 0) + r.pisir) + '/' + Math.ceil(r.oneri * d.ayar.tolerans / 100));
@@ -1204,10 +1207,27 @@
     function uygNeden(u) {
         if (u.tur === 'gunsonu') return 'Gün sonu, rafta kalan';
         var p = [];
-        if (u.c) p.push(ilkCumle(u.sebep).replace(/\.$/, ''));
+        if (u.c) p.push(String(u.cikisNeden || ilkCumle(u.sebep)).replace(/\.$/, ''));
         if (u.p) p.push(u.tur === 'hazirlik' && u.dilim >= 0 ? M.dkYazi(M.DILIM[u.dilim].bas * 60) + ' dilimi hazırlığı'
             : u.tur === 'ek' ? 'Ek pişirme' : u.tur === 'dilim' ? 'Dilim önerisi eksikti' : 'Asistan önerisi');
         return p.join(' · ');
+    }
+
+    /* Atık tablosu: hangi saatte kaç pişti, kaçı satıldı, kaçı atık; altında yeni dilimin pişirmesi */
+    function atikHtml(P, y, pisir, tur, uyg) {
+        if (!P || !P.length) return '';
+        var h = '<div class="fs-atik"><table><thead><tr><th>Pişti</th><th>Adet</th><th>Satıldı</th><th>Atık</th></tr></thead><tbody>' +
+            P.map(function (g) {
+                return '<tr><th>' + (g.tahmini ? '~' : '') + M.saatYazi(g.z) + '</th><td>' + g.pisen + '</td><td>' + g.satilan + '</td><td class="is-atik">' + g.kalan + '</td></tr>';
+            }).join('') + '</tbody></table>';
+        if (y && y.j >= 0 && y.j <= 3) {
+            var deger = pisir > 0 ? '<b class="is-pisir">+' + pisir + (tur === 'ek' ? ' ek' : '') + (uyg ? ' pişti' : ' pişir') + '</b>'
+                : !y.oneri ? '<b>Öneri yok</b>'
+                : y.pisen >= y.oneri ? '<b class="is-tamam">' + IKON.tik + y.pisen + ' / ' + y.oneri + ' pişti</b>'
+                : '<b class="is-pisir">Donukta yok</b>';
+            h += '<div class="fs-atik__dilim"><span>' + M.dkYazi(M.DILIM[y.j].bas * 60) + '-' + M.dkYazi(M.DILIM[y.j].son * 60) + ' dilimi</span>' + deger + '</div>';
+        }
+        return h + '</div>';
     }
 
     function sayilarHtml(c, p, pYazi) {
@@ -1228,6 +1248,7 @@
             gorsel(r.ad) +
             '<div class="fs-oneri__govde"><span class="fs-hap">' + kacir(hap) + '</span>' +
             '<strong class="fs-oneri__ad">' + kacir(r.ad) + '</strong>' + sayilar +
+            (uyg ? atikHtml(r.cp, r.yd, r.p, r.tur, true) : atikHtml(r.cikisPartileri, r.yeniDilim, r.pisir, r.tur, false)) +
             (neden ? '<p title="' + kacir(r.sebep || '') + '">' + kacir(neden) + '</p>' : '') + eylem + '</div></article>';
     }
 

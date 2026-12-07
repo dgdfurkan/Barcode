@@ -248,8 +248,9 @@
 
     /* Pişirme yöntemi (moduller/firin-hesap.js ve ortak/firin-motor.js okuyor).
        Eski yöntemin ayarı yok; yeni yöntemin seçenekleri yalnız "Yeni" seçiliyken görünür. */
-    var YONTEM_VARSAYILAN = { ad: 'eski', s: 2, tolerans: 20, ileri: 20, esik: 1, hazirlik: 20, dilimSonu: true };
-    var YONTEM_SAYI = { tolerans: 1, ileri: 1, esik: 1, hazirlik: 1 };
+    var YONTEM_VARSAYILAN = { ad: 'eski', s: 2, tolerans: 20, ileri: 20, esik: 1, hazirlik: 20, dilimSonu: true, omur: 270 };
+    var YONTEM_SAYI = { tolerans: 1, ileri: 1, esik: 1, hazirlik: 1, omur: 1 };
+    var omurYazi = function (dk) { return String(Math.round((Number(dk) || 270) / 6) / 10).replace('.', ',') + ' saat'; };
     var yontemKok = document.getElementById('katYontem');
     if (yontemKok) {
         var dilimSonu = document.getElementById('yontemDilimSonu');
@@ -264,7 +265,7 @@
             document.getElementById('yontemYeni').hidden = !yeni;
             if (dilimSonu) dilimSonu.checked = y.dilimSonu !== false;
             document.getElementById('yontemAciklama').textContent = yeni
-                ? 'Öneri kadar, dilimden önce pişir. Pişen 4 saat sonra atığa çıkılır. Raf eşiğe inince sınır kadar, tane tane ek pişirme.'
+                ? 'Öneri kadar, dilimden önce pişir. Pişen ' + omurYazi(y.omur) + ' sonra atığa çıkılır, en erken dilimi bitince. Raf eşiğe inince sınır kadar, tane tane ek pişirme.'
                 : 'Pişirme panelinin acil ve kritik satırları. Bugünkü davranış.';
             var ek = document.getElementById('yontemEkAciklama');
             if (ek) ek.textContent = Number(y.tolerans) === 0
@@ -272,7 +273,7 @@
                 : 'Öneri tamamlandıktan sonra raf ' + (Number(y.esik) === 0 ? 'bitince' : y.esik + ' adede inince') + ', önerinin en çok %' + y.tolerans +
                   '\'i kadar. Her seferinde önümüzdeki ' + y.ileri + ' dakikada satılacak kadar.';
             var ozet = document.getElementById('yontemOzet');
-            if (ozet) ozet.textContent = yeni ? 'Yeni · 4 saat, ek %' + y.tolerans : 'Eski yöntem';
+            if (ozet) ozet.textContent = yeni ? 'Yeni · ' + omurYazi(y.omur) + ', ek %' + y.tolerans : 'Eski yöntem';
         };
         chrome.storage.local.get('jbaFirinYontem', function (r) {
             var k = (r && r.jbaFirinYontem) || {};
@@ -436,7 +437,7 @@
         sesEl('sesAtik').checked = a.atik !== false;
         sesGrup('satis', a.satis === 'her');
         sesGrup('kritik', a.kritik);
-        // Çıkış sesi hem 23:30'da hem 4 saati dolan partide çalar
+        // Çıkış sesi hem 23:30'da hem süresi dolan partide çalar
         sesGrup('cikis', a.cikis || a.atik !== false);
         sesGrup('gunsonu', a.cikis);
         var parca = [a.satis === 'her' ? 'Her satışta' : 'Satış sessiz', a.kritik ? 'kritik alarm açık' : 'kritik alarm kapalı', '%' + a.duzey];

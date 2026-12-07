@@ -187,6 +187,22 @@ button.fs-kurgu__satir:hover { box-shadow: inset 0 0 0 1px var(--sari-cizgi); }
 .fs-oneri__sayilar .is-cikar b { color: var(--kirmizi); }
 .fs-oneri__sayilar .is-pisir b { color: var(--mavi-koyu); }
 .fs-oneri.is-uygulandi .fs-oneri__sayilar b { color: var(--yazi-orta); }
+/* Atık tablosu: pişme saati, adet, satılan, atık; altta yeni dilim */
+.fs-atik { align-self: stretch; padding: 8px; border-radius: 9px; background: var(--kirmizi-50); }
+.fs-oneri.is-uygulandi .fs-atik { background: var(--yuzey); }
+.fs-atik table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.fs-atik th, .fs-atik td { padding: 0 2px; text-align: center; font-size: 12px; line-height: 20px; }
+.fs-atik thead th { font-size: 10px; line-height: 16px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sonuk); }
+.fs-atik tbody th { font-weight: 700; color: var(--yazi); }
+.fs-atik td { font-weight: 600; color: var(--yazi-orta); }
+.fs-atik td.is-atik { font-weight: 700; color: var(--kirmizi); }
+.fs-atik__dilim { margin-top: 4px; padding-top: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--kirmizi-cizgi);
+    font-size: 11px; line-height: 16px; color: var(--sonuk); }
+.fs-oneri.is-uygulandi .fs-atik__dilim { border-top-color: var(--cizgi); }
+.fs-atik__dilim b { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--yazi); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fs-atik__dilim b.is-pisir { color: var(--mavi-koyu); }
+.fs-atik__dilim b.is-tamam { color: var(--yesil-koyu); }
+.fs-atik__dilim b svg { width: 14px; height: 14px; }
 .fs-oneri--danger, .fs-oneri--cikis, .fs-oneri--gunsonu { --r: var(--kirmizi); }
 .fs-oneri--ek { --r: var(--sari); }
 .fs-oneri--sinir { --r: var(--soluk); }

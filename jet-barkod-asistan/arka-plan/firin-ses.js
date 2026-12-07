@@ -23,8 +23,9 @@
  * edilir; ses yalnız seçilen tekrar süresi (30 sn, 1 dk...) dolunca ve ürün
  * hâlâ bildirimdeyse çalar. Ürün eklenip bildirimden çıkınca çalan ses kesilir.
  *
- * 4 SAAT: ATIĞA ÇIK
- * Yeni pişirme yönteminde bir parti 4 saati doldurup rafta duruyorsa (satış
+ * SÜRESİ DOLAN PARTİ: ATIĞA ÇIK
+ * Yeni pişirme yönteminde bir partinin ömrü (4 / 4,5 / 5 saat; en erken dilimi
+ * bitince) dolup rafta duruyorsa (satış
  * FIFO, önce en eski partiden düşer; yani kalan adet o partinin) fırın
  * kontrolü onu "ATIĞA ÇIK" satırı olarak döndürür. Parti başına bir kez Çıkış
  * Sesi çalar, ürün çıkarılana kadar 10 dk'da bir hatırlatır. Raf düşünce ya da
@@ -320,7 +321,7 @@ globalThis.jbaFirinKontrolSonucu = function (cevap, mod) {
 };
 
 // ------------------------------------------------------------------
-// 4 saat: atığa çık
+// Süresi dolan parti: atığa çık
 // ------------------------------------------------------------------
 
 /* ad|parti saati -> { son: son çalma } ; bildirimden kalkan parti silinir */
