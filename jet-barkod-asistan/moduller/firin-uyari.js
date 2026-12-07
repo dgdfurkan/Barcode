@@ -152,7 +152,12 @@
         'urgent-prep': 'ACİL PİŞİR', danger: 'ACİL PİŞİR', warning: 'PİŞİRME GEREKLİ', info: 'HAZIRLIK YAP',
         'ekmek-az': 'STOK AZ',
         cikar: 'RAFTAN ÇIKAR',
-        oneri: 'ÖNERİ GERİDE'
+        oneri: 'ÖNERİ EKSİK',
+        // Yeni yöntem (ortak/firin-motor.js)
+        cikis: 'ATIĞA ÇIK',
+        hazirlik: 'DİLİM HAZIRLIĞI',
+        ek: 'EK PİŞİR',
+        sinir: 'SINIR DOLDU'
     };
 
     function kacir(t) {
@@ -186,6 +191,13 @@
         var suan = JBA.firinHesap.dilim(new Date(simdi).getHours()).index;
         var ada = {};
         var sira = [];
+        // Yeni yöntem: bütün dilimlerin pişeni (04-08 dahil); parti defteri bu toplamın artışıyla açılır
+        var ham = {};
+        (dilimler || []).forEach(function (d) {
+            (d.urunler || []).forEach(function (u) {
+                if (u && typeof u.ad === 'string' && u.ad) ham[u.ad] = (ham[u.ad] || 0) + Math.max(0, Number(u.pisen) || 0);
+            });
+        });
         (dilimler || []).forEach(function (d) {
             var i = dilimSirasi(d.bas);
             if (i < 0) return;
@@ -194,7 +206,8 @@
                 var p = ada[u.ad];
                 if (!p) {
                     p = ada[u.ad] = { name: u.ad, imgSrc: u.gorsel || '', currentStock: 0, frozenStock: 0,
-                        recommendations: [0, 0, 0, 0], pisenler: [0, 0, 0, 0], satislar: [0, 0, 0, 0], stokOkundu: false, _stokDilim: -1 };
+                        recommendations: [0, 0, 0, 0], pisenler: [0, 0, 0, 0], satislar: [0, 0, 0, 0], stokOkundu: false, _stokDilim: -1,
+                        pisenHam: ham[u.ad] || 0 };
                     sira.push(u.ad);
                 }
                 p.recommendations[i] = Number(u.oneri) || 0;
@@ -242,13 +255,14 @@
             return Object.assign({
                 ad: r.name, gorsel: r.imgSrc, raf: r.currentStock, donuk: r.frozenStock, oneri: r.currentTarget,
                 pisir: r.amountToCook, eskiCikar: r.eskiCikar, seviye: r.alertLevel, sebep: r.reason,
+                donukYok: r.displayKind === 'bread-no-frozen',
                 oneriler: r.recommendations.slice(0, 4), satislar: (r.satislar || []).slice(0, 4),
                 pisenler: (r.pisenler || []).slice(0, 4),
                 // Kritik stok alarm sesi yalnız stok korumasında (arka-plan/firin-ses.js)
                 sadeceOneri: r.sadeceOneri
             }, JBA.firinHesap.gunToplamlari(r));
         });
-        var SIRA = { danger: 0, 'urgent-prep': 0, warning: 1, oneri: 2, 'ekmek-az': 3 };
+        var SIRA = { danger: 0, 'urgent-prep': 0, cikis: 1, warning: 1, ek: 2, oneri: 2, hazirlik: 3, 'ekmek-az': 3, sinir: 4 };
         return liste.concat(ekmekSatirlari(stoklu, suan)).sort(function (a, b) {
             return ((SIRA[a.seviye] || 1) - (SIRA[b.seviye] || 1)) || (a.raf - b.raf) || (b.oneri - a.oneri);
         });
@@ -415,9 +429,9 @@
 
     /** Pişirme panelindeki kartın küçüğü, altında erteleme satırı */
     function kartHtml(u, dilimler, simdiki) {
-        var seviye = u.seviye === 'urgent-prep' || u.seviye === 'cikar' ? 'danger'
-            : u.seviye === 'ekmek-az' ? 'warning'
-            : u.seviye === 'oneri' ? 'info'
+        var seviye = u.seviye === 'urgent-prep' || u.seviye === 'cikar' || u.seviye === 'cikis' ? 'danger'
+            : u.seviye === 'ekmek-az' || u.seviye === 'ek' ? 'warning'
+            : u.seviye === 'oneri' || u.seviye === 'hazirlik' || u.seviye === 'sinir' ? 'info'
             : (ETIKET[u.seviye] ? u.seviye : 'warning');
         var gorsel = /^https:\/\//.test(u.gorsel || '')
             ? '<img class="gorsel" src="' + kacir(u.gorsel) + '" alt="">'
@@ -427,7 +441,10 @@
         var dilimHtml = JBA.firinHesap.dilimTablosuHtml({ recommendations: oneriler, pisenler: u.pisenler, satislar: u.satislar, tahmini: !!u.listeDisi }, simdiki);
         // Panelde ekmek de "N Adet Pişirilecek"; eksik yoksa (hedef karşılanmış) kalan adet
         var miktar = u.cikar ? sayi(u.raf) + ' Adet Çıkarılacak'
+            : u.eskiCikar > 0 && !(u.pisir > 0) ? sayi(u.eskiCikar) + ' Adet Atığa Çıkılacak'
             : u.eskiCikar > 0 ? sayi(u.eskiCikar) + ' Çıkar · ' + sayi(u.pisir) + ' Pişir'
+            : u.seviye === 'sinir' ? 'Raf Boş'
+            : u.donukYok ? 'Donukta Stok Yok'
             : u.ekmek && !(u.pisir > 0) ? sayi(u.raf) + ' Adet Kaldı'
             : sayi(u.pisir) + ' Adet Pişirilecek';
         var sag = '<div><span>MEVCUT</span><b>' + sayi(u.raf) + '</b></div>' +
@@ -627,6 +644,58 @@
         });
     }
 
+    /* YENİ YÖNTEM: parti defteri (ortak/firin-motor.js). Her kontrolde panelin
+       pişen toplamı ve rafı okunur, defter güncellenir. Fırın çıkışları (Satıştan
+       Kaldırma listesi, panelin kendi isteği) en çok 5 dakikada bir sorulur.
+       Defter chrome.storage'da, gün başına; fırın sayfası ve bildirim okur. */
+    var CIKIS_ARA_MS = 5 * 60 * 1000;
+    var cikisSon = 0;
+    var cikisListe = [];
+    var cikisNo = 0;
+    function cikisSor() {
+        return new Promise(function (coz) {
+            var no = 'c' + Date.now() + '-' + (++cikisNo);
+            var bitti = false;
+            function dinle(e) {
+                if (e.source !== window || e.origin !== location.origin) return;
+                var d = e.data;
+                if (!d || d.type !== 'JB_FIRIN_CIKIS' || d.no !== no) return;
+                bitir(d.sonuc || { ok: false });
+            }
+            function bitir(v) {
+                if (bitti) return;
+                bitti = true;
+                window.removeEventListener('message', dinle);
+                coz(v);
+            }
+            window.addEventListener('message', dinle);
+            setTimeout(function () { bitir({ ok: false, sebep: 'zaman aşımı' }); }, 20000);
+            window.postMessage({ type: 'JB_FIRIN_CIKIS_SOR', no: no }, location.origin);
+        });
+    }
+
+    function defterGuncelle(sonuc) {
+        var M = global.FirinMotor;
+        if (!M || JBA.firinHesap.yontem().ad !== 'yeni') return Promise.resolve();
+        var simdi = Date.now();
+        // Rafı okunmayan ürün defteri bozmasın (raf 0 sanılıp bütün partiler satıldı sayılırdı)
+        var urunler = JBA.firinHesap.motorGirdisi(urunlereCevir(sonuc.dilimler, simdi).filter(function (p) { return p.stokOkundu; }));
+        var cikisIs = simdi - cikisSon >= CIKIS_ARA_MS
+            ? cikisSor().then(function (c) { cikisSon = Date.now(); if (c && c.ok) cikisListe = c.cikislar || []; })
+            : Promise.resolve();
+        return cikisIs.then(function () {
+            return new Promise(function (coz) {
+                chrome.storage.local.get('jbaFirinDefter', function (r) {
+                    void chrome.runtime.lastError;
+                    var D = M.gozlem(r && r.jbaFirinDefter, urunler, simdi, JBA.firinHesap.yontem());
+                    D = M.cikislar(D, cikisListe, simdi);
+                    JBA.firinHesap.defterKoy(D);
+                    chrome.storage.local.set({ jbaFirinDefter: D }, function () { void chrome.runtime.lastError; coz(); });
+                });
+            });
+        }).catch(function () { /* defter bir tur geride kalır, hesap yine çalışır */ });
+    }
+
     function gerekliOku() {
         try {
             chrome.storage.local.get('jbaFirinGerekli', function (r) {
@@ -652,8 +721,11 @@
                 if (!etkin || !JBA.firinHesap) { cevapla({ ok: false, sebep: 'kapalı' }); return false; }
                 tahminSor().then(function (sonuc) {
                     if (!sonuc || !sonuc.ok) { cevapla(sonuc || { ok: false }); return; }
-                    try { cevapla(hesapla(sonuc, !!m.sim, m.mod)); }
-                    catch (e) { cevapla({ ok: false, sebep: 'hesap: ' + String(e && e.message || e).slice(0, 80) }); }
+                    var is = !m.sim && m.mod !== 'cikar' ? defterGuncelle(sonuc) : Promise.resolve();
+                    is.then(function () {
+                        try { cevapla(hesapla(sonuc, !!m.sim, m.mod)); }
+                        catch (e) { cevapla({ ok: false, sebep: 'hesap: ' + String(e && e.message || e).slice(0, 80) }); }
+                    });
                 });
                 return true;
             }

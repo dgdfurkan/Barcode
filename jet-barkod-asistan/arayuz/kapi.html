@@ -58,7 +58,7 @@
       <section class="bolum" id="bolum-firin" role="tabpanel" data-bolum="firin" hidden>
         <header class="bolum__bas"><h2>Fırın</h2><p>Pişirme önerileri, bildirim kartı ve pişirme paneli bu ayarlara göre çalışır.</p></header>
         <div class="kart" id="katYontem">
-          <div class="kart__bas"><h3>Pişirme Yöntemi</h3><p>Eski: panelin acil satırları. Yeni: öneri geride kalmasın, stok hiç bitmesin.</p></div>
+          <div class="kart__bas"><h3>Pişirme Yöntemi</h3><p>Eski: panelin acil satırları. Yeni: öneri kadar pişir, 4 saatte atığa çık, gerekirse tane tane ek pişir.</p></div>
           <div class="kart__govde">
       <div class="secim" role="radiogroup" aria-label="Pişirme yöntemi" data-yontem="ad">
         <button type="button" role="radio" data-deger="eski" aria-checked="true">Eski</button>
@@ -66,25 +66,35 @@
       </div>
       <p class="ayar__ozet" id="yontemAciklama">Pişirme panelinin acil ve kritik satırları. Bugünkü davranış.</p>
       <div class="yontem-yeni" id="yontemYeni" hidden>
-        <p class="ses-baslik">Öneri Nasıl Takip Edilsin</p>
-        <div class="secim" role="radiogroup" aria-label="Öneri hesabı" data-yontem="hesap">
-          <button type="button" role="radio" data-deger="toplam" aria-checked="true">Gün toplamı</button>
-          <button type="button" role="radio" data-deger="dilim" aria-checked="false">Her dilim ayrı</button>
+        <p class="ses-baslik">Dilim Hazırlığı</p>
+        <div class="secim" role="radiogroup" aria-label="Dilim hazırlığı" data-yontem="hazirlik">
+          <button type="button" role="radio" data-deger="10" aria-checked="false">10 dk önce</button>
+          <button type="button" role="radio" data-deger="20" aria-checked="true">20 dk önce</button>
+          <button type="button" role="radio" data-deger="30" aria-checked="false">30 dk önce</button>
         </div>
-        <p class="ayar__ozet" id="yontemHesapAciklama"></p>
-        <p class="ses-baslik">Saat Başında Eski Stok</p>
-        <div class="secim" role="radiogroup" aria-label="Eski stok" data-yontem="cikar">
-          <button type="button" role="radio" data-deger="kadar" aria-checked="true">Pişirilecek kadar çıkar</button>
-          <button type="button" role="radio" data-deger="hepsi" aria-checked="false">Hepsini çıkar</button>
-          <button type="button" role="radio" data-deger="yok" aria-checked="false">Çıkarma</button>
+        <p class="ayar__ozet">Her dilimin önerisi dilim başlamadan pişirilir. Börek gibi uzun pişenlerde bildirim fırına koyma saatinden önce gelir.</p>
+        <p class="ses-baslik">Ek Pişirme Sınırı</p>
+        <div class="secim" role="radiogroup" aria-label="Ek pişirme sınırı" data-yontem="tolerans">
+          <button type="button" role="radio" data-deger="0" aria-checked="false">Yok</button>
+          <button type="button" role="radio" data-deger="10" aria-checked="false">%10</button>
+          <button type="button" role="radio" data-deger="20" aria-checked="true">%20</button>
+          <button type="button" role="radio" data-deger="30" aria-checked="false">%30</button>
         </div>
-        <p class="ses-baslik">Stok Bitmesin: Rafta Kaç Kalınca Pişir</p>
-        <div class="secim" role="radiogroup" aria-label="Stok eşiği" data-yontem="esik">
+        <p class="ses-baslik">Ek Pişirme Ne Zaman, Ne Kadar</p>
+        <div class="secim" role="radiogroup" aria-label="Rafta kaç kalınca ek pişir" data-yontem="esik">
           <button type="button" role="radio" data-deger="0" aria-checked="false">Bitince</button>
           <button type="button" role="radio" data-deger="1" aria-checked="true">1 kalınca</button>
           <button type="button" role="radio" data-deger="2" aria-checked="false">2 kalınca</button>
         </div>
-        <p class="ayar__ozet">Pişirme hiçbir zaman öneri eksiğinden fazla istenmez; çok satan ürün eşiğe inince dilim içinde yeniden pişirilir.</p>
+        <div class="secim" role="radiogroup" aria-label="Ek pişirme miktarı" data-yontem="ileri">
+          <button type="button" role="radio" data-deger="15" aria-checked="false">15 dk satışı</button>
+          <button type="button" role="radio" data-deger="20" aria-checked="true">20 dk satışı</button>
+          <button type="button" role="radio" data-deger="30" aria-checked="false">30 dk satışı</button>
+        </div>
+        <p class="ayar__ozet" id="yontemEkAciklama"></p>
+        <label class="secenek"><input type="checkbox" id="yontemDilimSonu" checked><span>Dilimde hiç satılmadıysa dilim sonunda çıkar</span></label>
+        <p class="ayar__ozet">Pişen ürün 4 saat sonra atığa çıkılır; satış önce en eski partiden düşer. Kutu açıkken kılavuzdaki kural da uygulanır.</p>
+        <button type="button" class="eylem" id="yontemSim">Simülasyonda Dene</button>
       </div>
           </div>
         </div>

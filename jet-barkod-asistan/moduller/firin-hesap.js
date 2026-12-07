@@ -270,27 +270,26 @@
     }
 
     /* ------------------------------------------------------------------
-       PİŞİRME YÖNTEMİ (Asistan penceresi > Pişirme Yöntemi; arayuz/kapi.js yazar)
-       Bildirim (firin-uyari.js) ve pişirme paneli (firin-pisirme.js) aynı ayarı
-       ve aynı hesabı kullanır.
+       PİŞİRME YÖNTEMİ (Asistan penceresi > Fırın; arayuz/kapi.js yazar)
+       Eski: panelin acil satırları (yukarıdaki hesap, hiç değişmedi).
+       Yeni: ortak/firin-motor.js. Bildirim (firin-uyari.js), pişirme paneli
+       (firin-pisirme.js) ve jetbarkod.com.tr/asistan/ simülatörü aynı motoru
+       kullanır. Parti defteri (jbaFirinDefter) yalnız bildirim modülünde yazılır,
+       burada okunur.
        ------------------------------------------------------------------ */
-    var yontemDegeri = { ad: 'eski', hesap: 'toplam', cikar: 'kadar', esik: 1 };
-    function yontemTemiz(a) {
-        a = a || {};
-        return {
-            ad: a.ad === 'yeni' ? 'yeni' : 'eski',
-            hesap: a.hesap === 'dilim' ? 'dilim' : 'toplam',
-            cikar: ['kadar', 'hepsi', 'yok'].indexOf(a.cikar) > -1 ? a.cikar : 'kadar',
-            esik: [0, 1, 2].indexOf(Number(a.esik)) > -1 ? Number(a.esik) : 1
-        };
-    }
+    var M = global.FirinMotor;
+    var yontemDegeri = M ? M.temiz({}) : { ad: 'eski' };
+    var defterDegeri = null;
     try {
-        chrome.storage.local.get('jbaFirinYontem', function (r) {
+        chrome.storage.local.get(['jbaFirinYontem', 'jbaFirinDefter'], function (r) {
             void chrome.runtime.lastError;
-            yontemDegeri = yontemTemiz(r && r.jbaFirinYontem);
+            if (M) yontemDegeri = M.temiz(r && r.jbaFirinYontem);
+            defterDegeri = (r && r.jbaFirinDefter) || null;
         });
         chrome.storage.onChanged.addListener(function (d, alan) {
-            if (alan === 'local' && d.jbaFirinYontem) yontemDegeri = yontemTemiz(d.jbaFirinYontem.newValue);
+            if (alan !== 'local') return;
+            if (d.jbaFirinYontem && M) yontemDegeri = M.temiz(d.jbaFirinYontem.newValue);
+            if (d.jbaFirinDefter) defterDegeri = d.jbaFirinDefter.newValue || null;
         });
     } catch (e) { /* yetim bağlam */ }
 
@@ -309,82 +308,50 @@
         };
     }
 
+    /* Panel ürünü (pişirme paneli biçimi) → motor girdisi. Ekmek (taze üretim) motora girmez. */
+    function motorGirdisi(products) {
+        return (products || []).filter(function (p) { return p && p.name && !isBreadProduct(p.name); }).map(function (p) {
+            return {
+                ad: p.name,
+                raf: typeof p.currentStock === 'number' ? p.currentStock : (p.currentStock == null ? null : Number(p.currentStock) || 0),
+                donuk: Math.max(0, Number(p.frozenStock) || 0),
+                oneri: (p.recommendations || []).slice(0, 4),
+                pisen: Array.isArray(p.pisenler) ? p.pisenler.slice(0, 4) : [0, 0, 0, 0],
+                satis: Array.isArray(p.satislar) ? p.satislar.slice(0, 4) : [0, 0, 0, 0],
+                pisenHam: typeof p.pisenHam === 'number' ? p.pisenHam : null
+            };
+        });
+    }
+
+    var SIRA = { danger: 1, cikis: 2, ek: 3, oneri: 3, hazirlik: 4, sinir: 5 };
+
     /*
-     * YENİ YÖNTEM
-     * Fırın S/Ö puanı: Öneriye Uyum = günlük Pişirilen ÷ günlük Öneri (100'de
-     * kesilir), puan = (Stok Doğruluğu + Uyum) ÷ 2. Rafta stok varken pişirme
-     * girilmeyince az satan üründe öneri birikir. Burada iki şey birlikte:
-     *   1) ÖNERİ GERİDE KALMASIN. 'toplam': bu dilim sonuna kadarki öneri −
-     *      bugün pişirilen. 'dilim': bu dilimin önerisi − bu dilimde pişirilen.
-     *      Pişirme hiçbir zaman eksikten fazla istenmez.
-     *   2) STOK ASLA SIFIR OLMASIN. Raf eşiğe inince (0/1/2), bu ya da sonraki
-     *      dilimde talep varsa pişir; panelin acil satırları da katılır.
-     * Eski stok: öneri eksiği varken bu dilimde henüz pişirme yoksa raftakiler
-     * önceki dilimden kalmadır; ayara göre pişirilecek kadarı, hepsi ya da
-     * hiçbiri çıkarılır (stok koruması varken hiç çıkarılmaz).
-     * Ürünlerde pisenler[4] ve satislar[4] olmalı (yoksa sıfır sayılır).
+     * YENİ YÖNTEM: motorun satırları pişirme paneli ve bildirimin beklediği biçimde.
+     * eskiCikar: süresi dolan partilerden atığa çıkılacak adet (kartta "N Çıkar · M Pişir").
      */
-    function yeniOneriler(products, settings, yontem, simdi) {
-      var y = yontemTemiz(yontem || yontemDegeri);
-      var now = simdi ? new Date(simdi) : new Date();
-      var suan = getCurrentTimeSlot(now.getHours()).index;
-      var sonraki = Math.min(3, suan + 1);
-      var koruma = {};
-      generateCookingRecommendations(products, settings, simdi).forEach(function (r) {
-        if (!r.displayKind && r.amountToCook > 0 && (r.alertLevel === 'danger' || r.alertLevel === 'urgent-prep')) koruma[r.name] = r;
-      });
-      var satirlar = [];
-      products.forEach(function (ham) {
-        if (isBreadProduct(ham.name)) return;
-        var O = (ham.recommendations || []).map(function (r) { return Math.max(0, Number(r) || 0); });
-        var P = ham.pisenler || [];
-        var S = ham.satislar || [];
-        if (!O.some(function (x) { return x > 0; })) return;
-        var raf = Math.max(0, Number(ham.currentStock) || 0);
-        var donuk = Math.max(0, Number(ham.frozenStock) || 0);
-        var oneriTop = toplam(O, suan), pisenTop = toplam(P, suan);
-        var dilimOneri = O[suan] || 0, dilimPisen = Number(P[suan]) || 0;
-        // Pişirilen sayısı okunamadıysa (panel verisi eşleşmedi) öneri takibi yapılmaz:
-        // yoksa bütün öneri yeniden "pişir" diye çıkardı. Yalnız stok koruması kalır.
-        var pisenBilinir = Array.isArray(ham.pisenler);
-        var eksik = !pisenBilinir ? 0 : y.hesap === 'dilim' ? Math.max(0, dilimOneri - dilimPisen) : Math.max(0, oneriTop - pisenTop);
-        var oneriPisir = Math.min(eksik, donuk);
-        var talep = dilimOneri > 0 || (O[sonraki] || 0) > 0;
-        var k = koruma[ham.name];
-        var korumaPisir = k ? Math.min(donuk, k.amountToCook)
-          : (talep && raf <= y.esik && donuk > 0 ? Math.min(donuk, Math.max(1, dilimOneri - raf)) : 0);
-        var pisir = Math.min(donuk, Math.max(oneriPisir, korumaPisir));
-        var eskiCikar = 0;
-        if (oneriPisir > 0 && !korumaPisir && raf > 0 && dilimPisen === 0 && y.cikar !== 'yok') {
-          eskiCikar = y.cikar === 'hepsi' ? raf : Math.min(raf, oneriPisir);
-        }
-        var donukYetmez = eksik > donuk || (talep && raf <= y.esik && donuk === 0);
-        if (!pisir && !eskiCikar && !donukYetmez) return;
-        // Kısa ve net: sayılar tabloda zaten var
-        var parca = [];
-        if (eksik > 0) parca.push(y.hesap === 'dilim'
-          ? 'Bu dilim: öneri ' + dilimOneri + ', pişirilen ' + dilimPisen + '.'
-          : 'Öneri ' + oneriTop + ', pişirilen ' + pisenTop + '.');
-        if (korumaPisir) parca.push(raf ? 'Rafta ' + raf + ' kaldı.' : 'Raf bitti.');
-        if (eskiCikar) {
-          var oncekiSatis = suan > 0 ? (Number(S[suan - 1]) || 0) : null;
-          parca.push((oncekiSatis === 0 ? 'Satış yok: ' : '') + eskiCikar + ' eskiyi çıkar, taze pişir.');
-        }
-        if (donukYetmez) parca.push('Donuk yetmiyor (' + donuk + ').');
-        satirlar.push(Object.assign({}, ham, {
-          currentStock: raf, frozenStock: donuk, recommendations: O,
-          currentTarget: dilimOneri,
-          amountToCook: pisir,
-          eskiCikar: eskiCikar,
-          alertLevel: korumaPisir ? 'danger' : (pisir ? 'oneri' : 'warning'),
-          reason: parca.join(' '),
-          sortPriority: korumaPisir ? 1 : (pisir ? 3 : 2),
-          sadeceOneri: !korumaPisir,
-          displayKind: !pisir && donukYetmez ? 'bread-no-frozen' : undefined
-        }));
-      });
-      satirlar.sort(function (a, b) { return (a.sortPriority - b.sortPriority) || (a.currentStock - b.currentStock); });
-      return satirlar;
+    function yeniOneriler(products, settings, yontem, simdi, defter) {
+        if (!M) return [];
+        var ayar = M.temiz(yontem || yontemDegeri);
+        var zaman = simdi ? new Date(simdi).getTime() : Date.now();
+        var ada = {};
+        (products || []).forEach(function (p) { if (p && p.name) ada[p.name] = p; });
+        return M.plan(motorGirdisi(products), defter || defterDegeri, ayar, zaman).map(function (s) {
+            var p = ada[s.ad] || {};
+            return Object.assign({}, p, {
+                currentStock: s.raf, frozenStock: s.donuk,
+                recommendations: (p.recommendations || []).map(function (r) { return Math.max(0, Number(r) || 0); }),
+                currentTarget: s.oneri,
+                amountToCook: s.pisir,
+                eskiCikar: s.cikar,
+                alertLevel: s.seviye,
+                reason: s.sebep,
+                sortPriority: SIRA[s.seviye] || 9,
+                // Kritik alarm sesi yalnız raf boşken pişirme gerekiyorsa (arka-plan/firin-ses.js)
+                sadeceOneri: s.sadeceOneri,
+                displayKind: s.donukYok ? 'bread-no-frozen' : undefined,
+                motor: s
+            });
+        });
     }
 
     /*
@@ -417,12 +384,14 @@
       var ad = {};
       ((ham && ham.data) || []).forEach(function (d) {
         var i = sira[Number(String(d.startDate || '').slice(11, 13))];
-        if (i === undefined) return;
         (d.products || []).forEach(function (p) {
           var n = p.fullName && typeof p.fullName === 'object' ? (p.fullName.tr || p.fullName.en) : (p.fullName || p.name);
           n = n && typeof n === 'object' ? (n.tr || n.en) : n;
           if (!n) return;
-          var x = ad[n] || (ad[n] = { pisenler: [0, 0, 0, 0], satislar: [0, 0, 0, 0] });
+          var x = ad[n] || (ad[n] = { pisenler: [0, 0, 0, 0], satislar: [0, 0, 0, 0], pisenHam: 0 });
+          // Yeni yöntem: bütün dilimlerin pişeni (04-08 dahil), parti defteri bununla açılır
+          x.pisenHam += Math.max(0, Number(p.cookedQuantity) || 0);
+          if (i === undefined) return;
           x.pisenler[i] = Math.max(0, Number(p.cookedQuantity) || 0);
           x.satislar[i] = Math.max(0, Number(p.soldQuantity) || 0);
         });
@@ -470,6 +439,9 @@
     } catch (e) { /* yetim bağlam */ }
 
     JBA.firinHesap = {
+        motorGirdisi: motorGirdisi,
+        defter: function () { return defterDegeri; },
+        defterKoy: function (d) { defterDegeri = d || null; },
         laLorraineMi: laLorraineMi,
         tedarikSor: tedarikSor,
         yeniOneriler: yeniOneriler,

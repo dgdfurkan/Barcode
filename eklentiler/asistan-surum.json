@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.2",
+ "surum": "1.0.3",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -9,13 +9,13 @@
   },
   {
    "yol": "arayuz/kapi.html",
-   "boy": 22967,
-   "sha": "1deae8e7034bb7a9fb175204524d943fd8cc30f56155c18ed7d7d68071ed5ed7"
+   "boy": 23998,
+   "sha": "4de1ccc180217f846d3f221f295b23d432be5d9132b221da81c32c64c4bd37a6"
   },
   {
    "yol": "arayuz/kapi.js",
-   "boy": 35415,
-   "sha": "2bfda494592327b66988063698a72926cdd10c90fea6e8fa3511159c688e7455"
+   "boy": 36446,
+   "sha": "01b7a278bdec29b5c3122e504c29b7564150e9393f3741ef8f54fcc60d8f6b62"
   },
   {
    "yol": "arayuz/secici.js",
@@ -59,8 +59,8 @@
   },
   {
    "yol": "arka-plan/firin-nobet.js",
-   "boy": 12895,
-   "sha": "2d5d9ac7db028e5880a1a992d839a3b7841acc88eb31e236ee2820a73f515c8b"
+   "boy": 13499,
+   "sha": "a39ac8c0087af1c4ad94346e71c24e10a59c980faeaeb8fceaa337feb97519be"
   },
   {
    "yol": "arka-plan/firin-ses.js",
@@ -169,8 +169,8 @@
   },
   {
    "yol": "manifest.json",
-   "boy": 3321,
-   "sha": "fd99d50ea25d065381332650c6e6de3879b77ea2c7585b078c2b75046ab54bca"
+   "boy": 3353,
+   "sha": "970969adafc3447e37b82e63e3da88d988a278f3d7d952f2382f3f9d6bf8d287"
   },
   {
    "yol": "moduller/depo-jeton.js",
@@ -184,18 +184,18 @@
   },
   {
    "yol": "moduller/firin-hesap.js",
-   "boy": 22297,
-   "sha": "0f898889b7b2fd42b3f45babc8d92ec30d7cdc400b28e80bf41c1102424f6a3d"
+   "boy": 20482,
+   "sha": "4c9bcef7281ed15404c1867476c45ea6f83e61f882108ddadf995548f7737071"
   },
   {
    "yol": "moduller/firin-pisirme.js",
-   "boy": 98007,
-   "sha": "7c44b4885e7afab8485e1abce4abc4fb5ff0616810b8eac2a5d64dc8b8647c53"
+   "boy": 98851,
+   "sha": "96cb0a41b06dc850523d2f75ae1e84346ebd32b07cd94fb12eb04fb4b30f5566"
   },
   {
    "yol": "moduller/firin-uyari.js",
-   "boy": 41506,
-   "sha": "d8bb0e2c946375f861f34034bcd0360f9db7fb46efb3481f9beee5f7833448fd"
+   "boy": 45364,
+   "sha": "f9baec49d5e02fc8f089de905b6194c7dbcc82c8685119ff99b96ab96a39d81d"
   },
   {
    "yol": "moduller/gunluk-sayim.js",
@@ -263,14 +263,19 @@
    "sha": "d4cd5ac4700f49a659bbe4e81696030851ff350541ada00f2152323be78b4085"
   },
   {
+   "yol": "ortak/firin-motor.js",
+   "boy": 21516,
+   "sha": "25d609ce72b35b0b03ac0973552986f7a8bdd01e532c7d148fa78488112ae69d"
+  },
+  {
    "yol": "ortak/ses-sentez.js",
    "boy": 18795,
    "sha": "83aa44cdfd000e2b17100f9d84761f730f62eca5aa38af5cad1396fad05fc556"
   },
   {
    "yol": "sayfa-koprusu.js",
-   "boy": 80517,
-   "sha": "3c68a72ebee955e0838afb8d9f2ebed5842220df0431af5cfe38b1a8dc03176e"
+   "boy": 84359,
+   "sha": "f5dcbb5edd2bfff637f9315ebca894c58d0f69be547fb7c158b25521e625fe7a"
   },
   {
    "yol": "site-koprusu.js",

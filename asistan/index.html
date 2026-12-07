@@ -20,7 +20,8 @@
     <link rel="stylesheet" href="../css/motion.css?v=20260907a" />
     <link rel="stylesheet" href="../css/siparisler.css?v=20261205e" />
     <link rel="stylesheet" href="../css/yardimcilar.css?v=20261110a" />
-    <link rel="stylesheet" href="../css/asistan-sayfa.css?v=20261206c" />
+    <link rel="stylesheet" href="../css/asistan-sayfa.css?v=20261208a" />
+    <link rel="stylesheet" href="../css/firin-sim.css?v=20261208b" />
     <script src="../js/auth-token.js?v=20261007a"></script>
     <script src="../js/db-config.js?v=20260828i"></script>
     <script src="../js/jb-db.js?v=20261014a"></script>
@@ -73,9 +74,19 @@
         <div id="asIcerik" class="sip-icerik" hidden>
             <section class="yrd-baslik">
                 <h1>Jet Barkod Asistan</h1>
-                <p>Kendiliğinden güncelleme ve Hızlı Bul etiketleri. Ayarların hesabında yedekli; güncelleme hiçbirini silmez.</p>
+                <p>Kendiliğinden güncelleme, Hızlı Bul etiketleri ve fırın pişirme simülasyonu. Ayarların hesabında yedekli; güncelleme hiçbirini silmez.</p>
             </section>
 
+            <div class="as-sekmeler" role="tablist" aria-label="Asistan bölümleri" id="asSekmeler">
+                <button type="button" role="tab" id="asSekmeGenel" data-sekme="genel" aria-controls="asPanelGenel" aria-selected="true">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.8v3.6h-3.6"/></svg><span>Genel</span>
+                </button>
+                <button type="button" role="tab" id="asSekmeFirin" data-sekme="firin" aria-controls="asPanelFirin" aria-selected="false" tabindex="-1">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="11" rx="2"/><path d="M3.5 8.5h13M6.5 6.5h.01M9 6.5h.01"/><path d="M7.5 11.5h5"/></svg><span>Fırın Pişirme</span>
+                </button>
+            </div>
+
+            <div id="asPanelGenel" role="tabpanel" aria-labelledby="asSekmeGenel">
             <section class="as-kart" id="asGuncelle" aria-labelledby="asGuncelleBaslik">
                 <div class="as-serit" id="asSerit" aria-live="polite">
                     <span class="as-serit__ikon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.8v3.6h-3.6"/></svg></span>
@@ -102,9 +113,14 @@
                 </div>
                 <div class="as-etiket" id="asEtiketGovde"></div>
             </section>
+            </div>
+
+            <div id="asPanelFirin" class="fs" role="tabpanel" aria-labelledby="asSekmeFirin" hidden></div>
         </div>
     </main>
 
     <script src="../js/asistan-sayfa.js?v=20261206c"></script>
+    <script src="../jet-barkod-asistan/ortak/firin-motor.js?v=20261208b"></script>
+    <script src="../js/firin-sim.js?v=20261208b"></script>
 </body>
 </html>

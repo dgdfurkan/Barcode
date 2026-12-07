@@ -88,9 +88,21 @@ function sebepMetni(c) {
     return 'Panel sekmesi cevap vermedi; sekmeyi yenile.';
 }
 
+/* Yeni pişirme yönteminde sabah dilimi 08:00'den önce pişirilir (kılavuz):
+   hazırlık bildirimi için kontrol 07:00'de başlar. Eski yöntem değişmedi. */
+let yeniYontem = false;
+async function yontemOku() {
+    try {
+        const r = await chrome.storage.local.get('jbaFirinYontem');
+        yeniYontem = !!(r && r.jbaFirinYontem && r.jbaFirinYontem.ad === 'yeni');
+    } catch (e) { yeniYontem = false; }
+}
+yontemOku();
+function acilisSaati() { return yeniYontem ? 7 : ACILIS_SAATI; }
+
 function mesaiDisi() {
     const s = new Date().getHours();
-    return s < ACILIS_SAATI || s >= KAPANIS_SAATI;
+    return s < acilisSaati() || s >= KAPANIS_SAATI;
 }
 
 /* 23:30-23:59 gün sonu: rafta kalan fırın ürünleri (ekmek hariç) çıkarılsın.
@@ -155,7 +167,7 @@ async function kontrol(sebep) {
         if (!geceTemizlendi) {
             geceTemizlendi = true;
             await yay(sekmeler, null);
-            durumYaz('Mesai dışı; 08:00\'de başlar.');
+            durumYaz('Mesai dışı; ' + String(acilisSaati()).padStart(2, '0') + ':00\'de başlar.');
         }
         return;
     }
@@ -258,6 +270,7 @@ chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) globalThis.jbaF
 chrome.runtime.onStartup.addListener(alarmKur);
 chrome.runtime.onInstalled.addListener(alarmKur);
 chrome.storage.onChanged.addListener((d, alan) => {
+    if (alan === 'local' && d.jbaFirinYontem) yontemOku();
     if (alan !== 'local' || !d[AYAR_ANAHTARI]) return;
     alarmKur().then((a) => {
         if (!a.acik) {

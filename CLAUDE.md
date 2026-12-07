@@ -99,6 +99,9 @@ ADR de güncellenir, yoksa bir sonraki oturum eski kararla çalışır.
 yeniler; dosya adları yalnız harf, rakam, `._-`) ve Hızlı Bul etiketleri (`js/hb-etiket.js`,
 ortak çekirdek `jet-barkod-asistan/ortak/etiket-dizin.js`, Asistan `arka-plan/etiket.js`).
 Sessiz işler `js/asistan-arka.js`, `asistan-koprusu.js` Asistan selam verince yükler.
+Sekmeler: Genel ve Fırın Pişirme (`#firin`, `js/firin-sim.js` + `css/firin-sim.css`): yeni fırın yönteminin
+gün simülatörü. Hesap Asistan'ın kendi motoru `jet-barkod-asistan/ortak/firin-motor.js` (bildirim, fırın sayfası
+paneli ve simülatör aynı dosya); kural değişince önce simülatörde denenir. Eski fırın yöntemine dokunulmaz.
 
 **Franchise duyuruları → Telegram:** Asistan `arka-plan/duyuru.js` saatte bir duyuru listesini ve
 yeni duyurunun ürün stoğunu okur; `vps-api/duyuru/` ayrıştırır, kartı çizer, hesap başına bir kez yollar.

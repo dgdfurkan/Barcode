@@ -246,10 +246,13 @@
         });
     }
 
-    /* Pişirme yöntemi (moduller/firin-uyari.js okuyor) */
-    var YONTEM_VARSAYILAN = { ad: 'eski', hesap: 'toplam', cikar: 'kadar', esik: 1 };
+    /* Pişirme yöntemi (moduller/firin-hesap.js ve ortak/firin-motor.js okuyor).
+       Eski yöntemin ayarı yok; yeni yöntemin seçenekleri yalnız "Yeni" seçiliyken görünür. */
+    var YONTEM_VARSAYILAN = { ad: 'eski', s: 2, tolerans: 20, ileri: 20, esik: 1, hazirlik: 20, dilimSonu: true };
+    var YONTEM_SAYI = { tolerans: 1, ileri: 1, esik: 1, hazirlik: 1 };
     var yontemKok = document.getElementById('katYontem');
     if (yontemKok) {
+        var dilimSonu = document.getElementById('yontemDilimSonu');
         var yontemCiz = function (y) {
             Array.prototype.forEach.call(yontemKok.querySelectorAll('[data-yontem]'), function (g) {
                 var alan = g.getAttribute('data-yontem');
@@ -259,27 +262,37 @@
             });
             var yeni = y.ad === 'yeni';
             document.getElementById('yontemYeni').hidden = !yeni;
+            if (dilimSonu) dilimSonu.checked = y.dilimSonu !== false;
             document.getElementById('yontemAciklama').textContent = yeni
-                ? 'Öneri geride kalmasın, stok hiç bitmesin. Az satan ürün de öneri kadar pişirilir.'
+                ? 'Öneri kadar, dilimden önce pişir. Pişen 4 saat sonra atığa çıkılır. Raf eşiğe inince sınır kadar, tane tane ek pişirme.'
                 : 'Pişirme panelinin acil ve kritik satırları. Bugünkü davranış.';
-            document.getElementById('yontemHesapAciklama').textContent = y.hesap === 'dilim'
-                ? 'Her dilimde o dilimin önerisi kadar pişirilir. Daha çok taze ürün, daha çok atık.'
-                : 'Bugün o saate kadarki toplam öneri tutturulur; önden fazla pişirilen sonraki dilimi karşılar. Puan gün toplamına bakıyor.';
+            var ek = document.getElementById('yontemEkAciklama');
+            if (ek) ek.textContent = Number(y.tolerans) === 0
+                ? 'Ek pişirme kapalı: dilim önerisinden fazlası istenmez.'
+                : 'Öneri tamamlandıktan sonra raf ' + (Number(y.esik) === 0 ? 'bitince' : y.esik + ' adede inince') + ', önerinin en çok %' + y.tolerans +
+                  '\'i kadar. Her seferinde önümüzdeki ' + y.ileri + ' dakikada satılacak kadar.';
             var ozet = document.getElementById('yontemOzet');
-            if (ozet) ozet.textContent = yeni ? 'Yeni · ' + (y.hesap === 'dilim' ? 'her dilim' : 'gün toplamı') : 'Eski yöntem';
+            if (ozet) ozet.textContent = yeni ? 'Yeni · 4 saat, ek %' + y.tolerans : 'Eski yöntem';
         };
         chrome.storage.local.get('jbaFirinYontem', function (r) {
-            var y = Object.assign({}, YONTEM_VARSAYILAN, (r && r.jbaFirinYontem) || {});
+            var k = (r && r.jbaFirinYontem) || {};
+            // Eski "yeni yöntem" kaydı (hesap/cikar alanları) yeni seçeneklerle açılır
+            var y = Object.assign({}, YONTEM_VARSAYILAN, k.s === 2 ? k : { ad: k.ad || 'eski' });
             yontemCiz(y);
+            var yaz = function () { yontemCiz(y); chrome.storage.local.set({ jbaFirinYontem: y }); };
             yontemKok.addEventListener('click', function (e) {
                 var b = e.target.closest('[data-yontem] button');
                 if (!b) return;
                 var alan = b.closest('[data-yontem]').getAttribute('data-yontem');
                 var d = b.getAttribute('data-deger');
-                y[alan] = alan === 'esik' ? Number(d) : d;
-                yontemCiz(y);
-                chrome.storage.local.set({ jbaFirinYontem: y });
+                y[alan] = YONTEM_SAYI[alan] ? Number(d) : d;
+                yaz();
             });
+            if (dilimSonu) dilimSonu.addEventListener('change', function () { y.dilimSonu = dilimSonu.checked; yaz(); });
+        });
+        var simDugme = document.getElementById('yontemSim');
+        if (simDugme) simDugme.addEventListener('click', function () {
+            chrome.tabs.create({ url: 'https://jetbarkod.com.tr/asistan/#firin' });
         });
     }
 

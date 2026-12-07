@@ -1520,14 +1520,23 @@
                 warning: { border: '#f59e0b', bg: '#fffbeb', labelBg: '#fef3c7' },
                 info: { border: '#3b82f6', bg: '#eff6ff', labelBg: '#dbeafe' },
                 oneri: { border: '#3b82f6', bg: '#eff6ff', labelBg: '#dbeafe' },
-                surplus: { border: '#0d9488', bg: '#f0fdfa', labelBg: '#ccfbf1' }
+                surplus: { border: '#0d9488', bg: '#f0fdfa', labelBg: '#ccfbf1' },
+                // Yeni yöntem (ortak/firin-motor.js)
+                cikis: { border: '#ef4444', bg: '#fef2f2', labelBg: '#fee2e2' },
+                hazirlik: { border: '#3b82f6', bg: '#eff6ff', labelBg: '#dbeafe' },
+                ek: { border: '#f59e0b', bg: '#fffbeb', labelBg: '#fef3c7' },
+                sinir: { border: '#94a3b8', bg: '#f8fafc', labelBg: '#e2e8f0' }
               };
               const labels = {
                 danger: 'ACİL PİŞİR',
                 warning: 'PİŞİRME GEREKLİ',
                 info: 'HAZIRLIK YAP',
-                oneri: p.eskiCikar > 0 ? 'ÇIKIŞ + PİŞİR' : 'ÖNERİ GERİDE',
-                surplus: 'FAZLA'
+                oneri: p.eskiCikar > 0 ? 'ÇIKIŞ + PİŞİR' : 'ÖNERİ EKSİK',
+                surplus: 'FAZLA',
+                cikis: p.amountToCook > 0 ? 'ÇIKIŞ + PİŞİR' : 'ATIĞA ÇIK',
+                hazirlik: 'DİLİM HAZIRLIĞI',
+                ek: 'EK PİŞİR',
+                sinir: 'SINIR DOLDU'
               };
               let currentColors;
               let labelHtml;
@@ -1548,8 +1557,12 @@
                 mainTitle = 'Donuktan pişirilecek stok görünmüyor';
               } else if (p.alertLevel === 'surplus') {
                 mainTitle = `${p.amountToCook} Adet Fazla`;
+              } else if (p.eskiCikar > 0 && !(p.amountToCook > 0)) {
+                mainTitle = `${p.eskiCikar} Adet Atığa Çıkılacak`;
               } else if (p.eskiCikar > 0) {
                 mainTitle = `${p.eskiCikar} Çıkar · ${p.amountToCook} Pişir`;
+              } else if (p.alertLevel === 'sinir') {
+                mainTitle = 'Raf boş, ek pişirme sınırı doldu';
               }
               // Dilim tablosu: Öneri / Pişirilen / Satılan, en sağda Toplam (elle kontrol için)
               const dilimTablo = JBA.firinHesap.dilimTablosuHtml(p, currentSlotIndex);

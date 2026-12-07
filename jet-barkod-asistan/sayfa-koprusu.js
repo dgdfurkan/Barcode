@@ -1254,6 +1254,73 @@
         });
     }
 
+    /* Fırın çıkışları (yeni pişirme yöntemi, moduller/firin-uyari.js): bugünün
+       Satıştan Kaldırma kayıtlarından yalnız fırın sebepli olanlar. Panelin kendi
+       liste isteği; 3 dakika önbellek (bildirim 5 dakikada bir soruyor). */
+    var FIRIN_CIKIS_ARA_MS = 3 * 60 * 1000;
+    var firinCikisSon = null;
+    var firinCikisZaman = 0;
+    var firinCikisSuruyor = null;
+
+    function firinCikislari() {
+        if (firinCikisSuruyor) return firinCikisSuruyor;
+        if (firinCikisSon && Date.now() - firinCikisZaman < FIRIN_CIKIS_ARA_MS) return Promise.resolve(firinCikisSon);
+        var depo = depoKimligi();
+        if (!depo) return Promise.resolve({ ok: false, sebep: 'depo' });
+        if (!jetonVarMi() || !asilFetch) return Promise.resolve({ ok: false, sebep: 'oturum' });
+        var simdi = new Date();
+        var bas = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate(), 0, 0, 0, 0);
+        var son = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate(), 23, 59, 59, 999);
+        var govde = JSON.stringify({ createdAt: { startDate: bas.toISOString(), endDate: son.toISOString() }, warehouses: [depo] });
+        var basliklar = {};
+        Object.keys(panelBasliklari).forEach(function (k) { basliklar[k] = panelBasliklari[k]; });
+        basliklar['content-type'] = 'application/json';
+        var LIMIT = 100;
+        var cikislar = [];
+        var gorulen = {};
+        function devam(offset) {
+            return asilFetch(TEMEL + '/blocked-stocks/filter?offset=' + offset + '&limit=' + LIMIT, {
+                method: 'POST', headers: basliklar, body: govde, credentials: 'include'
+            }).then(function (r) {
+                if (r.status === 401 || r.status === 403) throw new Error('oturum');
+                if (!r.ok) throw new Error('http ' + r.status);
+                return r.json();
+            }).then(function (j) {
+                var d = j && j.data;
+                var liste = d && Array.isArray(d.blockedStocks) ? d.blockedStocks : [];
+                var toplam = d && typeof d.total === 'number' ? d.total : liste.length;
+                liste.forEach(function (k) {
+                    if (!k || !k.id || gorulen[k.id] || !firinCikisiMi(k)) return;
+                    gorulen[k.id] = true;
+                    // İptal edilen çıkış atık sayılmaz
+                    if (k.status === 700) return;
+                    var p = k.product || {};
+                    cikislar.push({
+                        id: String(k.id), urunId: String(p.id || ''), ad: String(p.fullName || p.name || '').slice(0, 120),
+                        adet: Number(k.count) || 0, zaman: k.createdAt || null
+                    });
+                });
+                var sonraki = offset + LIMIT;
+                if (liste.length === LIMIT && sonraki < toplam && sonraki < 1000) {
+                    return new Promise(function (coz) { setTimeout(coz, ARA_MS); }).then(function () { return devam(sonraki); });
+                }
+                return { ok: true, cikislar: cikislar };
+            });
+        }
+        firinCikisSuruyor = devam(0)
+            .catch(function (e) {
+                var m = String(e && e.message || e);
+                return { ok: false, sebep: m === 'oturum' ? 'oturum' : (/^http/.test(m) ? m : 'ağ') };
+            })
+            .then(function (sonuc) {
+                firinCikisSuruyor = null;
+                firinCikisZaman = Date.now();
+                firinCikisSon = sonuc;
+                return sonuc;
+            });
+        return firinCikisSuruyor;
+    }
+
     function kaldirmaListesi(gun) {
         if (kaldirmaSuruyor) return kaldirmaSuruyor;
         if (kaldirmaSon && kaldirmaSon.gun === Math.max(1, Math.min(31, Number(gun) || 14)) && Date.now() - kaldirmaZaman < KALDIRMA_ARA_MS) return Promise.resolve(kaldirmaSon);
@@ -1593,6 +1660,13 @@
             var tno = d.no;
             tedarikListesi(d.zorla === true).then(function (sonuc) {
                 gonder({ type: 'JB_TEDARIK', no: tno, sonuc: sonuc });
+            });
+            return;
+        }
+        if (d && d.type === 'JB_FIRIN_CIKIS_SOR') {
+            var cno = d.no;
+            firinCikislari().then(function (sonuc) {
+                gonder({ type: 'JB_FIRIN_CIKIS', no: cno, sonuc: sonuc });
             });
             return;
         }
