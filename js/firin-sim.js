@@ -105,7 +105,7 @@
         surum: 0,
         calisiyor: false, hiz: 15, birikim: 0, sonKare: 0, kare: 0,
         tahmin: null, olcek: [],
-        elleUrun: '', elleAdet: 1,
+        elleUrun: '', elleAdet: 1, gid: 0, olayFiltre: 'hepsi', satisKaynak: 'talep', notZaman: 0, kayitZaman: 0,
         izler: [], satirImza: '', olayImza: '', oncekiAnahtar: {}, yeniVurgu: {},
         siradaki: null, siradakiAnahtar: ''
     };
@@ -172,15 +172,15 @@
                 return {
                     ad: x.ad, oneri: x.oneri, donuk: x.donuk, raf: 0, ps: [0, 0, 0, 0, 0, 0], satis: [0, 0, 0, 0],
                     satilan: 0, pisen: 0, atik: 0, kacan: 0, partiler: [], seri: new Int16Array(UZUN + 1),
-                    kacanM: [], cikisM: [], tal: talepDiz(x.ad, x.talep, d.tohum), bos: null
+                    kacanM: [], cikisM: [], tal: d.satisKaynak === 'elle' ? new Uint16Array(UZUN + 1) : talepDiz(x.ad, x.talep, d.tohum), bos: null
                 };
             })
         };
     }
     function urunBul(W, ad) { for (var i = 0; i < W.u.length; i++) if (W.u[i].ad === ad) return W.u[i]; return null; }
 
-    function olayEkle(W, m, tur, ad, metin, alt) {
-        var o = { m: m, tur: tur, ad: ad, metin: metin, alt: alt || '', kacan: 0 };
+    function olayEkle(W, m, tur, ad, metin, alt, gid) {
+        var o = { m: m, tur: tur, ad: ad, metin: metin, alt: alt || '', kacan: 0, gid: gid || 0 };
         W.olay.push(o);
         W.ov++;
         return o;
@@ -195,22 +195,38 @@
         });
     }
 
-    function sat(W, x, m) {
+    function partiYazi(l) { return l.map(saat).join(' ve ') + (l.length > 1 ? ' partilerinden' : ' partisinden'); }
+
+    /* Bir adet satış (en eski partiden); raf boşsa kaçar. Aynı dakikadaki satışlar tek olayda toplanır */
+    function sat(W, x, m, gid) {
         if (x.raf <= 0) {
             x.kacan++;
             x.kacanM.push(m);
             if (x.bos) { x.bos.kacan++; x.bos.alt = x.bos.kacan + ' satış kaçtı'; W.ov++; }
-            return;
+            return 0;
         }
         x.raf--;
         x.satilan++;
         var j = M.dilimNo(BAS + m);
         if (j >= 0 && j <= 3) x.satis[j]++;
+        var pm = null;
         for (var i = 0; i < x.partiler.length; i++) {
             var p = x.partiler[i];
-            if (p.k > 0) { p.k--; if (!p.k) p.son = m; break; }
+            if (p.k > 0) { p.k--; if (!p.k) p.son = m; pm = p.m; break; }
         }
+        var o = W.olay[W.olay.length - 1];
+        if (!o || o.tur !== 'satis' || o.m !== m || o.ad !== x.ad || o.gid !== (gid || 0)) {
+            o = olayEkle(W, m, 'satis', x.ad, '', '', gid);
+            o.n = 0;
+            o.pm = [];
+        }
+        o.n++;
+        if (pm !== null && o.pm.indexOf(pm) < 0) o.pm.push(pm);
+        o.metin = o.n + ' satıldı';
+        o.alt = (gid ? 'Senin satışın · ' : '') + (o.pm.length ? partiYazi(o.pm) + ' · ' : '') + 'rafta ' + x.raf;
+        W.ov++;
         if (!x.raf) x.bos = olayEkle(W, m, 'bos', x.ad, 'rafı boşaldı', '');
+        return 1;
     }
 
     /* Yeni parti üç izden birine: boş iz, yoksa en eski partinin izi (çubuklar zamanla yer değiştirmez) */
@@ -227,7 +243,7 @@
         return en;
     }
 
-    function pisir(W, x, n, m, tur, alt) {
+    function pisir(W, x, n, m, tur, alt, gid) {
         n = Math.min(tam(n), x.donuk);
         if (n <= 0) return 0;
         x.donuk -= n;
@@ -236,11 +252,11 @@
         x.ps[Math.floor((BAS + m) / 240)] += n;
         x.partiler.push({ m: m, a: n, k: n, son: null, cikis: 0, iz: izSec(x, m), ek: null });
         x.bos = null;
-        olayEkle(W, m, tur === 'ek' ? 'ek' : 'pisir', x.ad, n + ' pişirildi', alt);
+        olayEkle(W, m, tur === 'ek' ? 'ek' : 'pisir', x.ad, n + ' pişirildi', alt, gid);
         return n;
     }
 
-    function cikar(W, x, n, m, alt) {
+    function cikar(W, x, n, m, alt, gid) {
         n = Math.min(tam(n), x.raf);
         if (n <= 0) return 0;
         x.raf -= n;
@@ -257,7 +273,7 @@
         W.cl.push({ id: 's' + (++W.cid), ad: x.ad, adet: n, zaman: an(m) });
         x.cikisM.push({ m: m, n: n });
         if (!x.raf) x.bos = null;
-        olayEkle(W, m, 'cikar', x.ad, n + ' atığa çıkıldı', alt);
+        olayEkle(W, m, 'cikar', x.ad, n + ' atığa çıkıldı', alt, gid);
         return n;
     }
 
@@ -310,45 +326,92 @@
     }
 
     /* Bir öneri satırını uygula: önce çıkış (en eski parti), sonra pişirme */
-    function satirUygula(W, r, m) {
+    function satirUygula(W, r, m, gid) {
         var x = urunBul(W, r.ad);
         if (!x) return false;
-        var c = r.cikar > 0 ? cikar(W, x, r.cikar, m, r.tur === 'gunsonu' ? 'Gün sonu, rafta kalan' : ilkCumle(r.sebep)) : 0;
-        var p = r.pisir > 0 ? pisir(W, x, r.pisir, m, r.tur, pisirNedeni(r)) : 0;
+        var c = r.cikar > 0 ? cikar(W, x, r.cikar, m, r.tur === 'gunsonu' ? 'Gün sonu, rafta kalan' : ilkCumle(r.sebep), gid) : 0;
+        var p = r.pisir > 0 ? pisir(W, x, r.pisir, m, r.tur, pisirNedeni(r), gid) : 0;
         if (!c && !p) return false;
-        if (W.kayit) W.kayit.push({ m: m, tur: 'satir', ad: r.ad, r: r });
+        if (W.kayit) W.kayit.push({ m: m, tur: 'satir', ad: r.ad, yc: !!r.yc });
         W.uygulanan.push({ m: m, ad: r.ad, tur: r.tur, seviye: r.seviye, sebep: r.sebep,
             miktar: [c ? c + ' atığa çıkıldı' : '', p ? p + ' pişirildi' : ''].filter(Boolean).join(' · ') });
         return true;
     }
 
-    function uygula(W, g, m) {
-        if (g.tur === 'satir') return satirUygula(W, g.r, m);
-        var x = urunBul(W, g.ad);
-        if (!x) return false;
-        return g.tur === 'cikar' ? !!cikar(W, x, g.n, m, 'Elle') : !!pisir(W, x, g.n, m, 'elle', 'Elle');
+    function sonOlay(W, gid, tur) {
+        for (var i = W.olay.length - 1; i >= 0 && i >= W.olay.length - 4; i--) if (W.olay[i].gid === gid && W.olay[i].tur === tur) return W.olay[i];
+        return null;
     }
 
-    function adim(W, oto) {
-        var m = ++W.m, dk = BAS + m;
-        if (dk % 240 === 0 && dk >= 480 && dk < 1440) olayEkle(W, m, 'dilim', '', M.dkYazi(dk) + '-' + M.dkYazi(dk + 240) + ' dilimi başladı', '');
-        W.u.forEach(function (x) { for (var i = x.tal[m]; i > 0; i--) sat(W, x, m); });
-        gozle(W, m);
-        var satir = planla(W, m), oldu = false;
+    /* Kullanıcının olayı. Yapılamayan (raf ya da donuk boş) olay da listede kalır ki silinebilsin */
+    function uygula(W, g, m) {
+        if (g.tur === 'satir') {
+            // "Uygula": o dakikada Asistan bu ürün için ne diyorsa o (adet sabit değil; öncesi değişirse öneri de değişir)
+            var s_ = null;
+            W.satir.forEach(function (x) { if (!s_ && x.ad === g.ad && eylemli(x)) s_ = x; });
+            if (s_ && g.yc) s_ = Object.assign({}, s_, { pisir: 0 });
+            if (s_ && satirUygula(W, s_, m, g.id)) return true;
+            olayEkle(W, m, 'dilim', g.ad, 'öneri uygulanamadı', 'Bu saatte Asistan bu ürün için bir şey demiyor', g.id);
+            return false;
+        }
+        var x = urunBul(W, g.ad);
+        if (!x) return false;
+        var n = tam(g.n, 999);
+        if (g.tur === 'sat') {
+            var satilan = 0;
+            for (var i = 0; i < n; i++) satilan += sat(W, x, m, g.id);
+            if (satilan < n) {
+                var o = satilan ? sonOlay(W, g.id, 'satis') : null;
+                if (o) o.alt += ' · ' + (n - satilan) + ' kaçtı';
+                else olayEkle(W, m, 'bos', x.ad, (n - satilan) + ' satış kaçtı', 'Senin satışın · raf boş', g.id);
+            }
+            return true;
+        }
+        var ok = g.tur === 'cikar' ? cikar(W, x, n, m, 'Senin işlemin', g.id) : pisir(W, x, n, m, 'elle', 'Senin işlemin', g.id);
+        if (!ok) olayEkle(W, m, 'dilim', x.ad, g.tur === 'cikar' ? 'atığa çıkılamadı' : 'pişirilemedi',
+            'Senin işlemin · ' + (g.tur === 'cikar' ? 'rafta ürün yok' : 'donukta ürün yok'), g.id);
+        return !!ok;
+    }
+
+    /* Asistan'ın tepkisi: plan; Asistan'a Uy'da öneri hemen uygulanır (dilim hazırlığı fırına koyma saatinde) */
+    function tepki(W, m, oto) {
+        var dk = BAS + m, satir = planla(W, m);
         if (oto) {
+            var oldu = false;
             satir.forEach(function (r) {
-                // Dilim hazırlığı fırına koyma saatinde; o ana kadar yalnız süresi dolan çıkar
-                if (r.tur === 'hazirlik' && dk < r.koyma) r = Object.assign({}, r, { pisir: 0 });
+                if (r.tur === 'hazirlik' && dk < r.koyma) r = Object.assign({}, r, { pisir: 0, yc: r.pisir > 0 });
                 if (satirUygula(W, r, m)) oldu = true;
             });
-        } else {
-            for (var i = 0; i < d.gunluk.length; i++) if (d.gunluk[i].m === m && uygula(W, d.gunluk[i], m)) oldu = true;
+            if (oldu) { gozle(W, m); ekIsaretle(W, m); satir = planla(W, m); }
         }
-        if (oldu) { gozle(W, m); ekIsaretle(W, m); satir = planla(W, m); }
         var once = {};
         W.satir.forEach(function (r) { once[anahtar(r)] = 1; });
         satir.forEach(function (r) { if (eylemli(r) && !once[anahtar(r)]) W.yeni.push({ m: m, ad: r.ad, tur: r.tur, c: r.cikar > 0, p: r.pisir > 0 }); });
         W.satir = satir;
+    }
+
+    /* Kullanıcının olayı uygulanır; Asistan aynı dakikada görür ve tepki verir */
+    function olayUygula(W, g, m, oto) {
+        var ok = uygula(W, g, m);
+        if (W.kayit && g.tur !== 'satir') W.kayit.push(g);
+        gozle(W, m);
+        ekIsaretle(W, m);
+        tepki(W, m, oto);
+        return ok;
+    }
+
+    /* Bir dakika: talepten satış, Asistan gözler ve tepki verir, sonra kullanıcının o dakikadaki olayları (eklendiği sırayla).
+       Canlı eklenen olay da aynı sırayla işlenir: geri sarıp yeniden oynatınca gün birebir aynı gelir. */
+    function adim(W, oto) {
+        var m = ++W.m, dk = BAS + m;
+        if (dk % 240 === 0 && dk >= 480 && dk < 1440) olayEkle(W, m, 'dilim', '', M.dkYazi(dk) + '-' + M.dkYazi(dk + 240) + ' dilimi başladı', '');
+        W.u.forEach(function (x) { for (var i = x.tal[m]; i > 0; i--) sat(W, x, m, 0); });
+        gozle(W, m);
+        tepki(W, m, oto);
+        for (var i = 0; i < d.gunluk.length; i++) {
+            var g = d.gunluk[i];
+            if (g.m === m && !(oto && g.tur === 'satir')) olayUygula(W, g, m, oto);
+        }
         W.u.forEach(function (x) { x.seri[m] = x.raf; });
     }
 
@@ -390,6 +453,50 @@
             for (var m = 0; m <= UZUN; m++) if (x.seri[m] > en) en = x.seri[m];
             return Math.max(4, en);
         });
+    }
+
+    function tahminTazele() {
+        var once = d.olcek.join(',');
+        tahminKur();
+        if (d.olcek.join(',') !== once) izlerKur();
+        tahminCiz();
+    }
+
+    // ------------------------------------------------------------------
+    // Kayıt: kurduğun senaryo bu tarayıcıda kalır
+    // ------------------------------------------------------------------
+
+    var KAYIT = 'jbFirinSim1';
+    function kaydet() {
+        clearTimeout(d.kayitZaman);
+        d.kayitZaman = setTimeout(function () {
+            try {
+                localStorage.setItem(KAYIT, JSON.stringify({ s: d.senaryo, u: d.urunler, a: d.ayar, t: d.tohum, k: d.satisKaynak, o: d.oto, g: d.gunluk, gid: d.gid }));
+            } catch (e) { /* depolama kapalı ya da dolu */ }
+        }, 300);
+    }
+    function yukle() {
+        try {
+            var k = JSON.parse(localStorage.getItem(KAYIT) || 'null');
+            if (!k || !Array.isArray(k.u)) return false;
+            var dort = function (l, ust) { return [0, 1, 2, 3].map(function (j) { return tam(l && l[j], ust); }); };
+            d.senaryo = SENARYO.some(function (x) { return x.id === k.s; }) ? k.s : '';
+            d.urunler = k.u.slice(0, EN_COK_URUN).map(function (u) {
+                return { ad: String((u && u.ad) || '').slice(0, 40), oneri: dort(u && u.oneri, 999), talep: dort(u && u.talep, 999), donuk: tam(u && u.donuk, 9999) };
+            });
+            d.ayar = M.temiz(Object.assign({}, k.a, { ad: 'yeni' }));
+            d.tohum = tam(k.t, 9973) || 1;
+            d.satisKaynak = k.k === 'elle' ? 'elle' : 'talep';
+            d.oto = k.o !== false;
+            d.gunluk = (Array.isArray(k.g) ? k.g : []).filter(function (g) {
+                if (g && g.tur === 'satir' && !g.ad && g.r) g.ad = g.r.ad;
+                return g && typeof g.m === 'number' && g.m >= 0 && g.m <= UZUN && /^(sat|pisir|cikar|satir)$/.test(g.tur) && typeof g.ad === 'string';
+            }).map(function (g) { return { m: g.m, tur: g.tur, ad: g.ad, n: tam(g.n, 999), yc: !!g.yc, id: tam(g.id, 1e9) }; }).slice(0, 3000);
+            d.gid = tam(k.gid, 1e9);
+            d.gunluk.forEach(function (g) { if (g.id > d.gid) d.gid = g.id; });
+            d.gunluk.forEach(function (g) { if (!g.id) g.id = ++d.gid; });
+            return true;
+        } catch (e) { return false; }
     }
 
     // ------------------------------------------------------------------
@@ -479,37 +586,58 @@
         ciz();
     }
 
-    /* Kendim Yaparım: işlem şimdiki dakikaya yazılır, sonrası silinir (geri sarıp farklı yapınca gün dallanır) */
+    /* Elle olay şimdiki dakikaya eklenir. Sonraki olaylar silinmez: geri sarıp araya olay eklenebilir */
     function elleIslem(g) {
         durdur();
         var W = d.W;
         if (!W || W.m < 0) return;
+        var x = g.ad ? urunBul(W, g.ad) : null;
+        if (g.tur === 'cikar' && x && x.raf <= 0) { elleNot('Rafta ' + x.ad + ' yok, atığa çıkılacak bir şey yok.'); return; }
+        if (g.tur === 'pisir' && x && x.donuk <= 0) { elleNot('Donukta ' + x.ad + ' kalmadı.'); return; }
         g.m = W.m;
-        d.gunluk = d.gunluk.filter(function (x) { return x.m <= W.m; });
-        if (!uygula(W, g, W.m)) { ciz(); return; }
+        g.id = ++d.gid;
         d.gunluk.push(g);
-        gozle(W, W.m);
-        ekIsaretle(W, W.m);
-        W.satir = planla(W, W.m);
-        W.u.forEach(function (x) { x.seri[W.m] = x.raf; });
+        olayUygula(W, g, W.m, d.oto);
+        W.u.forEach(function (y) { y.seri[W.m] = y.raf; });
         d.yeniVurgu = {};
+        tahminTazele();
+        kaydet();
+        ciz();
+    }
+
+    function olaySil(id) {
+        durdur();
+        d.gunluk = d.gunluk.filter(function (g) { return g.id !== id; });
+        var m = d.W ? d.W.m : 0;
+        d.surum++;
+        d.W = kos(m, d.oto);
+        tahminTazele();
+        kaydet();
         ciz();
     }
 
     function modDegis(oto) {
         if (d.oto === oto) return;
         durdur();
-        // Asistan'a uyulan buraya kadarki gün elle günlüğe geçer: geri sarınca aynı gün gelir
-        d.gunluk = !oto && d.W ? otoGunlugu(d.W.m) : [];
+        if (!oto && d.W) {
+            // Asistan'a uyulan buraya kadarki gün elle günlüğe geçer: geri sarınca aynı gün gelir
+            var simdi = d.W.m;
+            var gelecek = d.gunluk.filter(function (g) { return g.m > simdi && g.tur !== 'satir'; });
+            d.gunluk = otoGunlugu(simdi).concat(gelecek);
+        } else {
+            d.gunluk = d.gunluk.filter(function (g) { return g.tur !== 'satir'; });
+        }
         d.oto = oto;
         yenidenHesapla();
+        kaydet();
     }
 
-    /* Asistan'a uyulan günün işlemlerini elle günlüğüne çevirir (her satır aynı dakikada uygulanmış sayılır) */
+    /* Asistan'a uyulan günün işlemleri, kullanıcının olaylarıyla aynı sırada elle günlüğüne */
     function otoGunlugu(hedef) {
         var W = dunyaKur();
         W.kayit = [];
         while (W.m < hedef) adim(W, true);
+        W.kayit.forEach(function (g) { if (!g.id) g.id = ++d.gid; });
         return W.kayit;
     }
 
@@ -560,9 +688,12 @@
                 '<div class="fs-ust">' +
                     '<div class="fs-grup"><span class="fs-etiket" id="fsSenaryoEtk">Senaryo</span><div id="fsSenaryo"></div></div>' +
                     '<div class="fs-grup"><span class="fs-etiket">Kim Uygular</span><div id="fsMod"></div></div>' +
+                    '<div class="fs-grup"><span class="fs-etiket">Satışlar</span><div id="fsSatis"></div></div>' +
                 '</div>' +
                 '<div class="fs-oynatici">' +
-                    '<div class="fs-saat"><strong id="fsSaat" aria-live="off">07:00</strong><span id="fsDilim"></span></div>' +
+                    '<div class="fs-saat"><button type="button" class="fs-saat__dugme" id="fsSaat" title="Saati yaz">07:00</button>' +
+                        '<input type="text" class="fs-saat__gir" id="fsSaatGir" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="09:30" aria-label="Saat yaz, örneğin 09:30" hidden>' +
+                        '<span id="fsDilim"></span></div>' +
                     '<div class="fs-kontrol">' +
                         '<button type="button" class="as-dugme fs-ikon" id="fsBasa" aria-label="Başa dön" title="Başa dön">' + IKON.basa + '</button>' +
                         '<button type="button" class="as-dugme as-dugme--ana fs-oynat" id="fsOynat"></button>' +
@@ -570,6 +701,7 @@
                     '</div>' +
                     '<div class="fs-hiz"><span class="fs-etiket">1 Saniyede</span><div id="fsHiz"></div></div>' +
                 '</div>' +
+                '<div class="fs-elle" id="fsElle"></div>' +
                 '<div class="fs-olcu" id="fsOlcu"></div>' +
                 '<div class="fs-govde">' +
                     '<div class="fs-sol">' +
@@ -587,11 +719,10 @@
                     '<aside class="fs-sag" aria-labelledby="fsSagBaslik">' +
                         '<div class="fs-sag__bas"><h3 class="fs-baslik3" id="fsSagBaslik">Asistan Ne Diyor</h3><span class="fs-not" id="fsSagNot"></span></div>' +
                         '<div class="fs-oneriler" id="fsOneriler"></div>' +
-                        '<div class="fs-elle" id="fsElle" hidden></div>' +
                     '</aside>' +
                 '</div>' +
                 '<div class="fs-olaylar">' +
-                    '<div class="fs-sag__bas"><h3 class="fs-baslik3">Olaylar</h3><span class="fs-not">Dokun, o ana git</span></div>' +
+                    '<div class="fs-sag__bas fs-olaylar__bas"><div><h3 class="fs-baslik3">Olaylar</h3><span class="fs-not">Dokun, o ana git. Kendi eklediğini çarpıyla silersin.</span></div><div id="fsOlayFiltre"></div></div>' +
                     '<ol id="fsOlaylar"></ol>' +
                 '</div>' +
             '</section>' +
@@ -611,6 +742,8 @@
         el('fsSenaryo').innerHTML = hapGrubu('senaryo', 'Senaryo', SENARYO.map(function (s) { return [s.id, s.ad]; }), d.senaryo);
         el('fsMod').innerHTML = hapGrubu('mod', 'Kim uygular', [['oto', 'Asistan\'a Uy'], ['elle', 'Kendim Yaparım']], d.oto ? 'oto' : 'elle');
         el('fsHiz').innerHTML = hapGrubu('hiz', 'Hız', HIZLAR.map(function (h) { return [h, h + ' dk']; }), d.hiz);
+        el('fsSatis').innerHTML = hapGrubu('satis', 'Satışlar', [['talep', 'Talepten'], ['elle', 'Yalnız Elle']], d.satisKaynak);
+        el('fsOlayFiltre').innerHTML = hapGrubu('olayFiltre', 'Olay süzgeci', [['hepsi', 'Hepsi'], ['satissiz', 'Satış Hariç'], ['benim', 'Benim']], d.olayFiltre);
         el('fsKural4').textContent = d.ayar.tolerans
             ? 'Öneri bittiyse raf ' + (d.ayar.esik ? d.ayar.esik + ' adede inince' : 'bitince') + ' önerinin en çok %' + d.ayar.tolerans + '\'si, ' + d.ayar.ileri + ' dk yetecek kadar.'
             : 'Ek pişirme kapalı: dilim önerisinden fazlası istenmez.';
@@ -637,6 +770,8 @@
                 '<p class="fs-program" data-program="' + i + '">' + programYazi(pr) + '</p>' +
             '</div>';
         }).join('');
+        if (d.satisKaynak === 'elle') h = '<p class="fs-urun-not">Satışlar yalnız elle: talep sayıları kullanılmıyor. Üstten Talepten seçersen geri gelir.</p>' + h;
+        el('fsUrunler').classList.toggle('is-elle', d.satisKaynak === 'elle');
         h += '<button type="button" class="fs-ekle" id="fsEkle"' + (d.urunler.length >= EN_COK_URUN ? ' disabled' : '') + '>' + IKON.arti + '<span>Ürün Ekle</span></button>';
         el('fsUrunler').innerHTML = h;
     }
@@ -853,31 +988,96 @@
     }
 
     function olaylarCiz(W) {
-        var imza = W.ov + ':' + W.olay.length + ':' + d.surum + ':' + (W === d.sonOlayW);
+        var imza = W.ov + ':' + W.olay.length + ':' + d.surum + ':' + d.olayFiltre + ':' + (W === d.sonOlayW) + (d.olayFiltre === 'benim' ? ':' + W.m + ':' + d.gunluk.length : '');
         if (imza === d.olayImza) return;
         d.olayImza = imza;
         d.sonOlayW = W;
-        var liste = W.olay.slice(-200).reverse();
+        var f = d.olayFiltre;
+        var liste = W.olay.filter(function (o) { return f === 'benim' ? !!o.gid : f === 'satissiz' ? o.tur !== 'satis' : true; }).slice(-200).reverse();
+        // Benim: saatine gelinmemiş olaylar da (silinebilsin)
+        var ileride = f === 'benim' ? d.gunluk.filter(function (g) { return g.m > W.m; }).sort(function (a, b) { return b.m - a.m; }).map(function (g) {
+            var n = tam(g.n, 999);
+            return { m: g.m, gid: g.id, ad: g.ad, gelecek: true,
+                tur: { sat: 'satis', pisir: 'pisir', cikar: 'cikar' }[g.tur] || 'pisir',
+                metin: g.tur === 'sat' ? n + ' satış' : g.tur === 'pisir' ? n + ' pişirme' : g.tur === 'cikar' ? n + ' atığa çıkış' : 'Asistan önerisi uygulanacak',
+                alt: 'İleride · oynatınca uygulanır' };
+        }) : [];
+        liste = ileride.concat(liste);
         el('fsOlaylar').innerHTML = liste.length ? liste.map(function (o) {
-            return '<li><button type="button" class="fs-olay fs-olay--' + o.tur + '" data-m="' + o.m + '"><time>' + saat(o.m) + '</time><i></i><span>' +
-                (o.ad ? '<b>' + kacir(o.ad) + '</b> ' : '') + kacir(o.metin) + (o.alt ? '<small>' + kacir(o.alt) + '</small>' : '') + '</span></button></li>';
-        }).join('') : '<li class="fs-olay-bos">Oynat\'a bas: satışlar, pişirmeler ve çıkışlar burada akar.</li>';
+            return '<li class="fs-olay fs-olay--' + o.tur + (o.gid ? ' is-benim' : '') + (o.gelecek ? ' is-gelecek' : '') + '">' +
+                '<button type="button" class="fs-olay__git" data-m="' + o.m + '"><time>' + saat(o.m) + '</time><i></i><span>' +
+                (o.ad ? '<b>' + kacir(o.ad) + '</b> ' : '') + kacir(o.metin) + (o.alt ? '<small>' + kacir(o.alt) + '</small>' : '') + '</span></button>' +
+                (o.gid ? '<button type="button" class="fs-olay__sil" data-sil-olay="' + o.gid + '" aria-label="Bu olayı sil" title="Sil">' + IKON.sil + '</button>' : '') +
+                '</li>';
+        }).join('') : '<li class="fs-olay-bos">' + (f === 'benim'
+            ? 'Henüz olay eklemedin. Saati seç, ürünü seç; Sat, Pişir ya da Atığa Çık.'
+            : 'Oynat\'a bas: satışlar, pişirmeler ve çıkışlar burada akar.') + '</li>';
     }
 
     function elleCiz() {
-        var kutu = el('fsElle');
-        kutu.hidden = d.oto || !d.W.u.length;
-        if (kutu.hidden) return;
-        if (!urunBul(d.W, d.elleUrun)) d.elleUrun = d.W.u[0].ad;
-        kutu.innerHTML = '<span class="fs-etiket">Elle İşlem</span>' +
-            hapGrubu('elle', 'Ürün', d.W.u.map(function (x) { return [x.ad, x.ad]; }), d.elleUrun) +
-            '<div class="fs-elle__alt">' +
-                '<div class="fs-adim"><button type="button" data-adim="-1" aria-label="Azalt">' + IKON.eksi + '</button>' +
-                '<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" id="fsElleAdet" value="' + d.elleAdet + '" aria-label="Adet">' +
-                '<button type="button" data-adim="1" aria-label="Artır">' + IKON.arti + '</button></div>' +
-                '<button type="button" class="as-dugme as-dugme--kucuk" data-elle="pisir">Pişir</button>' +
-                '<button type="button" class="as-dugme as-dugme--kucuk as-dugme--tehlike" data-elle="cikar">Atığa Çık</button>' +
+        var kutu = el('fsElle'), W = d.W, var_ = !!(W && W.u.length);
+        if (var_ && !urunBul(W, d.elleUrun)) d.elleUrun = W.u[0].ad;
+        var kapali = var_ ? '' : ' disabled';
+        kutu.innerHTML =
+            '<div class="fs-elle__bas"><span class="fs-etiket">Olay Ekle</span><span class="fs-not" id="fsElleNot" aria-live="polite"></span></div>' +
+            '<div class="fs-elle__govde">' +
+                (var_ ? hapGrubu('elle', 'Ürün', W.u.map(function (x) { return [x.ad, x.ad]; }), d.elleUrun, 'fs-elle__urunler')
+                      : '<div class="fs-elle__yok">Önce senaryoya ürün ekle.</div>') +
+                '<div class="fs-adim"><button type="button" data-adim="-1" aria-label="Azalt"' + kapali + '>' + IKON.eksi + '</button>' +
+                '<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" id="fsElleAdet" value="' + d.elleAdet + '" aria-label="Adet"' + kapali + '>' +
+                '<button type="button" data-adim="1" aria-label="Artır"' + kapali + '>' + IKON.arti + '</button></div>' +
+                '<div class="fs-elle__dugmeler">' +
+                    '<button type="button" class="as-dugme as-dugme--kucuk" data-elle="sat"' + kapali + '>Sat</button>' +
+                    '<button type="button" class="as-dugme as-dugme--kucuk" data-elle="pisir"' + kapali + '>Pişir</button>' +
+                    '<button type="button" class="as-dugme as-dugme--kucuk as-dugme--tehlike" data-elle="cikar"' + kapali + '>Atığa Çık</button>' +
+                '</div>' +
             '</div>';
+        d.elleNotYazi = '';
+        elleNotCiz();
+    }
+
+    function elleNotCiz() {
+        var n = el('fsElleNot');
+        if (!n || d.notZaman || !d.W) return;
+        var y = 'Saat ' + saat(Math.max(0, d.W.m)) + ' için eklenir. Saati yazmak için saate dokun.' + (d.oto ? ' Asistan hemen tepki verir.' : '');
+        if (y !== d.elleNotYazi) { d.elleNotYazi = y; n.textContent = y; }
+    }
+    function elleNot(metin) {
+        var n = el('fsElleNot');
+        if (!n) return;
+        clearTimeout(d.notZaman);
+        n.textContent = metin;
+        n.classList.add('is-uyari');
+        d.notZaman = setTimeout(function () { d.notZaman = 0; d.elleNotYazi = ''; n.classList.remove('is-uyari'); elleNotCiz(); }, 2400);
+    }
+
+    /* Saat: dokun, yaz (0930, 9:30, 21), Enter */
+    function saatCoz(v) {
+        var t = String(v || '').replace(/[^\d:.]/g, '').replace('.', ':');
+        var r = /^(\d{1,2}):(\d{1,2})$/.exec(t) || /^(\d{1,2})(\d{2})$/.exec(t) || /^(\d{1,2})$/.exec(t);
+        if (!r) return null;
+        var h = Number(r[1]), dk = Number(r[2] || 0);
+        if (h === 24 && dk === 0) { h = 23; dk = 59; }
+        if (h > 23 || dk > 59) return null;
+        return Math.max(0, Math.min(UZUN, h * 60 + dk - BAS));
+    }
+    function saatAc() {
+        durdur();
+        var b = el('fsSaat'), g = el('fsSaatGir');
+        g.value = b.textContent;
+        b.hidden = true;
+        g.hidden = false;
+        g.focus();
+        g.select();
+    }
+    function saatKapat(uygula_, odak) {
+        var b = el('fsSaat'), g = el('fsSaatGir');
+        if (g.hidden) return;
+        var m = uygula_ ? saatCoz(g.value) : null;
+        g.hidden = true;
+        b.hidden = false;
+        if (odak) b.focus();
+        if (m !== null) { d.yeniVurgu = {}; git(m); }
     }
 
     function ciz() {
@@ -901,6 +1101,7 @@
         olcuCiz(W);
         onerilerCiz(W);
         olaylarCiz(W);
+        elleNotCiz();
         d.ilkCizim = false;
     }
 
@@ -914,7 +1115,7 @@
         var calis = function () {
             durdur();
             listeKur();
-            d.gunluk = d.gunluk.filter(function (g) { return !!d.liste.filter(function (x) { return x.ad === (g.ad || (g.r && g.r.ad)); }).length; });
+            d.gunluk = d.gunluk.filter(function (g) { return d.liste.some(function (x) { return x.ad === g.ad; }); });
             tahminKur();
             var m = d.W ? d.W.m : 0;
             d.surum++;
@@ -923,6 +1124,7 @@
             elleCiz();
             tahminCiz();
             ciz();
+            kaydet();
         };
         if (hemen) calis(); else hesapZaman = setTimeout(calis, 180);
     }
@@ -946,6 +1148,8 @@
     function hapSec(grup, deger) {
         if (grup === 'senaryo') { senaryoSec(deger); return; }
         if (grup === 'mod') { modDegis(deger === 'oto'); ustCiz(); elleCiz(); ciz(); return; }
+        if (grup === 'satis') { d.satisKaynak = deger === 'elle' ? 'elle' : 'talep'; ustCiz(); urunlerCiz(); senaryoDegisti(true); return; }
+        if (grup === 'olayFiltre') { d.olayFiltre = deger; ustCiz(); ciz(); return; }
         if (grup === 'hiz') { d.hiz = Number(deger); ustCiz(); return; }
         if (grup === 'elle') { d.elleUrun = deger; elleCiz(); return; }
         if (grup.indexOf('ayar-') === 0) {
@@ -998,7 +1202,7 @@
             if (b.hasAttribute('data-uygula')) {
                 var k = b.getAttribute('data-uygula');
                 var r = d.W.satir.filter(function (x) { return anahtar(x) === k; })[0];
-                if (r) elleIslem({ tur: 'satir', ad: r.ad, r: r });
+                if (r) elleIslem({ tur: 'satir', ad: r.ad });
                 return;
             }
             if (b.hasAttribute('data-adim')) {
@@ -1010,7 +1214,9 @@
                 elleIslem({ tur: b.getAttribute('data-elle'), ad: d.elleUrun, n: d.elleAdet });
                 return;
             }
-            if (b.classList.contains('fs-olay')) { durdur(); d.yeniVurgu = {}; git(Number(b.getAttribute('data-m'))); }
+            if (b.hasAttribute('data-sil-olay')) { olaySil(Number(b.getAttribute('data-sil-olay'))); return; }
+            if (b.id === 'fsSaat') { saatAc(); return; }
+            if (b.classList.contains('fs-olay__git')) { durdur(); d.yeniVurgu = {}; git(Number(b.getAttribute('data-m'))); }
         });
 
         // Hap grupları: ok tuşlarıyla gezinme (radiogroup)
@@ -1110,6 +1316,17 @@
             git(m);
         });
 
+        var saatGir = el('fsSaatGir');
+        saatGir.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); saatKapat(true, true); }
+            else if (e.key === 'Escape') { e.preventDefault(); saatKapat(false, true); }
+        });
+        saatGir.addEventListener('input', function () {
+            var t = saatGir.value.replace(/[^\d:.]/g, '');
+            if (t !== saatGir.value) saatGir.value = t;
+        });
+        saatGir.addEventListener('blur', function () { saatKapat(true, false); });
+
         document.addEventListener('visibilitychange', function () { if (document.hidden) durdur(); });
     }
 
@@ -1121,14 +1338,14 @@
         d.ayar = M.temiz({ ad: 'yeni' });
         d.ilkCizim = true;
         iskelet();
-        senaryoYukle('ornek');
+        if (!yukle()) senaryoYukle('ornek');
         ustCiz();
         urunlerCiz();
         ayarlarCiz();
         olaylar();
         listeKur();
         tahminKur();
-        d.W = kos(0, true);
+        d.W = kos(0, d.oto);
         izlerKur();
         elleCiz();
         tahminCiz();
