@@ -1522,7 +1522,8 @@
                 oneri: { border: '#3b82f6', bg: '#eff6ff', labelBg: '#dbeafe' },
                 surplus: { border: '#0d9488', bg: '#f0fdfa', labelBg: '#ccfbf1' },
                 // Yeni yöntem (ortak/firin-motor.js)
-                cikis: { border: '#ef4444', bg: '#fef2f2', labelBg: '#fee2e2' },
+                cikis: { border: '#7c3aed', bg: '#f5f3ff', labelBg: '#ede9fe' },
+                fazla: { border: '#d92d20', bg: '#fef2f2', labelBg: '#fee2e2' },
                 hazirlik: { border: '#3b82f6', bg: '#eff6ff', labelBg: '#dbeafe' },
                 ek: { border: '#f59e0b', bg: '#fffbeb', labelBg: '#fef3c7' },
                 sinir: { border: '#94a3b8', bg: '#f8fafc', labelBg: '#e2e8f0' }
@@ -1536,7 +1537,8 @@
                 cikis: p.amountToCook > 0 ? 'ÇIKIŞ + PİŞİR' : 'ATIĞA ÇIK',
                 hazirlik: 'DİLİM HAZIRLIĞI',
                 ek: 'EK PİŞİR',
-                sinir: 'SINIR DOLDU'
+                sinir: 'SINIR DOLDU',
+                fazla: 'FAZLA PİŞİRİLDİ'
               };
               let currentColors;
               let labelHtml;
@@ -1563,6 +1565,8 @@
                 mainTitle = `${p.eskiCikar} Çıkar · ${p.amountToCook} Pişir`;
               } else if (p.alertLevel === 'sinir') {
                 mainTitle = 'Raf boş, ek pişirme sınırı doldu';
+              } else if (p.alertLevel === 'fazla') {
+                mainTitle = 'Fazla pişirildi, ekleme yapma';
               }
               // Dilim tablosu: Öneri / Pişirilen / Satılan, en sağda Toplam (elle kontrol için)
               const dilimTablo = JBA.firinHesap.dilimTablosuHtml(p, currentSlotIndex);

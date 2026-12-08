@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.5",
+ "surum": "1.0.6",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -170,7 +170,7 @@
   {
    "yol": "manifest.json",
    "boy": 3353,
-   "sha": "862242b5c237d516649e712a12ca7842c3b9dd5aefea43886f156a303e0b2754"
+   "sha": "eea8b0e5c10e3a1de937ae6ac2ff12b5d9a362dfd4f2a3578f08ad37c549927c"
   },
   {
    "yol": "moduller/depo-jeton.js",
@@ -184,18 +184,18 @@
   },
   {
    "yol": "moduller/firin-hesap.js",
-   "boy": 20482,
-   "sha": "4c9bcef7281ed15404c1867476c45ea6f83e61f882108ddadf995548f7737071"
+   "boy": 20492,
+   "sha": "92f52554a31a64170beacb2bd1598ecae02708bfb8fc088f4226583822d9f9ae"
   },
   {
    "yol": "moduller/firin-pisirme.js",
-   "boy": 98851,
-   "sha": "96cb0a41b06dc850523d2f75ae1e84346ebd32b07cd94fb12eb04fb4b30f5566"
+   "boy": 99094,
+   "sha": "49761da18600a6356e851c4bd93b94c22d2143234dc06a253f0a8e8de212382a"
   },
   {
    "yol": "moduller/firin-uyari.js",
-   "boy": 48855,
-   "sha": "89158a9be42cce808eea18171a1ac24d67458705f970c64b8132b57500d11210"
+   "boy": 64138,
+   "sha": "16c9b4e35ed19ef837fbfee8bc95bd77ef9810a5f0a8ad52fa7609e163c7f990"
   },
   {
    "yol": "moduller/gunluk-sayim.js",
@@ -264,8 +264,8 @@
   },
   {
    "yol": "ortak/firin-motor.js",
-   "boy": 25004,
-   "sha": "2febf4b515ad29cc7eb1662ae6342fae248349696e796a11d7365fdec6cfa8d8"
+   "boy": 34988,
+   "sha": "b3649789c99406f5bc441be98dbf4f7bcf3cc9fb7656909f6992f5c00a15585d"
   },
   {
    "yol": "ortak/ses-sentez.js",

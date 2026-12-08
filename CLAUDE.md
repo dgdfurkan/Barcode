@@ -104,6 +104,8 @@ gün simülatörü. Hesap Asistan'ın kendi motoru `jet-barkod-asistan/ortak/fir
 paneli ve simülatör aynı dosya); kural değişince önce simülatörde denenir. Eski fırın yöntemine dokunulmaz.
 Simülatörde hazır senaryolar olaylarıyla gelir, Kurgula rastgele gün üretir; ürün çizimleri kurgusal SVG.
 Atık: ömür ayarlı (4 / 4,5 / 5 sa, varsayılan 4,5), parti dilimi bitmeden asla çıkmaz; kartta Pişti/Adet/Satıldı/Atık tablosu.
+Fazla pişirme (ek sınırı üstü, rafta duran) `fazla` satırı: "Ekleme Yapma". Her ürünün olay kaydı defterde (`k.ol`, `M.olaylar`);
+sipariş kartında "Pişirme ve Satış Saatleri" penceresi okur. Çıkış rengi mor.
 Süresi dolan parti için atık sesi `arka-plan/firin-ses.js` (`atikKontrol`).
 
 **Franchise duyuruları → Telegram:** Asistan `arka-plan/duyuru.js` saatte bir duyuru listesini ve

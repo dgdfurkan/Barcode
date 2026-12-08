@@ -323,7 +323,7 @@
         });
     }
 
-    var SIRA = { danger: 1, cikis: 2, ek: 3, oneri: 3, hazirlik: 4, sinir: 5 };
+    var SIRA = { danger: 1, cikis: 2, fazla: 3, ek: 3, oneri: 3, hazirlik: 4, sinir: 5 };
 
     /*
      * YENİ YÖNTEM: motorun satırları pişirme paneli ve bildirimin beklediği biçimde.

@@ -40,6 +40,10 @@
     var EK_SON_DK = 23 * 60;          // 23:00 sonrası ek pişirme yok: gün sonunda atık olur
     var TAHMIN_ESIK_MS = 10 * DK;     // iki gözlem arası bundan uzunsa pişirme saati tahmini
     var EN_COK_PARTI = 40;
+    var EN_COK_OLAY = 120;            // ürün başına olay kaydı (Pişirme ve Satış Saatleri)
+    var SATIS_BIRLESTIR_MS = 10 * DK; // bu aralıktaki raf düşüşleri tek satış satırı
+    var SATIS_EN_UZUN_MS = 30 * DK;   // birleşen satış satırı en çok bu kadar sürer
+    var CIKIS_ESLE_MS = 30 * DK;      // atığa çıkış, bu süre içindeki raf düşüşüyle eşleşir
 
     var VARSAYILAN = { ad: 'eski', s: 2, tolerans: 20, ileri: 20, esik: 1, hazirlik: 20, dilimSonu: true, omur: OMUR_DK };
     var SECENEK = {
@@ -115,6 +119,17 @@
     }
 
     /** Dakikanın dilimi: 08:00 öncesi -1, 24:00 ve sonrası 4 */
+    /** 0 → "08-12" */
+    function dilimKisa(d) {
+        return d >= 0 && d <= 3 ? ('0' + DILIM[d].bas).slice(-2) + '-' + ('0' + DILIM[d].son).slice(-2) : '';
+    }
+    /** "12-16, 16-20 ve 20-24" */
+    function dilimListesi(l) {
+        var a = l.map(dilimKisa);
+        return a.length > 1 ? a.slice(0, -1).join(', ') + ' ve ' + a[a.length - 1] : (a[0] || '');
+    }
+    function ekSiniri(oneri, ayar) { return Math.ceil(sayi(oneri) * ayar.tolerans / 100); }
+
     function dilimNo(dk) {
         if (dk < 480) return -1;
         if (dk >= 1440) return 4;
@@ -140,6 +155,84 @@
 
     function yeniDefter(simdi) { return { gun: gun(simdi), son: 0, u: {} }; }
 
+    /*
+     * Olay kaydı (k.ol): "Pişirme ve Satış Saatleri" penceresi okur. Dizi, depoda az yer tutsun diye.
+     *   [z, 'p', adet, dilim, ek, fazla, tahmini]  pişirme. ek: öneri üstü ama ek sınırında, fazla: sınırın üstü
+     *   [z, 's', adet, sonZ, tahmini]               satış (raf düşüşü); yakın düşüşler tek satır
+     *   [z, 'a', adet]                              atığa çıkış (Satıştan Kaldırma)
+     *   [z, 'r', adet]                              pişirme sayısına girmeden rafa eklenen
+     */
+    function olayEkle(k, o) {
+        if (!k.ol) k.ol = [];
+        var son = k.ol[k.ol.length - 1];
+        k.ol.push(o);
+        if (son && son[0] > o[0]) k.ol.sort(function (a, b) { return a[0] - b[0]; });
+        if (k.ol.length > EN_COK_OLAY) k.ol = k.ol.slice(k.ol.length - EN_COK_OLAY);
+    }
+
+    function satisKaydi(k, n, z, t) {
+        // Atığa çıkış önce kaydedildiyse (Satıştan Kaldırma raf düşüşünden önce geldi) bu düşüş satış değil
+        if (k.cb && !t) {
+            if (z - k.cb[0] <= CIKIS_ESLE_MS) {
+                var x = Math.min(n, k.cb[1]);
+                n -= x; k.cb[1] -= x;
+                if (k.cb[1] <= 0) delete k.cb;
+            } else delete k.cb;
+        }
+        if (n <= 0) return;
+        var s = k.ol && k.ol.length ? k.ol[k.ol.length - 1] : null;
+        if (s && s[1] === 's' && !!s[4] === !!t && z - s[3] <= SATIS_BIRLESTIR_MS && z - s[0] <= SATIS_EN_UZUN_MS) { s[2] += n; s[3] = z; return; }
+        olayEkle(k, [z, 's', n, z, t ? 1 : 0]);
+    }
+
+    /** En yeniden geriye, uygun kayıtlardan n adet düş; sıfırlanan silinir. Düşülemeyen adet döner. */
+    function olayDus(k, tur, n, uygun) {
+        if (!k.ol) return n;
+        for (var i = k.ol.length - 1; i >= 0 && n > 0; i--) {
+            var o = k.ol[i];
+            if (o[1] !== tur || (uygun && !uygun(o))) continue;
+            var x = Math.min(o[2], n);
+            o[2] -= x; n -= x;
+        }
+        k.ol = k.ol.filter(function (o) { return o[2] > 0; });
+        return n;
+    }
+
+    /** Partilerden pişirme kaydı (günün ilk gözlemi ve eski defter) */
+    function partilerdenOlay(k) {
+        siralaPartiler(k);
+        k.p.forEach(function (x) {
+            var tur = x.b ? 'r' : 'p';
+            var son = k.ol[k.ol.length - 1];
+            if (son && son[0] === x.z && son[1] === tur) {
+                son[2] += x.a;
+                if (tur === 'p') { if (x.f) son[5] += x.a; else if (x.e) son[4] += x.a; }
+                return;
+            }
+            olayEkle(k, tur === 'r' ? [x.z, 'r', x.a] : [x.z, 'p', x.a, x.d, x.e && !x.f ? x.a : 0, x.f ? x.a : 0, x.t ? 1 : 0]);
+        });
+    }
+
+    /** 1.0.5 ve öncesinin defteri: ek sınırını aşan adet en yeni ek partilerinden işaretlenir, bilinen partilerden kayıt açılır */
+    function olayGecis(k, oneri, ayar, simdi) {
+        for (var d = 0; d < 4; d++) {
+            var asan = sayi(k.ek[d]) - ekSiniri(oneri[d], ayar);
+            for (var n = k.p.length - 1; n >= 0 && asan > 0; n--) {
+                var x = k.p[n];
+                if (x.d !== d || !x.e || x.b || x.f) continue;
+                if (x.a <= asan) { x.f = true; asan -= x.a; continue; }
+                // Partiyi böl: fazla kısım ayrı parti, FIFO'da sona kalır
+                var fk = Math.min(x.k, asan);
+                k.p.splice(n + 1, 0, { z: x.z, a: asan, k: fk, d: x.d, e: true, f: true, t: x.t, b: false });
+                x.a -= asan; x.k -= fk;
+                asan = 0;
+            }
+        }
+        k.olBas = simdi;
+        k.ol = [];
+        partilerdenOlay(k);
+    }
+
     /** Pişirmeyi dilimlere dağıt: hazırlık penceresinde önce gelecek dilim, sonra şimdiki dilim, artanı ek */
     function partiAc(k, adet, z, t, oneri, ayar, b, ad) {
         var dk = dakika(z);
@@ -147,7 +240,7 @@
         var j = i + 1;
         var kalan = adet;
         var parcalar = [];
-        var ver = function (d, a, ek) { if (a > 0) parcalar.push({ d: d, a: a, e: ek }); };
+        var ver = function (d, a, ek, fz) { if (a > 0) parcalar.push({ d: d, a: a, e: ek, f: fz }); };
         var oneriyeSay = function (d) {
             if (d < 0 || d > 3 || kalan <= 0) return;
             var x = Math.min(kalan, Math.max(0, oneri[d] - k.at[d]));
@@ -155,14 +248,21 @@
         };
         if (i === -1 || hazirlikta(dk, j, ayar, ad)) oneriyeSay(j <= 3 ? j : 3);
         if (i >= 0 && i <= 3) oneriyeSay(i);
+        var ekN = 0, fazlaN = 0, ekD = -1;
         if (kalan > 0) {
-            // Öneriden fazlası: şimdiki dilimin eki (08:00 öncesiyse sabah diliminin)
+            // Öneriden fazlası: şimdiki dilimin eki (08:00 öncesiyse sabah diliminin).
+            // Ek sınırını (öneri × tolerans) aşan kısım fazla: rafta durdukça uyarı verilir.
             var d = i >= 0 && i <= 3 ? i : (i === 4 ? 3 : 0);
+            ekN = Math.min(kalan, Math.max(0, ekSiniri(oneri[d], ayar) - k.ek[d]));
+            fazlaN = kalan - ekN;
+            ekD = d;
             k.ek[d] += kalan;
-            ver(d, kalan, true);
+            ver(d, ekN, true, false);
+            ver(d, fazlaN, true, true);
             kalan = 0;
         }
-        parcalar.forEach(function (x) { k.p.push({ z: z, a: x.a, k: x.a, d: x.d, e: x.e, t: !!t, b: !!b }); });
+        parcalar.forEach(function (x) { k.p.push({ z: z, a: x.a, k: x.a, d: x.d, e: x.e, f: !!x.f, t: !!t, b: !!b }); });
+        olayEkle(k, [z, 'p', adet, parcalar.length ? parcalar[0].d : ekD, ekN, fazlaN, t ? 1 : 0]);
     }
 
     /** Günün ilk gözlemi (Asistan geç açıldı): panelin pişen toplamı sırayla dilim önerilerine dağıtılır */
@@ -182,9 +282,15 @@
         }
         if (C > 0) {
             var e = Math.max(0, Math.min(3, i));
+            var ze = Math.max(tb + DILIM[e].bas * 60 * DK, simdi - 30 * DK);
+            var en = Math.min(C, ekSiniri(u.oneri[e], ayar));
             k.ek[e] += C;
-            k.p.push({ z: Math.max(tb + DILIM[e].bas * 60 * DK, simdi - 30 * DK), a: C, k: C, d: e, e: true, t: true });
+            if (en > 0) k.p.push({ z: ze, a: en, k: en, d: e, e: true, t: true });
+            if (C > en) k.p.push({ z: ze, a: C - en, k: C - en, d: e, e: true, f: true, t: true });
         }
+        k.olBas = simdi;
+        k.ol = [];
+        partilerdenOlay(k);
         return k;
     }
 
@@ -219,9 +325,11 @@
             var oneri = dort(u.oneri);
             var raf = Math.max(0, Math.round(u.raf));
             var k = D.u[u.ad];
+            var ilk = !k;
             if (!k) {
                 k = D.u[u.ad] = ilkKayit({ pisenHam: u.pisenHam, oneri: oneri }, simdi, ayar, u.ad);
             } else {
+                if (!k.ol) olayGecis(k, oneri, ayar, simdi);
                 var fark = sayi(u.pisenHam) - sayi(k.ph);
                 if (fark > 0) {
                     var kesin = ara !== null && ara <= TAHMIN_ESIK_MS;
@@ -235,16 +343,21 @@
                         if (x.z < z) { z = x.z; kesin = !x.t; }
                     });
                     k.p = k.p.filter(function (x) { return x.a > 0; });
+                    if (emilen) olayDus(k, 'r', emilen, function (o) { return simdi - o[0] <= 20 * DK; });
                     partiAc(k, fark, z, !kesin, oneri, ayar, false, u.ad);
                 }
                 k.ph = Math.max(sayi(k.ph), sayi(u.pisenHam));
             }
             var top = k.p.reduce(function (t, x) { return t + x.k; }, 0);
-            if (raf < top) fifoDus(k, top - raf);
-            else if (raf > top) {
+            if (raf < top) {
+                fifoDus(k, top - raf);
+                // Günün ilk gözleminde düşen adet Asistan açılmadan önce satıldı (saati belirsiz)
+                satisKaydi(k, top - raf, simdi, ilk);
+            } else if (raf > top) {
                 // İade, sayım düzeltmesi ya da pişirme sayısı henüz düşmedi: şimdiki dilime açıklanamayan parti
                 var d = Math.max(0, Math.min(3, dilimNo(dakika(simdi))));
                 k.p.push({ z: simdi, a: raf - top, k: raf - top, d: d, e: true, t: true, b: true });
+                olayEkle(k, [simdi, 'r', raf - top]);
             }
             budama(k, simdi);
         });
@@ -269,6 +382,13 @@
             if (k.ck[c.id]) return;
             k.ck[c.id] = z || simdi;
             k.atik = sayi(k.atik) + sayi(c.adet);
+            // Raf düşüşü satış diye yazılmıştı: çıkış saatine yakın satış satırlarından düş
+            var zc = z || simdi;
+            var n = sayi(c.adet);
+            var kalan = olayDus(k, 's', n, function (o) { return !o[4] && o[3] >= zc - 2 * DK && o[0] <= zc + CIKIS_ESLE_MS; });
+            // Raf henüz düşmediyse sonraki düşüş satış sayılmasın
+            if (kalan > 0) k.cb = [zc, kalan + (k.cb ? k.cb[1] : 0)];
+            if (n > 0) olayEkle(k, [zc, 'a', n]);
         });
         return D;
     }
@@ -333,11 +453,11 @@
             k.p.forEach(function (x) {
                 if (x.k <= 0) return;
                 var b = bitis(x, satis, ayar, tb);
-                if (b <= simdi) dolan.push({ z: x.z, adet: x.k, a: x.a, bitis: b, t: x.t, satissiz: b < x.z + ayar.omur * DK && sayi(satis[x.d]) === 0, dilimde: b > x.z + ayar.omur * DK });
+                if (b <= simdi) dolan.push({ z: x.z, adet: x.k, a: x.a, bitis: b, t: x.t, d: x.d, f: !!x.f, satissiz: b < x.z + ayar.omur * DK && sayi(satis[x.d]) === 0, dilimde: b > x.z + ayar.omur * DK });
                 else if (!yaklasan || b < yaklasan.bitis) yaklasan = { z: x.z, adet: x.k, bitis: b };
             });
             s.partiler = k.p.filter(function (x) { return x.k > 0; }).map(function (x) {
-                return { z: x.z, adet: x.k, ilk: x.a, bitis: bitis(x, satis, ayar, tb), ek: !!x.e, tahmini: !!x.t };
+                return { z: x.z, adet: x.k, ilk: x.a, bitis: bitis(x, satis, ayar, tb), ek: !!x.e, fazla: !!x.f, tahmini: !!x.t };
             });
             s.yaklasan = yaklasan;
             if (dolan.length) {
@@ -347,22 +467,33 @@
                 dolan.forEach(function (x) {
                     var g = null;
                     for (var n = 0; n < gruplar.length; n++) if (gruplar[n].z === x.z) g = gruplar[n];
-                    if (!g) gruplar.push(g = { z: x.z, pisen: 0, kalan: 0, tahmini: true });
+                    if (!g) gruplar.push(g = { z: x.z, pisen: 0, kalan: 0, tahmini: true, fazla: false });
                     g.pisen += x.a; g.kalan += x.adet;
                     if (!x.t) g.tahmini = false;
+                    if (x.f) g.fazla = true;
                 });
                 s.cikisPartileri = gruplar.map(function (g) {
-                    return { z: g.z, pisen: g.pisen, satilan: Math.max(0, g.pisen - g.kalan), kalan: g.kalan, tahmini: g.tahmini };
+                    return { z: g.z, pisen: g.pisen, satilan: Math.max(0, g.pisen - g.kalan), kalan: g.kalan, tahmini: g.tahmini, fazla: g.fazla };
                 });
                 tablodaki.push(parca.length);
                 parca.push(s.cikisPartileri.map(function (g) {
                     return (g.tahmini ? '~' : '') + saatEki(g.z) + ' pişen ' + g.pisen + ' adet: ' +
                         (g.satilan ? g.satilan + ' satıldı, ' : 'hiç satılmadı, ') + g.kalan + ' atık';
                 }).join('; ') + '.');
-                s.cikisNeden = dolan.every(function (x) { return x.satissiz; }) ? 'Dilimde hiç satış olmadı, dilim bitti.'
+                var sd = dolan.reduce(function (m, x) { return Math.max(m, x.d); }, -1);
+                s.cikisNeden = dolan.every(function (x) { return x.satissiz; })
+                    ? (dilimKisa(sd) ? dilimKisa(sd) + ' diliminde' : 'Dilimde') + ' hiç satış olmadı, dilim bitti.'
                     : omurYazi(ayar.omur) + ' doldu' + (dolan.some(function (x) { return x.dilimde; }) ? ', yeni dilim başladı.' : '.');
                 parca.push(s.cikisNeden);
             }
+
+            // Fazla pişirme: ek sınırını aşan, ömrü dolmamış ve rafta duran adet
+            var fazlaRaf = 0, fd = -1;
+            k.p.forEach(function (x) {
+                if (!x.f || x.k <= 0 || bitis(x, satis, ayar, tb) <= simdi) return;
+                fazlaRaf += x.k;
+                if (x.d > fd) fd = x.d;
+            });
 
             // 2) Gelecek dilimin hazırlığı
             var hazir = hazirlikta(dk, j, ayar, u.ad) || (i === -1 && dk >= DILIM[0].bas * 60 - onceDk(u.ad, ayar));
@@ -376,10 +507,12 @@
                     s.koyma = Math.max(0, DILIM[jj].bas * 60 - pr.coz - pr.dk - 3);
                     // Dilim içinde raf boşaldıysa koyma saati beklenmez: satış kaçıyor (08:00 öncesi raf zaten boş)
                     if (raf === 0 && i >= 0) { s.koyma = Math.min(s.koyma, Math.floor(dk)); s.sadeceOneri = false; }
-                    parca.push(dkYazi(DILIM[jj].bas * 60) + ' dilimi: öneri ' + oneri[jj] + (k.at[jj] ? ', pişen ' + k.at[jj] : '') + '. ' +
-                        (dk >= s.koyma ? 'Hemen fırına koy' : dkYazi(s.koyma) + ' gibi fırına koy') +
-                        (pr.p ? ' (' + pr.p + ', ' + (pr.coz ? pr.coz + ' dk çözdür, ' : '') + pr.dk + ' dk)' : '') + '.');
-                    if (gerek > donuk) parca.push('Donuk yetmiyor (' + donuk + ').');
+                    parca.push((s.pisir
+                        ? dilimKisa(jj) + ' için ' + s.pisir + ' adet pişir (öneri ' + oneri[jj] + (k.at[jj] ? ', pişen ' + k.at[jj] : '') + '). ' +
+                            (dk >= s.koyma ? 'Hemen fırına koy' : dkYazi(s.koyma) + ' gibi fırına koy') +
+                            (pr.p ? ' (' + pr.p + ', ' + (pr.coz ? pr.coz + ' dk çözdür, ' : '') + pr.dk + ' dk)' : '') + '.'
+                        : dilimKisa(jj) + ' önerisi ' + oneri[jj] + (k.at[jj] ? ', pişen ' + k.at[jj] : '') + '.'));
+                    if (gerek > donuk) parca.push(donuk ? 'Donuk yetmiyor (' + donuk + ').' : 'Donukta ürün yok.');
                 }
             }
 
@@ -391,10 +524,12 @@
                     s.dilim = i;
                     s.pisir = Math.min(eksik, donuk);
                     s.sadeceOneri = raf > 0;
-                    parca.push('Dilim önerisi ' + oneri[i] + ', pişen ' + k.at[i] + '.');
-                    if (eksik > donuk) parca.push('Donuk yetmiyor (' + donuk + ').');
-                } else if (oneri[i] > 0 && raf <= ayar.esik && dk < EK_SON_DK) {
-                    var sinir = Math.ceil(oneri[i] * ayar.tolerans / 100);
+                    parca.push(s.pisir
+                        ? dilimKisa(i) + ' için ' + s.pisir + ' adet pişir (öneri ' + oneri[i] + (k.at[i] ? ', pişen ' + k.at[i] : '') + ').'
+                        : dilimKisa(i) + ' önerisi ' + oneri[i] + (k.at[i] ? ', pişen ' + k.at[i] : '') + '.');
+                    if (eksik > donuk) parca.push(donuk ? 'Donuk yetmiyor (' + donuk + ').' : 'Donukta ürün yok.');
+                } else if (oneri[i] > 0 && raf <= ayar.esik && dk < EK_SON_DK && !fazlaRaf) {
+                    var sinir = ekSiniri(oneri[i], ayar);
                     var hak = Math.max(0, sinir - k.ek[i]);
                     if (hak > 0 && donuk > 0) {
                         var gecen = Math.max(30, dk - DILIM[i].bas * 60);
@@ -405,7 +540,7 @@
                         s.pisir = Math.max(1, Math.min(hak, donuk, bekl - raf));
                         s.sadeceOneri = raf > 0;
                         parca.push((raf ? 'Rafta ' + raf + ' kaldı.' : 'Raf bitti.') + ' Ek pişirme ' + k.ek[i] + '/' + sinir +
-                            ', önümüzdeki ' + ayar.ileri + ' dk için.');
+                            ', önümüzdeki ' + ayar.ileri + ' dk için. Tane tane ekle, toplu pişirme yapma.');
                     } else if (raf === 0) {
                         s.tur = 'sinir';
                         s.dilim = i;
@@ -414,20 +549,43 @@
                 }
             }
 
+            // 4) Fazla pişirme rafta: "ekleme yapma"; sonraki dilimlerde öneri yoksa satılmayan atık olur
+            if (fazlaRaf > 0) {
+                var sonraki = [];
+                for (var n2 = Math.max(fd + 1, i); n2 <= 3; n2++) sonraki.push(n2);   // süren dilim de sayılır
+                var oneriYok = sonraki.length > 0 && sonraki.every(function (x) { return !oneri[x]; });
+                var fp = k.at[fd] + k.ek[fd];
+                s.fazla = { dilim: fd, oneri: oneri[fd], pisen: fp, ustu: k.ek[fd], raf: fazlaRaf, sonraki: sonraki, oneriYok: oneriYok };
+                s.fazlaCumle = dilimKisa(fd) + (oneri[fd] ? ' önerisi ' + oneri[fd] + ', ' + fp + ' adet pişti: ' + k.ek[fd] + ' fazla.'
+                    : ' için öneri yoktu, ' + fp + ' adet pişti.');
+                s.fazlaSonuc = (oneriYok ? dilimListesi(sonraki) + (sonraki.length > 1 ? ' dilimlerinde' : ' diliminde') + ' öneri yok. '
+                    : !sonraki.length ? 'Gün sonuna az kaldı. ' : '') + 'Satılmayan her adet atık olur, parası bize yansır.';
+                if (!s.tur && !s.cikar) {
+                    s.tur = 'fazla';
+                    s.dilim = fd;
+                    parca.push(s.fazlaCumle, 'Rafta ' + raf + ' var, ekleme yapma.', s.fazlaSonuc, 'Raf biterse tane tane pişir, toplu pişirme yapma.');
+                } else parca.push('Rafta ' + fazlaRaf + ' fazla pişmiş ürün var, öneri dışında ekleme yapma.');
+            }
+
             if (!s.tur && !s.cikar) return;
             if (s.cikar) {
                 // Atık kartında: şimdiki (ya da hazırlığı süren) dilimin önerisi ve pişeni
                 var yj = s.tur === 'hazirlik' || s.tur === 'dilim' ? s.dilim : Math.max(0, Math.min(3, i));
                 s.yeniDilim = { j: yj, oneri: oneri[yj], pisen: k.at[yj] };
-                if (!s.tur) tablodaki.push(parca.length);
-                if (!s.tur) parca.push(dkYazi(DILIM[yj].bas * 60) + ' dilimi: ' + (oneri[yj] ? 'öneri ' + oneri[yj] + ', pişen ' + k.at[yj] +
-                    (k.at[yj] >= oneri[yj] ? ', yeni pişirme gerekmez.' : '.') : 'öneri yok.'));
+                // Pişirme yoksa sonraki dilim için ne yapılacağı (pişirme varsa onun cümlesi söylüyor)
+                if (!s.tur || s.tur === 'fazla') {
+                    s.cikisSonra = oneri[yj] && k.at[yj] >= oneri[yj] ? dilimKisa(yj) + ' önerisi pişti, yeni pişirme gerekmez.'
+                        : !oneri[yj] ? dilimKisa(yj) + ' için öneri yok, pişirme yapma.'
+                        : dilimKisa(yj) + ' önerisi ' + oneri[yj] + ', pişen ' + k.at[yj] + '.';
+                    parca.push(s.cikisSonra);
+                }
             }
             if (!s.tur) s.tur = 'cikis';
             // Pişirilecek bir şey yok ama donuk bittiği için: satır kalır, bilinsin
             s.donukYok = (s.tur === 'hazirlik' || s.tur === 'dilim') && !s.pisir;
             s.seviye = raf === 0 && s.pisir > 0 && (s.tur === 'dilim' || s.tur === 'ek' || (s.tur === 'hazirlik' && i >= 0)) ? 'danger'
                 : s.cikar > 0 ? 'cikis'
+                : s.tur === 'fazla' ? 'fazla'
                 : s.tur === 'hazirlik' ? 'hazirlik'
                 : s.tur === 'sinir' ? 'sinir'
                 : s.tur === 'ek' ? 'ek' : 'oneri';
@@ -435,7 +593,7 @@
             s.sebepKisa = parca.filter(function (x, n) { return tablodaki.indexOf(n) < 0; }).join(' ');
             satirlar.push(s);
         });
-        var SIRA = { danger: 0, cikis: 1, ek: 2, oneri: 3, hazirlik: 4, sinir: 5 };
+        var SIRA = { danger: 0, cikis: 1, fazla: 2, ek: 2, oneri: 3, hazirlik: 4, sinir: 5 };
         satirlar.sort(function (a, b) {
             return ((SIRA[a.seviye] || 9) - (SIRA[b.seviye] || 9)) || (a.raf - b.raf) || (b.pisir - a.pisir);
         });
@@ -453,10 +611,28 @@
         return { oneri: O, pisen: P, satis: S, atik: A, ek: E, uyum: O ? Math.min(100, Math.round(P / O * 1000) / 10) : 0 };
     }
 
+    /**
+     * "Pişirme ve Satış Saatleri" penceresi: ürünün bugünkü olayları, saat sırasıyla.
+     * { bas: kaydın başladığı an, liste: [{ z, zSon, tur: pisir|satis|atik|raf, adet, dilim, ek, fazla, tahmini }] }
+     */
+    function olaylar(defter, ad) {
+        var k = defter && defter.u && defter.u[ad];
+        if (!k || !Array.isArray(k.ol)) return { bas: 0, liste: [] };
+        return {
+            bas: sayi(k.olBas),
+            liste: k.ol.filter(function (o) { return sayi(o[2]) > 0; }).map(function (o) {
+                if (o[1] === 'p') return { z: o[0], tur: 'pisir', adet: o[2], dilim: o[3], ek: sayi(o[4]), fazla: sayi(o[5]), tahmini: !!o[6] };
+                if (o[1] === 's') return { z: o[0], zSon: o[3] || o[0], tur: 'satis', adet: o[2], tahmini: !!o[4] };
+                return { z: o[0], tur: o[1] === 'a' ? 'atik' : 'raf', adet: o[2] };
+            })
+        };
+    }
+
     var FirinMotor = {
         DILIM: DILIM, OMUR_DK: OMUR_DK, VARSAYILAN: VARSAYILAN, SECENEK: SECENEK, PROGRAMLAR: PROGRAMLAR, omurYazi: omurYazi, saatEki: saatEki,
         temiz: temiz, program: program, gozlem: gozlem, cikislar: cikislar, plan: plan, ozet: ozet,
-        yeniDefter: yeniDefter, gun: gun, dakika: dakika, dilimNo: dilimNo, saatYazi: saatYazi, dkYazi: dkYazi, bitis: bitis
+        yeniDefter: yeniDefter, gun: gun, dakika: dakika, dilimNo: dilimNo, saatYazi: saatYazi, dkYazi: dkYazi, bitis: bitis,
+        dilimKisa: dilimKisa, olaylar: olaylar
     };
     kok.FirinMotor = FirinMotor;
     if (typeof module !== 'undefined' && module.exports) module.exports = FirinMotor;

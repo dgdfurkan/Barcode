@@ -32,7 +32,6 @@
     if (!JBA) return;
 
     var PANO_YOLU = /^\/r\/[a-f0-9]{24}\/dashboard\/orders\/?$/;
-    var EN_COK_KART = 3;
     var DILIM_SIRA = { 8: 0, 12: 1, 16: 2, 20: 3 };
     var DILIM_AD = ['08:00-12:00', '12:00-16:00', '16:00-20:00', '20:00-24:00'];
     var EKMEK_SINIRI = 10;
@@ -58,15 +57,17 @@
 
     var IKON_SAAT = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5V10l2.5 1.5"/></svg>';
     var IKON_X = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8"/></svg>';
+    var IKON_GECMIS = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.8 10a6.2 6.2 0 1 0 1.8-4.4"/><path d="M3.6 3.8v3.4H7"/><path d="M10 6.8V10l2.2 1.4"/></svg>';
+    var IKON_DUR = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m5.1 5.1 9.8 9.8"/></svg>';
 
     var STIL = [
         ':host { all: initial; }',
+        '.pano, .gecmis { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; line-height: 18px; color: #111827;',
+        '  box-sizing: border-box; background: #fff; border-radius: 16px; }',
         '.pano { position: fixed; top: 80px; right: 24px; z-index: 2147483000; width: 400px; max-width: calc(100vw - 32px);',
-        '  box-sizing: border-box; padding: 16px; border-radius: 16px; background: #fff; color: #111827; overflow: hidden;',
-        '  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; line-height: 18px;',
-        '  box-shadow: 0 24px 60px rgba(16,24,40,.18), 0 0 0 1px rgba(217,119,6,.28);',
+        '  padding: 16px; overflow: hidden; box-shadow: 0 24px 60px rgba(16,24,40,.18), 0 0 0 1px rgba(217,119,6,.28);',
         '  animation: gir 220ms cubic-bezier(.22,1,.36,1); display: flex; flex-direction: column; max-height: calc(100vh - 104px); }',
-        '.pano *, .pano *::before { box-sizing: border-box; }',
+        '.pano *, .pano *::before, .gecmis *, .gecmis *::before { box-sizing: border-box; }',
         '.pano::before { content: ""; position: absolute; inset: 0; border-radius: 16px; pointer-events: none;',
         '  box-shadow: inset 0 0 0 2px rgba(217,119,6,.55); animation: nabiz 1.8s ease-out infinite; }',
         '@keyframes gir { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }',
@@ -74,7 +75,8 @@
         'button { font-family: inherit; }',
         'button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }',
 
-        '.ust { display: flex; align-items: center; gap: 12px; }',
+        /* Başlık */
+        '.ust { flex: none; display: flex; align-items: center; gap: 12px; }',
         '.ikon { position: relative; flex: none; width: 36px; height: 36px; border-radius: 12px; background: #fff6e8; color: #d97706; display: grid; place-items: center; }',
         '.ikon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }',
         '.ikon i { position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 999px; background: #d92d20; box-shadow: 0 0 0 2px #fff; animation: nokta 1.2s ease-in-out infinite; }',
@@ -82,82 +84,137 @@
         '.metin { flex: 1; min-width: 0; }',
         '.baslik { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; line-height: 20px; }',
         '.sim { padding: 2px 8px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; line-height: 14px; }',
-        '.alt { margin: 2px 0 0; font-size: 12px; color: #667085; }',
-        '.kapat { flex: none; width: 32px; height: 32px; margin: -4px -4px 0 0; border: 0; border-radius: 999px; background: transparent; color: #667085; cursor: pointer; display: grid; place-items: center; transition: background 160ms, color 160ms; }',
-        '.kapat:hover { background: rgba(17,24,39,.06); color: #111827; }',
-        '.kapat svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }',
+        '.alt { margin: 2px 0 0; font-size: 12px; line-height: 16px; color: #667085; font-variant-numeric: tabular-nums; }',
+        '.kapat, .gecmis__kapat { flex: none; width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; color: #667085; cursor: pointer;',
+        '  display: grid; place-items: center; transition: background 100ms, color 100ms; }',
+        '.kapat { margin: -4px -4px 0 0; }',
+        '.kapat:hover, .gecmis__kapat:hover { background: rgba(17,24,39,.06); color: #111827; }',
+        '.kapat svg, .gecmis__kapat svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }',
 
-        '.liste { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }',
-        '.ust, .daha, .git, .kart, .ertelenen { flex: none; }',
-        '.kart { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; column-gap: 12px; padding: 12px; border-radius: 12px; border-left: 6px solid var(--kenar); background: var(--zemin); }',
-        '.kart.danger { --kenar: #ef4444; --zemin: #fef2f2; --hap: #fee2e2; --hap-yazi: #b42318; }',
-        '.kart.warning { --kenar: #f59e0b; --zemin: #fffbeb; --hap: #fef3c7; --hap-yazi: #b45309; }',
-        '.kart.info { --kenar: #3b82f6; --zemin: #eff6ff; --hap: #dbeafe; --hap-yazi: #1d4ed8; }',
-        '.gorsel { width: 56px; height: 56px; border-radius: 9px; background: #fff; object-fit: cover; }',
+        /* Liste: bütün ürünler, kaydırılır */
+        '.liste { list-style: none; margin: 12px -4px 0; padding: 0 4px 2px; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }',
+
+        /* Kart: beyaz zemin, solda eylem rengi şerit. Çıkar + pişir: şeridin üstü mor, altı pişirme rengi */
+        '.kart { --renk: #d97706; --renk-50: #fff6e8; --renk-yazi: #b45309; position: relative; flex: none; padding: 12px 12px 0 16px; border-radius: 12px;',
+        '  background: #fff; box-shadow: inset 0 0 0 1px #e4e7ec; overflow: hidden; }',
+        '.kart::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--renk); }',
+        '.kart.cift::before { background: linear-gradient(#7c3aed 50%, var(--renk) 50%); }',
+        '.kart.k-acil, .kart.k-fazla { --renk: #d92d20; --renk-50: #fdecec; --renk-yazi: #d92d20; }',
+        '.kart.k-mavi { --renk: #2563eb; --renk-50: #eff6ff; --renk-yazi: #1d4ed8; }',
+        '.kart.k-gri { --renk: #98a2b3; --renk-50: #f4f6f9; --renk-yazi: #344054; }',
+        '.kart.k-mor { --renk: #7c3aed; --renk-50: #f2ecfd; --renk-yazi: #7c3aed; }',
+        '.kart__bas { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 8px; }',
+        '.saatler { flex: none; height: 28px; padding: 0 12px 0 8px; border: 0; border-radius: 999px; background: #f4f6f9; color: #344054;',
+        '  font-size: 12px; font-weight: 600; line-height: 16px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; transition: background 100ms, color 100ms; }',
+        '.saatler:hover { background: #e4e7ec; color: #111827; }',
+        '.saatler[aria-expanded="true"] { background: #111827; color: #fff; }',
+        '.saatler svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }',
+        '.etiket { flex: none; display: inline-flex; height: 20px; border-radius: 6px; overflow: hidden; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 20px; white-space: nowrap; }',
+        '.etiket i { font-style: normal; padding: 0 8px; background: var(--renk-50); color: var(--renk-yazi); }',
+        '.etiket i.m { background: #f2ecfd; color: #7c3aed; }',
+        '.kart__govde { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 12px; align-items: center; }',
+        '.gorsel { display: block; width: 48px; height: 48px; border-radius: 9px; background: #f4f6f9; object-fit: cover; }',
         '.ad { margin: 0; font-size: 13px; font-weight: 600; line-height: 18px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }',
-        '.miktar { margin: 4px 0 0; font-size: 18px; font-weight: 700; line-height: 24px; color: #111827; font-variant-numeric: tabular-nums; }',
-        '.sebep { margin: 4px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; color: #4b5563; }',
-        /* Atık tablosu: pişme saati, adet, satılan, atık; altında yeni dilimin pişirmesi */
-        '.atik { grid-column: 1 / -1; margin-top: 8px; padding: 8px; border-radius: 9px; background: #fff; }',
-        '.atik table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }',
-        '.atik th, .atik td { padding: 2px; text-align: center; font-size: 12px; line-height: 18px; }',
-        '.atik thead th { font-size: 10px; font-weight: 600; line-height: 14px; color: #6b7280; letter-spacing: .02em; }',
-        '.atik tbody th { font-weight: 700; color: #111827; }',
-        '.atik td { font-weight: 700; color: #374151; }',
-        '.atik td.atik__n { font-size: 15px; color: #b42318; }',
-        '.atik__dilim { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(17,24,39,.08); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: #4b5563; }',
-        '.atik__dilim b { font-size: 12px; color: #111827; font-variant-numeric: tabular-nums; }',
-        '.atik__dilim b.pisir { color: #1d4ed8; }',
-        '.atik__dilim b.tamam { color: #15803d; }',
-        '.jba-dt { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }',
-        '.jba-dt th, .jba-dt td { padding: 2px 2px; text-align: center; font-size: 11px; line-height: 15px; border-bottom: 1px solid rgba(17,24,39,.06); }',
-        '.jba-dt thead th { font-size: 10px; font-weight: 600; color: #6b7280; }',
-        '.jba-dt tbody th { text-align: left; font-weight: 600; color: #4b5563; width: 58px; }',
-        '.jba-dt td { font-weight: 700; color: #111827; }',
-        '.jba-dt .su { background: rgba(22,163,74,.08); color: #15803d; }',
-        '.jba-dt .top { border-left: 2px solid rgba(17,24,39,.1); font-weight: 800; color: #0f172a; width: 46px; }',
-        '.jba-dt tbody tr:last-child th, .jba-dt tbody tr:last-child td { border-bottom: 0; }',
-        '.hap { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--hap); color: var(--hap-yazi); font-size: 10px; font-weight: 700; line-height: 14px; }',
-        '.dilimler { grid-column: 1 / -1; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(17,24,39,.08); }',
-        '.dilimler b { display: block; font-size: 12px; font-weight: 600; color: #374151; font-variant-numeric: tabular-nums; }',
-        '.dilimler span { font-size: 10px; }',
-        '.dilimler .su b, .dilimler .su span { color: #16a34a; font-weight: 700; }',
-        '.sag { padding-left: 12px; border-left: 1px solid rgba(17,24,39,.08); display: flex; flex-direction: column; justify-content: center; text-align: center; gap: 8px; }',
-        '.sag span { display: block; font-size: 10px; font-weight: 600; color: #4b5563; letter-spacing: .02em; }',
-        '.sag b { display: block; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }',
+        '.eylem { margin: 4px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; font-size: 18px; font-weight: 700; line-height: 24px; font-variant-numeric: tabular-nums; }',
+        '.eylem b { font-weight: 700; }',
+        '.e-cik { color: #7c3aed; }',
+        '.e-pis { color: var(--renk-yazi); }',
+        '.e-ayrac { color: #98a2b3; font-weight: 400; }',
+        '.e-dur { color: #d92d20; display: inline-flex; align-items: center; gap: 4px; }',
+        '.e-dur svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }',
+        '.neden { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #344054; }',
+        '.uyari { margin-top: 8px; padding: 8px 12px; border-radius: 9px; background: #fdecec; color: #d92d20; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 4px; }',
+        '.uyari b { font-weight: 700; }',
 
-        /* Erteleme: kartın altında tek satır. Kapalıyken yalnız sessiz bir
-           "Ertele" düğmesi, açılınca aynı yerde süre seçenekleri. */
-        '.ertele { grid-column: 1 / -1; margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(17,24,39,.08);',
-        '  display: grid; height: 40px; align-items: center; }',
+        /* Atık tablosu: hangi saatte kaç pişti, kaçı satıldı, kaçı atık */
+        '.atik { margin-top: 8px; padding: 4px 12px; border-radius: 9px; background: #f4f6f9; }',
+        '.atik table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }',
+        '.atik col.c1 { width: 40%; }',
+        '.atik th, .atik td { padding: 4px 0; text-align: center; font-size: 12px; line-height: 16px; }',
+        '.atik th:first-child { text-align: left; white-space: nowrap; }',
+        '.atik thead th { font-size: 10px; font-weight: 600; line-height: 14px; color: #667085; letter-spacing: .04em; }',
+        '.atik tbody th { font-weight: 700; color: #111827; }',
+        '.atik td { font-weight: 600; color: #344054; }',
+        '.atik td.n { font-weight: 700; color: #7c3aed; }',
+        '.atik .fz { margin-left: 4px; padding: 0 4px; border-radius: 6px; background: #fdecec; color: #d92d20; font-size: 10px; font-weight: 700; letter-spacing: .04em; vertical-align: 1px; }',
+
+        /* Kartın altı: solda raf ve donuk, sağda erteleme. Açılınca süre seçenekleri aynı satırda */
+        '.ertele { margin: 8px -12px 0 -16px; padding: 0 8px 0 16px; border-top: 1px solid #e4e7ec; display: grid; grid-template-columns: minmax(0, 1fr); height: 40px; align-items: center; }',
         '.ertele > * { grid-area: 1 / 1; }',
+        '.olcu { justify-self: start; display: flex; gap: 12px; font-size: 12px; line-height: 16px; color: #667085; font-variant-numeric: tabular-nums; transition: opacity 100ms, visibility 0s; }',
+        '.olcu b { color: #111827; font-weight: 700; }',
         '.ertele__ac { justify-self: end; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: #667085;',
-        '  font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: background 160ms, color 160ms; }',
+        '  font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; transition: background 100ms, color 100ms; }',
         '.ertele__ac:hover { background: rgba(17,24,39,.06); color: #111827; }',
         '.ertele svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }',
-        '.ertele__secim { display: flex; align-items: center; gap: 6px; visibility: hidden; opacity: 0; transform: translateY(4px);',
-        '  transition: opacity 160ms cubic-bezier(.22,1,.36,1), transform 160ms cubic-bezier(.22,1,.36,1), visibility 0s linear 160ms; }',
-        '.ertele__etiket { flex: 1; min-width: 0; font-size: 11px; color: #667085; white-space: nowrap; }',
+        '.ertele__secim { display: flex; align-items: center; gap: 4px; visibility: hidden; opacity: 0; transform: translateY(4px);',
+        '  transition: opacity 140ms cubic-bezier(.22,1,.36,1), transform 140ms cubic-bezier(.22,1,.36,1), visibility 0s linear 140ms; }',
+        '.ertele__etiket { flex: 1; min-width: 0; font-size: 12px; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
         '.ertele__sure { flex: none; min-width: 44px; height: 32px; padding: 0 8px; border: 1px solid rgba(17,24,39,.12); border-radius: 999px; background: #fff;',
-        '  color: #111827; font-size: 12px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; transition: border-color 160ms, background 160ms, color 160ms; }',
+        '  color: #111827; font-size: 12px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; transition: border-color 100ms, background 100ms, color 100ms; }',
         '.ertele__sure:hover { border-color: #d97706; background: #fff6e8; color: #b45309; }',
         '.ertele__vazgec { flex: none; width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; color: #667085; display: grid; place-items: center; cursor: pointer; }',
         '.ertele__vazgec:hover { background: rgba(17,24,39,.06); color: #111827; }',
-        '.ertele[data-acik="1"] .ertele__ac { visibility: hidden; opacity: 0; }',
+        '.ertele[data-acik="1"] .ertele__ac, .ertele[data-acik="1"] .olcu { visibility: hidden; opacity: 0; }',
         '.ertele[data-acik="1"] .ertele__secim { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }',
 
-        '.daha { margin: 8px 0 0; font-size: 12px; color: #667085; }',
-        '.ertelenen { margin: 8px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #667085; }',
+        '.ertelenen { flex: none; margin: 8px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #667085; }',
         '.ertelenen button { height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: #b45309; font-size: 12px; font-weight: 600; cursor: pointer; }',
         '.ertelenen button:hover { background: #fff6e8; }',
-
-        '.git { width: 100%; height: 44px; margin-top: 12px; border: 0; border-radius: 9px; background: #d97706; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 160ms; }',
+        '.git { flex: none; width: 100%; height: 44px; margin-top: 12px; border: 0; border-radius: 9px; background: #d97706; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 100ms; }',
         '.git:hover { background: #b45309; }',
         '.git svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }',
         '.sure { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #6366f1; transform-origin: left; animation: sure linear forwards; }',
         '@keyframes sure { from { transform: scaleX(1); } to { transform: scaleX(0); } }',
-        '@media (prefers-reduced-motion: reduce) { .pano, .pano::before, .ikon i { animation: none; } .pano::before { opacity: .6; }',
-        '  .ertele__secim, .ertele__ac, .ertele__sure, .git { transition: none; } }'
+
+        /* Dilim tablosu (firin-hesap.js dilimTablosuHtml): Pişirme ve Satış Saatleri penceresinde */
+        '.jba-dt { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }',
+        '.jba-dt th, .jba-dt td { padding: 2px; text-align: center; font-size: 11px; line-height: 16px; border-bottom: 1px solid rgba(17,24,39,.06); }',
+        '.jba-dt thead th { font-size: 10px; font-weight: 600; color: #667085; }',
+        '.jba-dt tbody th { text-align: left; font-weight: 600; color: #344054; width: 64px; }',
+        '.jba-dt td { font-weight: 700; color: #111827; }',
+        '.jba-dt .su { background: rgba(14,159,110,.1); color: #047857; }',
+        '.jba-dt .top { border-left: 2px solid rgba(17,24,39,.1); font-weight: 800; width: 48px; }',
+        '.jba-dt tbody tr:last-child th, .jba-dt tbody tr:last-child td { border-bottom: 0; }',
+
+        /* Pişirme ve Satış Saatleri: panelin solunda küçük pencere, dar ekranda panelin üstünde */
+        '.gecmis { position: fixed; z-index: 2147483001; top: 80px; right: 436px; width: 344px; max-height: calc(100vh - 104px); padding: 16px;',
+        '  display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(16,24,40,.18), 0 0 0 1px rgba(16,24,40,.08);',
+        '  animation: gecmisGir 180ms cubic-bezier(.22,1,.36,1); }',
+        '@keyframes gecmisGir { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }',
+        '@media (max-width: 799px) { .gecmis { right: 24px; width: 400px; max-width: calc(100vw - 32px); } }',
+        '.gecmis__ust { flex: none; display: flex; align-items: center; gap: 12px; }',
+        '.gecmis__gorsel { flex: none; display: block; width: 40px; height: 40px; border-radius: 9px; background: #f4f6f9; object-fit: cover; }',
+        '.gecmis__baslik { flex: 1; min-width: 0; }',
+        '.gecmis__baslik p { margin: 0; }',
+        '.gecmis__ad { font-size: 13px; font-weight: 600; line-height: 18px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }',
+        '.gecmis__alt { font-size: 12px; line-height: 16px; color: #667085; }',
+        '.gecmis__dt { flex: none; margin-top: 12px; padding: 4px 8px; border-radius: 9px; background: #f4f6f9; }',
+        '.gecmis__fazla { flex: none; margin: 8px 0 0; padding: 8px 12px; border-radius: 9px; background: #fdecec; color: #d92d20; font-size: 12px; line-height: 16px; font-weight: 600; }',
+        '.akis { list-style: none; margin: 8px -4px 0; padding: 0 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }',
+        '.ak-grup { position: sticky; top: 0; z-index: 1; padding: 8px 8px 4px; background: #fff; font-size: 10px; font-weight: 700; line-height: 14px; letter-spacing: .04em; color: #667085; }',
+        '.ak { display: grid; grid-template-columns: 84px 8px minmax(0, 1fr) auto; align-items: center; column-gap: 8px; min-height: 32px; padding: 4px 8px;',
+        '  border-radius: 9px; font-size: 12px; line-height: 16px; }',
+        '.ak time { font-weight: 700; color: #111827; font-variant-numeric: tabular-nums; white-space: nowrap; }',
+        '.ak__nokta { width: 8px; height: 8px; border-radius: 999px; background: #98a2b3; }',
+        '.ak--pisir .ak__nokta { background: #d97706; }',
+        '.ak--satis .ak__nokta { background: #0e9f6e; }',
+        '.ak--atik .ak__nokta { background: #7c3aed; }',
+        '.ak__ad { min-width: 0; color: #344054; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }',
+        '.ak__etk { padding: 0 4px; border-radius: 6px; font-style: normal; font-size: 10px; font-weight: 700; line-height: 16px; letter-spacing: .02em; white-space: nowrap; }',
+        '.ak__etk.ek { background: #fff6e8; color: #b45309; }',
+        '.ak__etk.dl { background: #eff6ff; color: #1d4ed8; }',
+        '.ak__etk.fz { background: #d92d20; color: #fff; }',
+        '.ak__n { font-weight: 700; color: #111827; font-variant-numeric: tabular-nums; white-space: nowrap; }',
+        '.ak__n span { font-weight: 400; color: #667085; }',
+        '.ak.is-fazla { background: #fdecec; }',
+        '.ak.is-fazla time, .ak.is-fazla .ak__n { color: #d92d20; }',
+        '.ak.is-tahmini time { color: #667085; }',
+        '.gecmis__bos { margin: 16px 0 4px; font-size: 12px; line-height: 16px; color: #667085; text-align: center; }',
+        '.gecmis__not { flex: none; margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #667085; }',
+
+        '@media (prefers-reduced-motion: reduce) { .pano, .pano::before, .ikon i, .gecmis { animation: none; } .pano::before { opacity: .6; }',
+        '  .ertele__secim, .ertele__ac, .ertele__sure, .olcu, .git, .saatler { transition: none; } }'
     ].join('\n');
 
     var ETIKET = {
@@ -169,7 +226,8 @@
         cikis: 'ATIĞA ÇIK',
         hazirlik: 'DİLİM HAZIRLIĞI',
         ek: 'EK PİŞİR',
-        sinir: 'SINIR DOLDU'
+        sinir: 'SINIR DOLDU',
+        fazla: 'FAZLA PİŞİRİLDİ'
     };
 
     function kacir(t) {
@@ -280,10 +338,12 @@
                 cikisKesin: dolan.some(function (x) { return !x.tahmini; }),
                 // Atık tablosu: hangi saatte kaç pişti, kaçı satıldı, kaçı atık; altta yeni dilimin pişirmesi
                 cikisPartileri: r.motor && r.motor.cikisPartileri, yeniDilim: r.motor && r.motor.yeniDilim,
-                sebepKisa: r.motor && r.motor.sebepKisa, tur: r.motor && r.motor.tur
+                sebepKisa: r.motor && r.motor.sebepKisa, tur: r.motor && r.motor.tur,
+                // Fazla pişirme: öneri ve ek sınırının üstünde pişen adet rafta ("Ekleme Yapma")
+                fazla: r.motor && r.motor.fazla, fazlaCumle: r.motor && r.motor.fazlaCumle, fazlaSonuc: r.motor && r.motor.fazlaSonuc
             }, JBA.firinHesap.gunToplamlari(r));
         });
-        var SIRA = { danger: 0, 'urgent-prep': 0, cikis: 1, warning: 1, ek: 2, oneri: 2, hazirlik: 3, 'ekmek-az': 3, sinir: 4 };
+        var SIRA = { danger: 0, 'urgent-prep': 0, cikis: 1, warning: 1, fazla: 2, ek: 2, oneri: 2, hazirlik: 3, 'ekmek-az': 3, sinir: 4 };
         return liste.concat(ekmekSatirlari(stoklu, suan)).sort(function (a, b) {
             return ((SIRA[a.seviye] || 1) - (SIRA[b.seviye] || 1)) || (a.raf - b.raf) || (b.oneri - a.oneri);
         });
@@ -373,6 +433,10 @@
         var liste = cikar ? cikarilacaklar(urunler, simdi)
             : bildirimListesi(sim ? simUrunleri(urunler, simdi) : urunler, simdi);
         var ertelenen = 0;
+        // Pişirme ve Satış Saatleri penceresi: ürünün bugünkü olay kaydı (defter, ortak/firin-motor.js)
+        var M = global.FirinMotor;
+        var D = !sim && M && M.olaylar && JBA.firinHesap.defter ? JBA.firinHesap.defter() : null;
+        if (D) liste.forEach(function (u) { u.olaylar = M.olaylar(D, u.ad); });
         if (!sim) liste.forEach(function (u) {
             // Fırın sesi (arka-plan/firin-ses.js) ertelenen ürün için kritik alarm çalmaz
             if (ertelenmisMi(u.ad, simdi)) { u.ertelendi = true; ertelenen++; }
@@ -446,75 +510,207 @@
         kap = null;
         kok = null;
         kartImza = '';
+        gecmisImza = '';
     }
 
-    /** Süresi dolan partiler: hangi saatte pişti, kaç adet, kaçı satıldı, kaçı atık; altta yeni dilim */
+    /** Süresi dolan partiler: hangi saatte pişti, kaç adet, kaçı satıldı, kaçı atık (fazla pişirme işaretli) */
     function atikHtml(u) {
         var P = Array.isArray(u.cikisPartileri) ? u.cikisPartileri : [];
         var M = global.FirinMotor;
         if (!P.length || !M) return '';
-        var govde = P.map(function (g) {
-            return '<tr><th>' + (g.tahmini ? '~' : '') + kacir(M.saatYazi(g.z)) + '</th><td>' + sayi(g.pisen) + '</td><td>' + sayi(g.satilan) +
-                '</td><td class="atik__n">' + sayi(g.kalan) + '</td></tr>';
-        }).join('');
-        var y = u.yeniDilim, dilim = '';
-        if (y && y.j >= 0 && y.j <= 3) {
-            var deger = u.pisir > 0 ? '<b class="pisir">' + sayi(u.pisir) + (u.tur === 'ek' ? ' ek pişir' : ' pişir') + '</b>'
-                : !y.oneri ? '<b>Öneri yok</b>'
-                : y.pisen >= y.oneri ? '<b class="tamam">' + sayi(y.pisen) + ' / ' + sayi(y.oneri) + ' pişti</b>'
-                : '<b class="pisir">Donukta yok</b>';
-            dilim = '<div class="atik__dilim"><span>' + DILIM_AD[y.j] + ' dilimi</span>' + deger + '</div>';
-        }
-        return '<div class="atik"><table><thead><tr><th>PİŞTİ</th><th>ADET</th><th>SATILDI</th><th>ATIK</th></tr></thead><tbody>' + govde + '</tbody></table>' + dilim + '</div>';
+        return '<div class="atik"><table><colgroup><col class="c1"><col><col><col></colgroup>' +
+            '<thead><tr><th>PİŞTİ</th><th>ADET</th><th>SATILDI</th><th>ATIK</th></tr></thead><tbody>' +
+            P.map(function (g) {
+                return '<tr><th>' + (g.tahmini ? '~' : '') + kacir(M.saatYazi(g.z)) + (g.fazla ? '<span class="fz">FAZLA</span>' : '') + '</th>' +
+                    '<td>' + sayi(g.pisen) + '</td><td>' + sayi(g.satilan) + '</td><td class="n">' + sayi(g.kalan) + '</td></tr>';
+            }).join('') + '</tbody></table></div>';
     }
 
-    /** Pişirme panelindeki kartın küçüğü, altında erteleme satırı */
-    function kartHtml(u, dilimler, simdiki) {
-        var seviye = u.seviye === 'urgent-prep' || u.seviye === 'cikar' || u.seviye === 'cikis' ? 'danger'
-            : u.seviye === 'ekmek-az' || u.seviye === 'ek' ? 'warning'
-            : u.seviye === 'oneri' || u.seviye === 'hazirlik' || u.seviye === 'sinir' ? 'info'
-            : (ETIKET[u.seviye] ? u.seviye : 'warning');
+    /* Kartın rengi: pişirmenin türü. Atığa çıkış mor; çıkar + pişir kartında şeridin altı pişirme rengi */
+    function kartTipi(u) {
+        var s = u.seviye;
+        if (s === 'fazla') return 'fazla';
+        if (s === 'cikis' || s === 'cikar') return u.cikar || !(u.pisir > 0) ? 'mor' : u.tur === 'ek' ? 'sari' : 'mavi';
+        if (s === 'danger' || s === 'urgent-prep') return 'acil';
+        if (s === 'warning' || s === 'ek' || s === 'ekmek-az') return 'sari';
+        if (s === 'sinir') return 'gri';
+        return 'mavi';
+    }
+
+    function erteleHtml(olcu) {
+        return '<div class="ertele" data-acik="0">' +
+            '<span class="olcu">' + olcu + '</span>' +
+            '<button type="button" class="ertele__ac" aria-expanded="false">' + IKON_SAAT + '<span>Ertele</span></button>' +
+            '<div class="ertele__secim" role="group" aria-label="Bu ürünün bildirimini ertele">' +
+                '<span class="ertele__etiket">Şu süre gösterme</span>' +
+                ERTELE_SAATLER.map(function (s) {
+                    return '<button type="button" class="ertele__sure" data-sa="' + s + '" tabindex="-1">' + s + ' sa</button>';
+                }).join('') +
+                '<button type="button" class="ertele__vazgec" aria-label="Vazgeç" tabindex="-1">' + IKON_X + '</button>' +
+            '</div>' +
+        '</div>';
+    }
+
+    /** Kart: üstte Pişirme ve Satış Saatleri düğmesi ve etiket, ortada ürün ve tek eylem, altta neden ve raf */
+    function kartHtml(u) {
+        var tip = kartTipi(u);
+        var cik = u.cikar ? sayi(u.raf) : sayi(u.eskiCikar);
+        var pis = u.cikar ? 0 : sayi(u.pisir);
+        var cift = cik > 0 && pis > 0;
         var gorsel = /^https:\/\//.test(u.gorsel || '')
             ? '<img class="gorsel" src="' + kacir(u.gorsel) + '" alt="">'
             : '<span class="gorsel"></span>';
-        var oneriler = Array.isArray(u.oneriler) ? u.oneriler : [];
-        // Öneri / Pişirilen / Satılan tablosu, en sağda Toplam (pişirme paneliyle aynı)
-        var atik = atikHtml(u);
-        var dilimHtml = JBA.firinHesap.dilimTablosuHtml({ recommendations: oneriler, pisenler: u.pisenler, satislar: u.satislar, tahmini: !!u.listeDisi }, simdiki);
-        // Panelde ekmek de "N Adet Pişirilecek"; eksik yoksa (hedef karşılanmış) kalan adet
-        var miktar = u.cikar ? sayi(u.raf) + ' Adet Çıkarılacak'
-            : u.eskiCikar > 0 && !(u.pisir > 0) ? sayi(u.eskiCikar) + ' Adet Atığa Çıkılacak'
-            : u.eskiCikar > 0 ? sayi(u.eskiCikar) + ' Çıkar · ' + sayi(u.pisir) + ' Pişir'
+        var eylem = u.seviye === 'fazla' ? '<b class="e-dur">' + IKON_DUR + 'Ekleme Yapma</b>'
+            : cift ? '<b class="e-cik">' + cik + ' Çıkar</b><span class="e-ayrac">·</span><b class="e-pis">' + pis + ' Pişir</b>'
+            : cik ? '<b class="e-cik">' + cik + (u.cikar ? ' Adet Çıkar' : ' Adet Atığa Çık') + '</b>'
             : u.seviye === 'sinir' ? 'Raf Boş'
             : u.donukYok ? 'Donukta Stok Yok'
-            : u.ekmek && !(u.pisir > 0) ? sayi(u.raf) + ' Adet Kaldı'
-            : sayi(u.pisir) + ' Adet Pişirilecek';
-        var sag = '<div><span>MEVCUT</span><b>' + sayi(u.raf) + '</b></div>' +
-            (u.ekmek ? '<div><span>HEDEF</span><b>' + sayi(u.oneri) + '</b></div>'
-                     : '<div><span>' + (u.listeDisi ? 'GELEN' : 'DONUK') + '</span><b>' + sayi(u.donuk) + '</b></div>');
-        var erteleHtml =
-            '<div class="ertele" data-acik="0">' +
-                '<button type="button" class="ertele__ac" aria-expanded="false">' + IKON_SAAT + '<span>Ertele</span></button>' +
-                '<div class="ertele__secim" role="group" aria-label="Bu ürünün bildirimini ertele">' +
-                    '<span class="ertele__etiket">Şu süre gösterme</span>' +
-                    ERTELE_SAATLER.map(function (s) {
-                        return '<button type="button" class="ertele__sure" data-sa="' + s + '" tabindex="-1">' + s + ' sa</button>';
-                    }).join('') +
-                    '<button type="button" class="ertele__vazgec" aria-label="Vazgeç" tabindex="-1">' + IKON_X + '</button>' +
-                '</div>' +
-            '</div>';
-        return '<li class="kart ' + seviye + '" data-ad="' + kacir(u.ad) + '">' + gorsel +
-            '<div class="orta">' +
-                '<p class="ad" title="' + kacir(u.ad) + '">' + kacir(u.ad) + '</p>' +
-                '<p class="miktar">' + miktar + '</p>' +
-                '<p class="sebep"><span class="hap">' + kacir(ETIKET[u.seviye] || 'PİŞİRME GEREKLİ') + '</span>' +
-                '<span>' + kacir((atik ? u.sebepKisa : u.sebep) || '') + '</span></p>' +
+            : u.ekmek && !pis ? sayi(u.raf) + ' Adet Kaldı'
+            : '<b class="e-pis">' + pis + (u.tur === 'ek' ? ' Adet Ek Pişir' : ' Adet Pişir') + '</b>';
+        var etiket = cift ? '<span class="etiket"><i class="m">ÇIKAR</i><i>PİŞİR</i></span>'
+            : '<span class="etiket"><i>' + kacir(ETIKET[u.seviye] || 'PİŞİRME GEREKLİ') + '</i></span>';
+        var fazla = u.seviye === 'fazla';
+        var neden = fazla ? (u.fazlaCumle || 'Öneriden fazla pişirildi.') + ' Rafta ' + sayi(u.raf) + ' var.' : (u.sebepKisa || u.sebep || '');
+        var uyari = fazla ? '<div class="uyari"><span>' + kacir(u.fazlaSonuc || 'Satılmayan her adet atık olur, parası bize yansır.') + '</span>' +
+            '<b>Raf biterse tane tane pişir, toplu pişirme yapma.</b></div>' : '';
+        var olcu = '<span>Raf <b>' + sayi(u.raf) + '</b></span>' +
+            (u.ekmek ? '<span>Hedef <b>' + sayi(u.oneri) + '</b></span>' : '<span>' + (u.listeDisi ? 'Gelen' : 'Donuk') + ' <b>' + sayi(u.donuk) + '</b></span>');
+        return '<li class="kart k-' + tip + (cift ? ' cift' : '') + '" data-ad="' + kacir(u.ad) + '">' +
+            '<div class="kart__bas">' +
+                '<button type="button" class="saatler" aria-haspopup="dialog" aria-expanded="' + (gecmisAd === u.ad) + '">' + IKON_GECMIS + '<span>Pişirme ve Satış Saatleri</span></button>' +
+                etiket +
             '</div>' +
-            '<div class="sag">' + sag + '</div>' +
-            atik +
-            (dilimHtml ? '<div class="dilimler">' + dilimHtml + '</div>' : '') +
-            erteleHtml +
+            '<div class="kart__govde">' + gorsel +
+                '<div><p class="ad" title="' + kacir(u.ad) + '">' + kacir(u.ad) + '</p><p class="eylem">' + eylem + '</p></div>' +
+            '</div>' +
+            (neden ? '<p class="neden">' + kacir(neden) + '</p>' : '') +
+            atikHtml(u) + uyari + erteleHtml(olcu) +
         '</li>';
+    }
+
+    // ==================================================================
+    // Pişirme ve Satış Saatleri penceresi
+    // ==================================================================
+
+    var gecmisAd = null;
+    var gecmisImza = '';
+
+    function kartBul(ad) {
+        if (!kok || ad == null) return null;
+        var l = kok.querySelectorAll('.kart');
+        for (var i = 0; i < l.length; i++) if (l[i].getAttribute('data-ad') === ad) return l[i];
+        return null;
+    }
+
+    /** Ürünün bugünkü pişirme, satış ve atık olayları saat sırasıyla; öneri üstü pişirme kırmızı */
+    function gecmisHtml(u) {
+        var M = global.FirinMotor;
+        var O = u.olaylar && Array.isArray(u.olaylar.liste) ? u.olaylar : { bas: 0, liste: [] };
+        var gorsel = /^https:\/\//.test(u.gorsel || '')
+            ? '<img class="gecmis__gorsel" src="' + kacir(u.gorsel) + '" alt="">' : '<span class="gecmis__gorsel"></span>';
+        var dt = JBA.firinHesap.dilimTablosuHtml({ recommendations: u.oneriler || [], pisenler: u.pisenler, satislar: u.satislar, tahmini: !!u.listeDisi },
+            typeof son.simdiki === 'number' ? son.simdiki : -1);
+        var satir = [];
+        var grup = null;
+        var ustu = 0;
+        var tahminiVar = false;
+        if (M) O.liste.forEach(function (o) {
+            var g = M.dilimNo(M.dakika(o.z));
+            if (g !== grup) {
+                grup = g;
+                satir.push('<li class="ak-grup">' + (g < 0 ? '08:00 ÖNCESİ' : (DILIM_AD[g] || '')) + '</li>');
+            }
+            if (o.tahmini) tahminiVar = true;
+            var saat = (o.tahmini ? '~' : '') + M.saatYazi(o.z) + (o.zSon && o.zSon - o.z >= 60000 ? '-' + M.saatYazi(o.zSon) : '');
+            var ad;
+            var etk = '';
+            var fz = false;
+            if (o.tur === 'pisir') {
+                ad = 'Pişirildi';
+                if (o.fazla > 0) { fz = true; ustu += o.ek + o.fazla; etk = '<em class="ak__etk fz">Fazla +' + (o.ek + o.fazla) + '</em>'; }
+                else if (o.ek > 0) etk = '<em class="ak__etk ek">Ek +' + o.ek + '</em>';
+                if (o.dilim >= 0 && o.dilim <= 3 && o.dilim !== g) etk += '<em class="ak__etk dl">' + kacir(M.dilimKisa(o.dilim)) + ' için</em>';
+            } else if (o.tur === 'satis') ad = o.tahmini ? 'Önceden satıldı' : 'Satıldı';
+            else if (o.tur === 'atik') ad = 'Atığa çıkıldı';
+            else ad = 'Rafa eklendi';
+            satir.push('<li class="ak ak--' + o.tur + (fz ? ' is-fazla' : '') + (o.tahmini ? ' is-tahmini' : '') + '">' +
+                '<time>' + saat + '</time><span class="ak__nokta"></span><span class="ak__ad">' + ad + etk + '</span>' +
+                '<b class="ak__n">' + sayi(o.adet) + ' <span>adet</span></b></li>');
+        });
+        var bos = u.ekmek ? 'Ekmek taze üretim, saat kaydı tutulmuyor.'
+            : 'Bugün için saat kaydı yok. Kayıt, sipariş sayfası açıkken tutulur.';
+        return '<div class="gecmis__ust">' + gorsel +
+                '<div class="gecmis__baslik"><p class="gecmis__ad">' + kacir(u.ad) + '</p><p class="gecmis__alt">Pişirme ve Satış Saatleri · Bugün</p></div>' +
+                '<button type="button" class="gecmis__kapat" aria-label="Pencereyi kapat">' + IKON_X + '</button>' +
+            '</div>' +
+            '<div class="gecmis__dt">' + dt + '</div>' +
+            (ustu ? '<p class="gecmis__fazla">Bugün öneri üstünde ' + ustu + ' adet pişti. Kırmızı satır gereksiz pişirme.</p>' : '') +
+            (satir.length ? '<ol class="akis">' + satir.join('') + '</ol>' : '<p class="gecmis__bos">' + bos + '</p>') +
+            (tahminiVar && M ? '<p class="gecmis__not">~ işaretli saatler tahmini' + (O.bas ? ', kayıt ' + kacir(M.saatEki(O.bas)) + ' başladı.' : '.') + '</p>' : '');
+    }
+
+    /** Geniş ekranda pencere tıklanan kartın hizasında, ekran içinde kalır */
+    function gecmisKonum() {
+        var el = kok && kok.querySelector('.gecmis');
+        var kart = el && kartBul(gecmisAd);
+        if (!el || !kart) return;
+        if (window.innerWidth < 800) { el.style.top = ''; return; }
+        var r = kart.getBoundingClientRect();
+        el.style.top = Math.round(Math.max(16, Math.min(r.top, window.innerHeight - el.offsetHeight - 24))) + 'px';
+    }
+
+    function gecmisDugmeleri() {
+        if (!kok) return;
+        kok.querySelectorAll('.saatler').forEach(function (b) {
+            var k = b.closest('.kart');
+            b.setAttribute('aria-expanded', String(!!gecmisAd && !!k && k.getAttribute('data-ad') === gecmisAd));
+        });
+    }
+
+    function gecmisKapat(odakla) {
+        var ad = gecmisAd;
+        gecmisAd = null;
+        gecmisImza = '';
+        var el = kok && kok.querySelector('.gecmis');
+        if (el) el.remove();
+        gecmisDugmeleri();
+        var k = odakla && kartBul(ad);
+        var b = k && k.querySelector('.saatler');
+        if (b) b.focus({ preventScroll: true });
+    }
+
+    /** Açık pencereyi son veriyle çiz; ürün listeden düştüyse kapat. Değişmediyse dokunma. */
+    function gecmisCiz() {
+        if (!kok) return;
+        var el = kok.querySelector('.gecmis');
+        var u = gecmisAd == null ? null : (son.liste || []).filter(function (x) { return x.ad === gecmisAd; })[0];
+        if (!u || !kartBul(gecmisAd)) {
+            if (gecmisAd != null || el) gecmisKapat(false);
+            return;
+        }
+        if (!el) {
+            el = document.createElement('section');
+            el.className = 'gecmis';
+            el.setAttribute('role', 'dialog');
+            el.addEventListener('click', function (e) {
+                var h = e.target && e.target.closest ? e.target.closest('.gecmis__kapat') : null;
+                if (h) gecmisKapat(true);
+            });
+            el.addEventListener('keydown', function (e) { if (e.key === 'Escape') gecmisKapat(true); });
+            kok.appendChild(el);
+            gecmisImza = '';
+        }
+        el.setAttribute('aria-label', 'Pişirme ve Satış Saatleri: ' + u.ad);
+        var html = gecmisHtml(u);
+        if (html !== gecmisImza) {
+            var ak = el.querySelector('.akis');
+            var st = ak ? ak.scrollTop : 0;
+            el.innerHTML = html;
+            gecmisImza = html;
+            ak = el.querySelector('.akis');
+            if (ak) ak.scrollTop = st;
+        }
+        gecmisKonum();
     }
 
     function erteleAcKapa(satir, ac) {
@@ -538,7 +734,16 @@
             catch (x) { /* yetim bağlam */ }
             return;
         }
+        if (hedef.classList.contains('saatler')) {
+            var kartS = hedef.closest('.kart');
+            var adS = kartS && kartS.getAttribute('data-ad');
+            gecmisAd = adS == null || gecmisAd === adS ? null : adS;
+            gecmisDugmeleri();
+            if (gecmisAd == null) gecmisKapat(false); else gecmisCiz();
+            return;
+        }
         if (hedef.classList.contains('kapat')) {
+            gecmisAd = null;
             if (son.sim) { simBitir(); return; }
             // Bir tur gizle; seçilen sıklık dolunca son veriyle yeniden çiz
             gizliBitis = Date.now() + aralikMs;
@@ -597,10 +802,18 @@
 
         var dilimler = Array.isArray(son.dilimler) ? son.dilimler : DILIM_AD;
         var simdiki = typeof son.simdiki === 'number' ? son.simdiki : -1;
-        var goster = liste.slice(0, EN_COK_KART);
         var cikarKipi = son.mod === 'cikar';
+        // Başlıkta ne yapılacağının özeti: kaç ürün pişecek, kaçı atığa çıkacak, kaçında fazla var
+        var nP = 0, nC = 0, nF = 0;
+        liste.forEach(function (u) {
+            if (u.seviye === 'fazla') nF++;
+            if (u.cikar || u.eskiCikar > 0) nC++;
+            if (!u.cikar && u.pisir > 0) nP++;
+        });
+        var ozet = [nP ? nP + ' pişir' : '', nC ? nC + ' atığa çık' : '', nF ? nF + ' fazla' : ''].filter(Boolean).join(' · ') || liste.length + ' ürün';
         var alt = cikarKipi ? 'Gün sonu · ' + liste.length + ' fırın ürünü rafta'
-            : (simdiki > -1 && dilimler[simdiki] ? dilimler[simdiki] + ' dilimi · ' : '') + liste.length + ' ürün bekliyor';
+            : (simdiki > -1 && dilimler[simdiki] ? dilimler[simdiki] + ' · ' : '') + ozet;
+        var baslik = cikarKipi ? 'Fırın Ürünlerini Çıkar' : nP ? 'Pişirme Zamanı' : nC ? 'Atığa Çıkma Zamanı' : nF ? 'Fazla Pişirme Var' : 'Pişirme Zamanı';
         var sure = son.sim ? Math.max(1000, Math.min(60000, sayi(son.sure) || 20000)) : 0;
         // Yeniden çizimde (erteleme) süre baştan başlamasın, kaldığı yerden aksın
         if (sure && !son.simBitis) son.simBitis = simdi + sure;
@@ -609,12 +822,11 @@
         var icerik =
                 '<div class="ust">' +
                     '<span class="ikon"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0v6H4z"/><path d="M8 18v-3M12 18v-4M16 18v-3"/></svg><i></i></span>' +
-                    '<div class="metin"><p class="baslik">' + (cikarKipi ? 'Fırın Ürünlerini Çıkar' : 'Pişirme Zamanı') + (son.sim ? '<span class="sim">Simülasyon</span>' : '') + '</p>' +
+                    '<div class="metin"><p class="baslik">' + baslik + (son.sim ? '<span class="sim">Simülasyon</span>' : '') + '</p>' +
                     '<p class="alt">' + kacir(alt) + '</p></div>' +
                     '<button type="button" class="kapat" aria-label="' + (son.sim ? 'Simülasyonu kapat' : 'Bildirimi şimdilik kapat') + '">' + IKON_X + '</button>' +
                 '</div>' +
-                '<ul class="liste">' + goster.map(function (u) { return kartHtml(u, dilimler, simdiki); }).join('') + '</ul>' +
-                (liste.length > goster.length ? '<p class="daha">+' + (liste.length - goster.length) + ' ürün daha</p>' : '') +
+                '<ul class="liste">' + liste.map(kartHtml).join('') + '</ul>' +
                 (ertelenen ? '<p class="ertelenen"><span>' + ertelenen + ' ürün ertelendi</span><button type="button" class="geri-al">Geri Al</button></p>' : '') +
                 '<button type="button" class="git"><span>Fırın Sayfasını Aç</span><svg viewBox="0 0 20 20"><path d="M8 5h7v7M15 5l-9 9"/></svg></button>' +
                 (sure ? '<span class="sure" style="animation-duration:' + sure + 'ms;animation-delay:-' + (sure - kalan) + 'ms"></span>' : '');
@@ -622,10 +834,25 @@
         var imza = (son.sim ? 's|' : 'g|') + icerik;
         var cizili = kap && kok && kap.isConnected && kok.querySelector('.pano');
         if (cizili && !son.sim && kartImza.charAt(0) === 'g') {
-            if (kartImza === imza) return;
+            if (kartImza === imza) { gecmisCiz(); return; }
+            // Yerinde güncelle: liste kaydırması ve odaktaki düğme korunur
+            var eski = cizili.querySelector('.liste');
+            var st = eski ? eski.scrollTop : 0;
+            var odak = kok.activeElement;
+            var odakKart = odak && odak.closest && odak.closest('.kart');
+            var odakAd = odakKart ? odakKart.getAttribute('data-ad') : null;
+            var odakSinif = odak && odak.classList ? ['saatler', 'ertele__ac'].filter(function (s) { return odak.classList.contains(s); })[0] : null;
             cizili.innerHTML = icerik;
+            var yeni = cizili.querySelector('.liste');
+            if (yeni) yeni.scrollTop = st;
+            if (odakAd != null && odakSinif) {
+                var k = kartBul(odakAd);
+                var b = k && k.querySelector('.' + odakSinif);
+                if (b) b.focus({ preventScroll: true });
+            }
             kartImza = imza;
             altKenariYaz();
+            gecmisCiz();
             return;
         }
         kaldir();
@@ -636,17 +863,22 @@
         kok.innerHTML = '<style>' + STIL + '</style><div class="pano" role="alert" aria-live="polite">' + icerik + '</div>';
         kartImza = imza;
 
-        kok.querySelector('.pano').addEventListener('click', tiklama);
-        kok.querySelector('.pano').addEventListener('keydown', function (e) {
+        var pano = kok.querySelector('.pano');
+        pano.addEventListener('click', tiklama);
+        pano.addEventListener('keydown', function (e) {
             if (e.key !== 'Escape') return;
             var acik = kok.querySelector('.ertele[data-acik="1"]');
             if (acik) erteleAcKapa(acik, false);
+            else if (gecmisAd != null) gecmisKapat(true);
         });
+        // Liste kayınca pencere kartın hizasını izler (scroll kabarmaz, yakalamada dinlenir)
+        pano.addEventListener('scroll', gecmisKonum, true);
         if (sure) simZamanlayici = setTimeout(simBitir, kalan);
         altKenariYaz();
+        gecmisCiz();
         if (window.ResizeObserver) {
             boyGozcu = new ResizeObserver(altKenariYaz);
-            boyGozcu.observe(kok.querySelector('.pano'));
+            boyGozcu.observe(pano);
         }
     }
 
@@ -739,6 +971,11 @@
         }).catch(function () { /* defter bir tur geride kalır, hesap yine çalışır */ });
     }
 
+    /* Olay kaydı her satışta değişir; kart içeriği değişmediyse erteleme seçenekleri kapanmasın */
+    function listeImza(l) {
+        return JSON.stringify(l || [], function (k, v) { return k === 'olaylar' ? undefined : v; });
+    }
+
     function gerekliOku() {
         try {
             chrome.storage.local.get('jbaFirinGerekli', function (r) {
@@ -785,7 +1022,7 @@
             // Simülasyon ekrandayken gelen gerçek sonuç simülasyonu bölmez, sonrası için saklanır
             if (son && son.sim && kap) { son.gercek = yeni; return false; }
             // Erteleme seçenekleri açıkken aynı liste yeniden çizilip kapanmasın
-            if (kap && kok && kok.querySelector('.ertele[data-acik="1"]') && JSON.stringify(son.liste) === JSON.stringify(liste)) return false;
+            if (kap && kok && kok.querySelector('.ertele[data-acik="1"]') && listeImza(son.liste) === listeImza(liste)) return false;
             ciz(yeni);
             return false;
         });
@@ -801,6 +1038,7 @@
     rafAlaniOku();
     gerekliOku();
     erteleOku();
+    window.addEventListener('resize', function () { if (gecmisAd != null) gecmisKonum(); });
 
     // Deneme ve hata ayıklama için: (sonuc, sim, mod) → bildirim cevabı
     JBA._firinHesapla = hesapla;

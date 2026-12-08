@@ -45,7 +45,7 @@
     var HIZLAR = [2, 5, 10, 20];      // gerçek 1 saniyede geçen dakika
     var BEKLE_MS = 4000;              // Asistan'a Uy: bildirim gelince oynatma bu kadar bekler
 
-    var ETIKET = { danger: 'ACİL PİŞİR', cikis: 'ATIĞA ÇIK', hazirlik: 'DİLİM HAZIRLIĞI', ek: 'EK PİŞİR', sinir: 'SINIR DOLDU', oneri: 'ÖNERİ EKSİK', gunsonu: 'GÜN SONU' };
+    var ETIKET = { danger: 'ACİL PİŞİR', cikis: 'ATIĞA ÇIK', hazirlik: 'DİLİM HAZIRLIĞI', ek: 'EK PİŞİR', sinir: 'SINIR DOLDU', oneri: 'ÖNERİ EKSİK', fazla: 'FAZLA PİŞİRİLDİ', gunsonu: 'GÜN SONU' };
     var TUR_YAZI = { hazirlik: 'dilim hazırlığı', dilim: 'öneri eksiği', ek: 'ek pişirme', cikis: 'atığa çıkış', gunsonu: 'gün sonu çıkışı' };
 
     /* olaylar: [saat, tür, ürün, adet, not]; tür sat | pisir | cikar */
@@ -434,6 +434,7 @@
         if (r.cikar > 0 && !(r.pisir > 0)) return r.cikar + ' Adet Atığa Çıkılacak';
         if (r.cikar > 0) return r.cikar + ' Çıkar · ' + r.pisir + ' Pişir';
         if (r.tur === 'sinir') return 'Raf Boş';
+        if (r.tur === 'fazla') return 'Ekleme Yapma';
         if (r.donukYok) return 'Donukta Stok Yok';
         return r.pisir + ' Adet Pişirilecek';
     }
@@ -1198,6 +1199,7 @@
         else if (r.tur === 'dilim') p.push('Dilim önerisi eksik');
         else if (r.tur === 'ek') p.push((r.raf ? 'Rafta ' + r.raf : 'Raf bitti') + ', ek ' + ((r.ekler ? r.ekler[r.dilim] : 0) + r.pisir) + '/' + Math.ceil(r.oneri * d.ayar.tolerans / 100));
         else if (r.tur === 'sinir') p.push(r.donuk ? 'Ek pişirme sınırı doldu' : 'Donuk da bitti');
+        else if (r.tur === 'fazla') p.push(String(r.fazlaCumle || 'Fazla pişirildi').replace(/\.$/, ''), 'ekleme yapma');
         if (r.donukYok) p.push('Donukta yok');
         else if (r.pisir > 0 && r.program && r.program.p) p.push(r.program.p + ', ' + r.program.dk + ' dk');
         return p.join(' · ');

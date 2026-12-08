@@ -184,7 +184,7 @@ button.fs-kurgu__satir:hover { box-shadow: inset 0 0 0 1px var(--sari-cizgi); }
 .fs-oneri__sayilar { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .fs-oneri__sayilar span { display: inline-flex; align-items: baseline; gap: 4px; font-size: 11px; line-height: 16px; font-weight: 600; color: var(--sonuk); }
 .fs-oneri__sayilar b { font-size: 18px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.fs-oneri__sayilar .is-cikar b { color: var(--kirmizi); }
+.fs-oneri__sayilar .is-cikar b { color: var(--mor); }
 .fs-oneri__sayilar .is-pisir b { color: var(--mavi-koyu); }
 .fs-oneri.is-uygulandi .fs-oneri__sayilar b { color: var(--yazi-orta); }
 /* Atık tablosu: pişme saati, adet, satılan, atık; altta yeni dilim */
@@ -203,7 +203,8 @@ button.fs-kurgu__satir:hover { box-shadow: inset 0 0 0 1px var(--sari-cizgi); }
 .fs-atik__dilim b.is-pisir { color: var(--mavi-koyu); }
 .fs-atik__dilim b.is-tamam { color: var(--yesil-koyu); }
 .fs-atik__dilim b svg { width: 14px; height: 14px; }
-.fs-oneri--danger, .fs-oneri--cikis, .fs-oneri--gunsonu { --r: var(--kirmizi); }
+.fs-oneri--danger, .fs-oneri--fazla, .fs-oneri--gunsonu { --r: var(--kirmizi); }
+.fs-oneri--cikis { --r: var(--mor); }
 .fs-oneri--ek { --r: var(--sari); }
 .fs-oneri--sinir { --r: var(--soluk); }
 .fs-oneri.is-yeni { background: var(--mavi-50); }
@@ -212,7 +213,8 @@ button.fs-kurgu__satir:hover { box-shadow: inset 0 0 0 1px var(--sari-cizgi); }
 @keyframes fs-gir { from { opacity: 0; transform: translateY(4px); } }
 .fs-hap { flex: none; height: 20px; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 6px; background: var(--mavi-50); color: var(--mavi-koyu);
     font-size: 10px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
-.fs-oneri--danger .fs-hap, .fs-oneri--cikis .fs-hap, .fs-oneri--gunsonu .fs-hap { background: var(--kirmizi-50); color: var(--kirmizi); }
+.fs-oneri--danger .fs-hap, .fs-oneri--fazla .fs-hap, .fs-oneri--gunsonu .fs-hap { background: var(--kirmizi-50); color: var(--kirmizi); }
+.fs-oneri--cikis .fs-hap { background: rgba(124, 58, 237, 0.1); color: var(--mor); }
 .fs-oneri--ek .fs-hap { background: var(--sari-50); color: var(--yazi); box-shadow: inset 0 0 0 1px var(--sari-cizgi); }
 .fs-oneri--sinir .fs-hap { background: var(--kagit); color: var(--yazi-orta); }
 .fs-oneri.is-uygulandi .fs-hap { background: var(--yesil-50); color: var(--yesil-koyu); box-shadow: none; }
