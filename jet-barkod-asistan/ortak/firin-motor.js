@@ -593,7 +593,9 @@
                     s.pisir = Math.min(gerek, donuk);
                     s.koyma = Math.max(0, DILIM[jj].bas * 60 - pr.coz - pr.dk - 3);
                     // Dilim içinde raf boşaldıysa koyma saati beklenmez: satış kaçıyor (08:00 öncesi raf zaten boş)
-                    if (taze === 0 && i >= 0) { s.koyma = Math.min(s.koyma, Math.floor(dk)); s.sadeceOneri = false; }
+                    if (taze === 0 && i >= 0) s.koyma = Math.min(s.koyma, Math.floor(dk));
+                    // Kritik alarm yalnız raf gerçekten boşken (atığa çıkacak ürün rafta duruyorsa satılabilir, çalmaz)
+                    if (raf === 0 && i >= 0) s.sadeceOneri = false;
                     parca.push((s.pisir
                         ? dilimKisa(jj) + ' için ' + s.pisir + ' adet pişir (öneri ' + oneri[jj] + (k.at[jj] ? ', pişen ' + k.at[jj] : '') + krediYazi(jj) + '). ' +
                             (dk >= s.koyma ? 'Hemen fırına koy' : dkYazi(s.koyma) + ' gibi fırına koy') +
@@ -610,7 +612,7 @@
                     s.tur = 'dilim';
                     s.dilim = i;
                     s.pisir = Math.min(eksik, donuk);
-                    s.sadeceOneri = taze > 0;
+                    s.sadeceOneri = raf > 0;
                     parca.push(s.pisir
                         ? dilimKisa(i) + ' için ' + s.pisir + ' adet pişir (öneri ' + oneri[i] + (k.at[i] ? ', pişen ' + k.at[i] : '') + krediYazi(i) + ').'
                         : dilimKisa(i) + ' önerisi ' + oneri[i] + (k.at[i] ? ', pişen ' + k.at[i] : '') + krediYazi(i) + '.');
@@ -622,7 +624,7 @@
                     if (donuk > 0 && (hak > 0 || taze === 0)) {
                         s.tur = 'ek';
                         s.dilim = i;
-                        s.sadeceOneri = taze > 0;
+                        s.sadeceOneri = raf > 0;
                         if (hak > 0) {
                             var gecen = Math.max(30, dk - DILIM[i].bas * 60);
                             var hiz = satis[i] > 0 ? satis[i] / gecen : oneri[i] / 240;

@@ -18,6 +18,8 @@ const GU_ANAHTAR = 'jbaGetirUrun';
 const GU_VAR_MS = 30 * 24 * 60 * 60 * 1000;
 const GU_YOK_MS = 2 * 60 * 60 * 1000;
 const GU_EN_COK = 1500;
+// Seçim kuralı genişledi (1.0.11): eski "bulunamadı" kayıtları yeniden sorulur
+const GU_SURUM = 2;
 
 let guKuyruk = Promise.resolve();
 
@@ -75,7 +77,7 @@ async function guAra(m) {
     const sorulacak = [];
     satirlar.forEach((s) => {
         const k = harita[s.anahtar];
-        if (k && (k.u ? simdi - k.t < GU_VAR_MS : simdi - k.t < GU_YOK_MS)) sonuclar.push({ anahtar: s.anahtar, urun: k.u || null });
+        if (k && (k.u ? simdi - k.t < GU_VAR_MS : (k.v === GU_SURUM && simdi - k.t < GU_YOK_MS))) sonuclar.push({ anahtar: s.anahtar, urun: k.u || null });
         else sorulacak.push(s);
     });
     if (!sorulacak.length) return { ok: true, sonuclar };
@@ -85,7 +87,7 @@ async function guAra(m) {
     let yazildi = false;
     gelen.forEach((r) => {
         if (!r || !r.anahtar || r.urun === undefined) return; // ağ hatası: önbelleğe yazılmaz
-        harita[r.anahtar] = { u: r.urun || null, t: Date.now() };
+        harita[r.anahtar] = { u: r.urun || null, t: Date.now(), v: GU_SURUM };
         sonuclar.push({ anahtar: r.anahtar, urun: r.urun || null });
         yazildi = true;
     });

@@ -294,7 +294,8 @@ globalThis.jbaFirinKontrolSonucu = function (cevap, mod) {
     const kritik = new Map();
     (cevap.liste || []).forEach((u) => {
         // Yeni pişirme yönteminde yalnız öneri eksiği olan satır kritik değildir (stok var)
-        if (u && u.ad && !u.ertelendi && !u.ekmek && !u.sadeceOneri && !u.hafif && !tazeMi(u.ad)) kritik.set(sade(u.ad), u.ad);
+        // Atığa çıkacak ürün rafta duruyorsa raf boş değil: kritik sayılmaz (çıkış sesi ayrı)
+        if (u && u.ad && !u.ertelendi && !u.ekmek && !u.sadeceOneri && !u.hafif && !(Number(u.eskiCikar) > 0) && !tazeMi(u.ad)) kritik.set(sade(u.ad), u.ad);
     });
     const once = aktif.size;
     // Eklendi / pişirildi / ertelendi: alarm o ürün için biter

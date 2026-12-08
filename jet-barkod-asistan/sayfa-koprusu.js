@@ -936,6 +936,34 @@
         return l.filter(Boolean);
     }
 
+    function urunAdi(u) {
+        var f = u && u.fullName;
+        return String((f && typeof f === 'object' ? (f.tr || f.en) : f) || '');
+    }
+
+    /** Panel kaydının barkodları: 13 haneli (EAN-13) önce, iç kodlar sonra. */
+    function urunBarkodlari(u) {
+        var b = (Array.isArray(u && u.barcodes) ? u.barcodes : []).map(function (x) {
+            return String(typeof x === 'string' ? x : (x && (x.barcode || x.code)) || '').trim();
+        }).filter(function (x) { return /^[0-9A-Za-z,.\-]{3,40}$/.test(x); });
+        b.sort(function (x, y) { return (/^\d{13}$/.test(y) ? 1 : 0) - (/^\d{13}$/.test(x) ? 1 : 0); });
+        return b;
+    }
+
+    /**
+     * Adaylar tek ürünü mü gösteriyor: hepsinin adı aynıysa evet (aynı ürün
+     * panelde iki kayıtla). En çok barkodlu kayıt seçilir, barkodlar birleşir.
+     */
+    function tekUrun(l) {
+        if (!l.length) return null;
+        var ilk = sadeAd(urunAdi(l[0]));
+        if (!l.every(function (u) { return sadeAd(urunAdi(u)) === ilk; })) return null;
+        var sirali = l.slice().sort(function (x, y) { return urunBarkodlari(y).length - urunBarkodlari(x).length; });
+        var hepsi = [];
+        sirali.forEach(function (u) { urunBarkodlari(u).forEach(function (x) { if (hepsi.indexOf(x) === -1) hepsi.push(x); }); });
+        return { urun: sirali[0], barkodlar: hepsi };
+    }
+
     function urunAraTek(ad, gorsel) {
         var kelime = String(ad || '').replace(/\s+/g, ' ').trim().slice(0, 120);
         if (kelime.length < 2) return Promise.resolve({ ok: true, urun: null });
@@ -962,23 +990,27 @@
                     var l = (j && j.data && Array.isArray(j.data.products)) ? j.data.products : [];
                     var gk = gorselAnahtari(gorsel);
                     var sa = sadeAd(ad);
-                    var ikisi = [], gorselle = [], adla = [];
+                    // Sipariş adı kısa gelebilir ("Kivi Paket", panelde "Kivi Paket (500 g)")
+                    var kisa = /\(/.test(String(ad)) ? '' : sa;
+                    var ikisi = [], gorselle = [], adla = [], kisayla = [];
                     l.forEach(function (u) {
                         if (!u) return;
                         var g = gk && picAnahtarlari(u.picURL).indexOf(gk) !== -1;
-                        var n = sa && sadeAd(u.fullName && typeof u.fullName === 'object' ? (u.fullName.tr || u.fullName.en) : u.fullName) === sa;
+                        var n = sa && sadeAd(urunAdi(u)) === sa;
                         if (g && n) ikisi.push(u); else if (g) gorselle.push(u); else if (n) adla.push(u);
+                        else if (kisa && sadeAd(urunAdi(u).replace(/\([^()]*\)/g, ' ')) === kisa) kisayla.push(u);
                     });
                     // Görsel ve ad birlikte; yoksa yalnız görsel (panel adı kısa
-                    // yazabiliyor); o da yoksa yalnız ad. Birden çok aday kararsız.
-                    var sec = ikisi[0] || (gorselle.length === 1 ? gorselle[0] : null) || (adla.length === 1 ? adla[0] : null);
+                    // yazabiliyor); o da yoksa yalnız ad; o da yoksa parantezsiz ad.
+                    // Aynı görsel ve aynı adla iki kayıt (biri pasif) tek ürün sayılır,
+                    // barkodları birleşir. Farklı adlı iki aday kararsız: bulunamadı.
+                    // Parantezsiz ad yalnız liste dolmadıysa (10'dan az sonuç) güvenilir.
+                    var sec = tekUrun(ikisi) || tekUrun(gorselle) || (adla.length === 1 ? tekUrun(adla) : null) ||
+                        (kisayla.length === 1 && l.length < 10 ? tekUrun(kisayla) : null);
                     if (!sec) return { ok: true, urun: null };
-                    var b = (Array.isArray(sec.barcodes) ? sec.barcodes : []).map(function (x) {
-                        return String(typeof x === 'string' ? x : (x && (x.barcode || x.code)) || '').trim();
-                    }).filter(function (x) { return /^[0-9A-Za-z,.\-]{3,40}$/.test(x); });
-                    // 13 haneli (EAN-13) önce, iç kodlar sonra
-                    b.sort(function (x, y) { return (/^\d{13}$/.test(y) ? 1 : 0) - (/^\d{13}$/.test(x) ? 1 : 0); });
-                    var fn = sec.fullName && typeof sec.fullName === 'object' ? (sec.fullName.tr || sec.fullName.en || '') : (sec.fullName || '');
+                    var b = sec.barkodlar;
+                    sec = sec.urun;
+                    var fn = urunAdi(sec);
                     var pic = sec.picURL && typeof sec.picURL === 'object' ? (sec.picURL.tr || sec.picURL.en || '') : (sec.picURL || '');
                     var id = String(sec.id || sec._id || '').toLowerCase();
                     if (!/^[a-f0-9]{24}$/.test(id)) return { ok: true, urun: null };
@@ -988,7 +1020,7 @@
                             id: id,
                             ad: String(fn).slice(0, 200),
                             gorsel: /^https:\/\//.test(pic) ? String(pic).slice(0, 400) : '',
-                            barkodlar: b.slice(0, 8)
+                            barkodlar: b.slice(0, 16)
                         }
                     };
                 });

@@ -44,7 +44,7 @@
     <script src="../js/getir-cdn-paste.js?v=20261205b"></script>
     <script src="../js/barcode-inspector.js?v=20260828i"></script>
     <script src="../js/asistan-koprusu.js?v=20261206a"></script>
-    <script src="../js/getir-urun-cozucu.js?v=20261205e"></script>
+    <script src="../js/getir-urun-cozucu.js?v=20261208b"></script>
     <script src="../js/eklenti-rehberi.js?v=20261014a"></script>
     <script src="../js/guest-access-config.js?v=20260828i"></script>
     <script src="../js/auth.js?v=20260919a"></script>
@@ -6920,7 +6920,8 @@
             const etiketDegisen = [];
             yeni.girdiler.forEach((g, i) => {
                 const e = eskiGirdiler[i];
-                const ayni = e.urun.id === g.urun.id && e.tur === g.tur &&
+                // Raf etiketi katalog ürününe barkod ekleyebilir: kimlik aynı, barkod farklı
+                const ayni = e.urun.id === g.urun.id && e.tur === g.tur && kodImzasi(e.urun) === kodImzasi(g.urun) &&
                     (g.tur !== 'hayalet' || e.urun.hayaletMetni === g.urun.hayaletMetni);
                 if (!ayni) degisen.push({ eski: e, yeni: g });
                 else if (!etiketAyni(e.etiket, g.etiket)) etiketDegisen.push(g);
@@ -6965,6 +6966,10 @@
                 if (yeniKart) kart.replaceWith(yeniKart);
             });
             scheduleProductSearchTitleFit(document.getElementById('gridResultsContainer'));
+        }
+
+        function kodImzasi(u) {
+            return ((u && u.barcodes) || []).map((b) => (b && b.code) || '').join(',');
         }
 
         function etiketAyni(a, b) {
