@@ -137,11 +137,6 @@
         '.saatler:hover { background: #f4f6f9; color: #111827; }',
         '.saatler[aria-expanded="true"] { background: #111827; color: #fff; box-shadow: none; }',
         '.saatler svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }',
-        /* Üstünde 2 sn durunca kendiliğinden açılır: alttaki çizgi dolarak bunu gösterir */
-        '.saatler::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 2px; border-radius: 999px; background: currentColor;',
-        '  opacity: 0; transform: scaleX(0); transform-origin: left; }',
-        '.saatler.is-bekle::after { opacity: .5; animation: dolum 2000ms linear forwards; }',
-        '@keyframes dolum { from { transform: scaleX(0); } to { transform: scaleX(1); } }',
         '.etiket { flex: none; display: inline-flex; height: 20px; border-radius: 6px; overflow: hidden; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 20px; white-space: nowrap; }',
         '.etiket i { font-style: normal; padding: 0 8px; background: var(--hap); color: var(--hap-yazi); }',
         '.etiket i.m { background: #ede9fe; color: #6d28d9; }',
@@ -204,7 +199,7 @@
         /* Pişirme ve Satış Saatleri: panelin solunda küçük pencere, dar ekranda panelin üstünde */
         '.gecmis { position: fixed; z-index: 2147483001; top: 80px; right: 436px; width: 344px; max-height: calc(100vh - 104px); padding: 16px;',
         '  display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(16,24,40,.18), 0 0 0 1px rgba(16,24,40,.08);',
-        '  animation: gecmisGir 180ms cubic-bezier(.22,1,.36,1); }',
+        '  animation: gecmisGir 140ms cubic-bezier(.22,1,.36,1); }',
         '@keyframes gecmisGir { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }',
         '@media (max-width: 799px) { .gecmis { right: 24px; width: 400px; max-width: calc(100vw - 32px); } }',
         '.gecmis__ust { flex: none; display: flex; align-items: center; gap: 12px; }',
@@ -238,8 +233,7 @@
         '.gecmis__not { flex: none; margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #667085; }',
 
         '@media (prefers-reduced-motion: reduce) { .pano, .pano::before, .ikon i, .gecmis { animation: none; } .pano::before { opacity: .6; }',
-        '  .ertele__secim, .ertele__ac, .ertele__sure, .olcu, .git, .saatler, .ozet, .yon, .detay, .detay__ic { transition: none; }',
-        '  .saatler.is-bekle::after { animation: none; opacity: 0; } }'
+        '  .ertele__secim, .ertele__ac, .ertele__sure, .olcu, .git, .saatler, .ozet, .yon, .detay, .detay__ic { transition: none; } }'
     ].join('\n');
 
     var ETIKET = {
@@ -709,8 +703,8 @@
         var ad = gecmisAd;
         gecmisAd = null;
         gecmisImza = '';
-        clearTimeout(kapatZaman);
-        kapatZaman = null;
+        sabit = false;
+        kapatIptal();
         var el = kok && kok.querySelector('.gecmis');
         if (el) el.remove();
         gecmisDugmeleri();
@@ -754,16 +748,23 @@
     }
 
     // ------------------------------------------------------------------
-    // Fareyle: düğmenin üstünde 2 sn durunca pencere açılır; fare pencereden ve
-    // düğmeden 3 sn uzak kalınca ya da boş bir yere tıklanınca kapanır.
-    // Dokunmatikte yalnız tıklama.
+    // Fareyle: düğmenin üstüne gelince pencere hemen açılır, fare düğmeden ve
+    // pencereden çıkınca hemen kapanır. Düğmeden pencereye doğru (solda) giden
+    // fare için geçiş üçgeni: tepe düğmeden çıkılan nokta, taban pencerenin yakın
+    // kenarı. Fare bu üçgende kaldıkça pencere bekler, içine girince açık kalır.
+    // Düğmeye tıklanırsa pencere sabitlenir; o zaman yalnız boş yere tıklayınca,
+    // X ya da Esc ile kapanır. Dokunmatikte yalnız tıklama.
     // ------------------------------------------------------------------
-    var AC_BEKLE_MS = 2000;
-    var KAPAT_BEKLE_MS = 3000;
+    var AC_BEKLE_MS = 120;      // üstünden geçerken titremesin
+    var KAPAT_BEKLE_MS = 150;   // düğmeden çıkınca
+    var GECIS_MS = 700;         // pencereye giderken fare bu kadar durursa kapanır
     var uzerindeAd = null;
     var uzerindeZaman = null;
-    var hoverActi = false;
+    var sabit = false;
     var kapatZaman = null;
+    var kapatSure = 0;
+    var fare = { x: 0, y: 0 };
+    var cikis = null;
 
     function kartAdi(el) {
         var k = el && el.closest ? el.closest('.kart') : null;
@@ -774,8 +775,24 @@
         clearTimeout(uzerindeZaman);
         uzerindeZaman = null;
         uzerindeAd = null;
-        hoverActi = false;
-        if (kok) kok.querySelectorAll('.saatler.is-bekle').forEach(function (b) { b.classList.remove('is-bekle'); });
+    }
+
+    function kapatIptal() {
+        clearTimeout(kapatZaman);
+        kapatZaman = null;
+        kapatSure = 0;
+    }
+
+    /** Kapanışı kur; aynı süreli sayaç zaten işliyorsa uzatma. */
+    function kapatKur(ms) {
+        if (kapatZaman && kapatSure === ms) return;
+        clearTimeout(kapatZaman);
+        kapatSure = ms;
+        kapatZaman = setTimeout(function () {
+            kapatZaman = null;
+            kapatSure = 0;
+            if (gecmisAd != null && !sabit) gecmisKapat(false);
+        }, ms);
     }
 
     function uzerindeBasla(btn) {
@@ -783,16 +800,15 @@
         if (ad == null || ad === uzerindeAd) return;
         uzerindeBitir();
         uzerindeAd = ad;
-        if (gecmisAd === ad) return;
-        btn.classList.add('is-bekle');
+        if (gecmisAd === ad || sabit) return;
         uzerindeZaman = setTimeout(function () {
             uzerindeZaman = null;
-            if (uzerindeAd !== ad) return;
+            if (uzerindeAd !== ad || gecmisAd === ad || sabit) return;
+            kapatIptal();
+            cikis = { x: fare.x, y: fare.y };
             gecmisAd = ad;
-            hoverActi = true;
             gecmisDugmeleri();
             gecmisCiz();
-            if (kok) kok.querySelectorAll('.saatler.is-bekle').forEach(function (b) { b.classList.remove('is-bekle'); });
         }, AC_BEKLE_MS);
     }
 
@@ -803,16 +819,51 @@
         return !!b && kartAdi(b) === gecmisAd;
     }
 
-    function bolge(icinde) {
-        if (gecmisAd == null || icinde) { clearTimeout(kapatZaman); kapatZaman = null; return; }
-        if (kapatZaman) return;
-        kapatZaman = setTimeout(function () {
-            kapatZaman = null;
-            if (gecmisAd != null) gecmisKapat(false);
-        }, KAPAT_BEKLE_MS);
+    function yon(ax, ay, bx, by, px, py) { return (bx - ax) * (py - ay) - (by - ay) * (px - ax); }
+
+    function uzaklik(r, x, y) {
+        return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    }
+
+    /**
+     * Fare düğmeden pencereye mi gidiyor: tepe düğmeden çıkılan nokta, taban
+     * pencerenin yakın kenarı olan üçgende ve çıkıştan beri pencereye yaklaşmış.
+     * Düz aşağı ya da sağa giden fare yaklaşmaz, pencere hemen kapanır.
+     */
+    function pencereyeGidiyor(x, y) {
+        var el = kok && kok.querySelector('.gecmis');
+        if (!el || !cikis) return false;
+        var r = el.getBoundingClientRect();
+        var ax = cikis.x, ay = cikis.y, b1, b2;
+        // Tepe 8 px geriye çekilir, titreyen el kaçmasın
+        if (r.right <= ax) { ax += 8; b1 = [r.right, r.top]; b2 = [r.right, r.bottom]; }
+        else if (r.left >= ax) { ax -= 8; b1 = [r.left, r.top]; b2 = [r.left, r.bottom]; }
+        else if (r.bottom <= ay) { ay += 8; b1 = [r.left, r.bottom]; b2 = [r.right, r.bottom]; }
+        else if (r.top >= ay) { ay -= 8; b1 = [r.left, r.top]; b2 = [r.right, r.top]; }
+        else return false;
+        var d1 = yon(ax, ay, b1[0], b1[1], x, y);
+        var d2 = yon(b1[0], b1[1], b2[0], b2[1], x, y);
+        var d3 = yon(b2[0], b2[1], ax, ay, x, y);
+        if ((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)) return false;
+        var yol = Math.hypot(x - cikis.x, y - cikis.y);
+        if (yol < 6) return true;
+        return uzaklik(r, cikis.x, cikis.y) - uzaklik(r, x, y) >= yol * 0.3;
     }
 
     function fareMi(e) { return !e.pointerType || e.pointerType === 'mouse'; }
+
+    /** Fare hareketi: t olayın gerçek hedefi (shadow içinde iç öğe) */
+    function fareHareket(e, t) {
+        if (gecmisAd == null || sabit) return;
+        if (bolgedeMi(t)) {
+            kapatIptal();
+            cikis = t.closest('.saatler') ? { x: e.clientX, y: e.clientY } : null;
+            return;
+        }
+        // Pencereye yaklaştıkça sayaç tazelenir; durursa ya da yön değişirse kapanır
+        if (pencereyeGidiyor(e.clientX, e.clientY)) { kapatIptal(); kapatKur(GECIS_MS); }
+        else kapatKur(KAPAT_BEKLE_MS);
+    }
 
     /* Kök (shadow) içindeki olaylar: pencere, kartlar, düğmeler */
     function kokDinle(k) {
@@ -820,7 +871,9 @@
             if (!fareMi(e)) return;
             var b = e.target && e.target.closest ? e.target.closest('.saatler') : null;
             if (b) uzerindeBasla(b); else if (uzerindeAd != null) uzerindeBitir();
-            bolge(bolgedeMi(e.target));
+        });
+        k.addEventListener('pointermove', function (e) {
+            if (fareMi(e)) fareHareket(e, e.target);
         });
         k.addEventListener('pointerdown', function (e) {
             if (gecmisAd == null) return;
@@ -832,13 +885,19 @@
 
     /* Sayfanın geri kalanı: Asistan kartının dışı (olay hedefi kabın kendisi değilse) */
     try {
-        document.addEventListener('pointerover', function (e) {
-            if (!fareMi(e) || e.target === kap) return;
+        document.addEventListener('pointermove', function (e) {
+            if (!fareMi(e)) return;
+            fare.x = e.clientX;
+            fare.y = e.clientY;
+            if (e.target === kap) return;
             if (uzerindeAd != null) uzerindeBitir();
-            bolge(false);
+            fareHareket(e, e.target);
         }, true);
         document.addEventListener('pointerout', function (e) {
-            if (fareMi(e) && !e.relatedTarget) { if (uzerindeAd != null) uzerindeBitir(); bolge(false); }
+            if (fareMi(e) && !e.relatedTarget) {
+                if (uzerindeAd != null) uzerindeBitir();
+                if (gecmisAd != null && !sabit) kapatKur(KAPAT_BEKLE_MS);
+            }
         }, true);
         document.addEventListener('pointerdown', function (e) {
             if (gecmisAd != null && e.target !== kap) gecmisKapat(false);
@@ -880,11 +939,19 @@
         if (hedef.classList.contains('saatler')) {
             var kartS = hedef.closest('.kart');
             var adS = kartS && kartS.getAttribute('data-ad');
-            // Üstünde durunca açıldıysa aynı anda gelen tık kapatmasın
-            if (hoverActi && gecmisAd === adS) { hoverActi = false; return; }
-            gecmisAd = adS == null || gecmisAd === adS ? null : adS;
+            if (adS == null) return;
+            // Üstüne gelince açılan pencereye tık: sabitle. Sabitken tık: kapat.
+            if (gecmisAd === adS) {
+                if (sabit) { gecmisKapat(false); return; }
+                sabit = true;
+                kapatIptal();
+                return;
+            }
+            gecmisAd = adS;
+            sabit = true;
+            kapatIptal();
             gecmisDugmeleri();
-            if (gecmisAd == null) gecmisKapat(false); else gecmisCiz();
+            gecmisCiz();
             return;
         }
         if (hedef.classList.contains('kapat')) {

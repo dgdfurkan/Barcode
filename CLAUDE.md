@@ -108,7 +108,8 @@ Fazla pişirme (ek sınırı üstü, rafta duran) `fazla` satırı: "Ekleme Yapm
 sipariş kartında "Pişirme ve Satış Saatleri" penceresi okur. Çıkış rengi mor.
 Süresi dolan parti için atık sesi `arka-plan/firin-ses.js` (`atikKontrol`).
 Satış saatleri depo panelinin stok hareketlerinden (`sayfa-koprusu.js` `firinSatislari`, 5 dk'da bir, 2 sn sayfa arası);
-sipariş kartı kapalı başlar, tıklayınca açılır; saatler düğmesinde 2 sn bekleyince pencere açılır, dışarıda 3 sn kalınca kapanır.
+sipariş kartı kapalı başlar, tıklayınca açılır; saatler düğmesinin üstüne gelince pencere hemen açılır (120 ms), çıkınca kapanır (150 ms),
+sola pencereye giden fareye geçiş üçgeni var; tıklayınca sabitlenir.
 
 **Franchise duyuruları → Telegram:** Asistan `arka-plan/duyuru.js` saatte bir duyuru listesini ve
 yeni duyurunun ürün stoğunu okur; `vps-api/duyuru/` ayrıştırır, kartı çizer, hesap başına bir kez yollar.
