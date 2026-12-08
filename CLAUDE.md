@@ -106,7 +106,8 @@ Simülatörde hazır senaryolar olaylarıyla gelir, Kurgula rastgele gün üreti
 Atık: ömür ayarlı (4 / 4,5 / 5 sa, varsayılan 4,5), parti dilimi bitmeden asla çıkmaz; kartta Pişti/Adet/Satıldı/Atık tablosu.
 Fazla pişirme `fazla` satırı: "Ekleme Yapma". Fazla her gözlemde baştan hesaplanır (`fazlaYenile`): ek hakkı öneri × tolerans,
 raf pişirmeden önce boşsa tek adet her zaman serbest; fazla pişen sonraki dilim önerisinden düşer (uyum gün toplamına bakar).
-Atığa çıkacaklar rafta sayılmaz (`taze`). Kartta çıkış mor, acil pişirme kırmızı, fazla sarı. Her ürünün olay kaydı defterde (`k.ol`, `M.olaylar`);
+Atığa çıkacaklar rafta sayılmaz (`taze`). Kartta çıkış mor, acil pişirme kırmızı, fazla sarı.
+Asistan > Fırın > Fırın Bildirimi'nde yeni yöntemde uyarı türü tikleri (`jbaFirinGizli.turler`, kapatılanlar); acil pişirme her zaman gelir. Her ürünün olay kaydı defterde (`k.ol`, `M.olaylar`);
 sipariş kartında "Pişirme ve Satış Saatleri" penceresi okur. Çıkış rengi mor.
 Süresi dolan parti için atık sesi `arka-plan/firin-ses.js` (`atikKontrol`).
 Satış saatleri depo panelinin stok hareketlerinden (`sayfa-koprusu.js` `firinSatislari`, 5 dk'da bir, 2 sn sayfa arası);

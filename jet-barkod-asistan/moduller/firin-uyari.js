@@ -54,6 +54,7 @@
     var ertele = {};
     /* PİŞİRME GEREKLİ satırları da bildirilsin mi (Asistan > Fırın, varsayılan kapalı) */
     var gerekliGoster = false;
+    var gizliTurler = {};   // Asistan ayarı: bildirimde kapatılan uyarı türleri (jbaFirinGizli)
 
     var IKON_SAAT = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5V10l2.5 1.5"/></svg>';
     var IKON_X = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8"/></svg>';
@@ -362,7 +363,8 @@
                 cikisPartileri: r.motor && r.motor.cikisPartileri, yeniDilim: r.motor && r.motor.yeniDilim,
                 sebepKisa: r.motor && r.motor.sebepKisa, tur: r.motor && r.motor.tur,
                 // Fazla pişirme: öneri ve ek sınırının üstünde pişen adet rafta ("Ekleme Yapma")
-                fazla: r.motor && r.motor.fazla, fazlaCumle: r.motor && r.motor.fazlaCumle, fazlaSonuc: r.motor && r.motor.fazlaSonuc
+                fazla: r.motor && r.motor.fazla, fazlaCumle: r.motor && r.motor.fazlaCumle, fazlaSonuc: r.motor && r.motor.fazlaSonuc,
+                acil: !!(r.motor && r.motor.acil)
             }, JBA.firinHesap.gunToplamlari(r));
         });
         var SIRA = { danger: 0, 'urgent-prep': 0, cikis: 1, warning: 1, fazla: 2, ek: 2, oneri: 2, hazirlik: 3, 'ekmek-az': 3, sinir: 4 };
@@ -459,14 +461,16 @@
         var M = global.FirinMotor;
         var D = !sim && M && M.olaylar && JBA.firinHesap.defter ? JBA.firinHesap.defter() : null;
         if (D) liste.forEach(function (u) { u.olaylar = M.olaylar(D, u.ad); });
+        var gizlenen = 0;
         if (!sim) liste.forEach(function (u) {
             // Fırın sesi (arka-plan/firin-ses.js) ertelenen ürün için kritik alarm çalmaz
             if (ertelenmisMi(u.ad, simdi)) { u.ertelendi = true; ertelenen++; }
+            else if (!cikar && turGizliMi(u)) gizlenen++;
         });
         return {
             ok: true,
             liste: liste,
-            gorunenSayisi: liste.length - ertelenen,
+            gorunenSayisi: liste.length - ertelenen - gizlenen,
             ertelenenSayisi: ertelenen,
             urunSayisi: urunler.length,
             // Fırın sesi (arka-plan/firin-ses.js) satılan ürünü bu adlarla tanır
@@ -484,6 +488,43 @@
             simdiki: JBA.firinHesap.dilim(new Date(simdi).getHours()).index,
             mod: cikar ? 'cikar' : 'pisir'
         };
+    }
+
+    /**
+     * Satırın uyarı türleri (Asistan > Fırın Bildirimi tikleri). Acil pişirme ve
+     * türü bilinmeyen satır her zaman gelir; birden çok türü olan satır biri açıksa gelir.
+     */
+    function uyariTurleri(u) {
+        if (u.acil || u.seviye === 'danger' || u.seviye === 'urgent-prep' || u.cikar) return [];
+        var t = [];
+        if (u.ekmek) return ['ekmek'];
+        if (sayi(u.eskiCikar) > 0) t.push('cikis');
+        if (u.seviye === 'fazla') t.push('fazla');
+        if (u.tur === 'sinir') t.push('sinir');
+        if (sayi(u.pisir) > 0) {
+            if (u.tur === 'ek') t.push('ek');
+            else if (u.tur === 'hazirlik') t.push('hazirlik');
+            else if (u.tur === 'dilim') t.push('oneri');
+            else return [];
+        }
+        return t;
+    }
+
+    function turGizliMi(u) {
+        var t = uyariTurleri(u);
+        return t.length > 0 && t.every(function (x) { return gizliTurler[x]; });
+    }
+
+    function gizliOku(sonra) {
+        try {
+            chrome.storage.local.get('jbaFirinGizli', function (r) {
+                void chrome.runtime.lastError;
+                var l = r && r.jbaFirinGizli && Array.isArray(r.jbaFirinGizli.turler) ? r.jbaFirinGizli.turler : [];
+                gizliTurler = {};
+                l.forEach(function (x) { gizliTurler[x] = true; });
+                if (sonra) sonra();
+            });
+        } catch (e) { /* yetim bağlam */ }
     }
 
     // ==================================================================
@@ -1011,6 +1052,8 @@
             ? tum.filter(function (u) { return !(son.simErtele && son.simErtele[u.ad]); })
             : tum.filter(function (u) { return !ertelenmisMi(u.ad, simdi); });
         var ertelenen = tum.length - liste.length;
+        // Asistan ayarında kapatılan uyarı türleri kartta çıkmaz (gün sonu çıkışı hariç)
+        if (!son.sim && son.mod !== 'cikar') liste = liste.filter(function (u) { return !turGizliMi(u); });
         // Çarpıyla gizliyken çizilmez; veri `son`da bekler, süre dolunca çizilir
         if (!son.sim && simdi < gizliBitis) { kaldir(); return; }
         // Simülasyonda her şey ertelendiyse simülasyon biter, bekleyen gerçek veri gelir
@@ -1297,6 +1340,7 @@
             if (alan !== 'local') return;
             if (d.jbaFirinRafAlani) rafAlaniOku();
             if (d.jbaFirinGerekli) gerekliOku();
+            if (d.jbaFirinGizli) gizliOku(function () { if (son && !son.sim) ciz(son); });
             // Başka sekmede ertelendi ya da geri alındı
             if (d[ERTELE_ANAHTARI] && !son.sim) erteleOku(function () { ciz(son); });
         });
@@ -1304,6 +1348,7 @@
 
     rafAlaniOku();
     gerekliOku();
+    gizliOku();
     erteleOku();
     window.addEventListener('resize', function () { if (gecmisAd != null) gecmisKonum(); });
 

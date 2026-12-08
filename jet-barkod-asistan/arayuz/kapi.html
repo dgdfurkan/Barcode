@@ -117,8 +117,21 @@
                 <option value="0">Kapalı</option>
               </select>
             </div>
-            <label class="secenek"><input type="checkbox" id="firinGerekli"><span>PİŞİRME GEREKLİ satırlarını da bildir</span></label>
-            <p class="ayar__ozet">Kapalıyken yalnız ACİL PİŞİR bildirilir. Açıkken rafta olup hedefin altında kalan ürünler de gelir; alarm sesi onlarda çalmaz.</p>
+            <div class="kat__secenekler" id="firinEski">
+              <label class="secenek"><input type="checkbox" id="firinGerekli"><span>PİŞİRME GEREKLİ satırlarını da bildir</span></label>
+              <p class="ayar__ozet">Kapalıyken yalnız ACİL PİŞİR bildirilir. Açıkken rafta olup hedefin altında kalan ürünler de gelir; alarm sesi onlarda çalmaz.</p>
+            </div>
+            <div class="kat__secenekler" id="firinTurler" hidden>
+              <p class="ses-baslik">Bildirilecek Uyarılar</p>
+              <label class="secenek"><input type="checkbox" data-tur="cikis" checked><span>Atığa çık</span></label>
+              <label class="secenek"><input type="checkbox" data-tur="ek" checked><span>Ek pişir</span></label>
+              <label class="secenek"><input type="checkbox" data-tur="fazla" checked><span>Ekleme yapma (fazla pişirme)</span></label>
+              <label class="secenek"><input type="checkbox" data-tur="hazirlik" checked><span>Dilim hazırlığı</span></label>
+              <label class="secenek"><input type="checkbox" data-tur="oneri" checked><span>Öneri eksiği (rafta ürün varken)</span></label>
+              <label class="secenek"><input type="checkbox" data-tur="sinir" checked><span>Raf boş, donuk da yok</span></label>
+              <label class="secenek"><input type="checkbox" data-tur="ekmek" checked><span>Taze ekmek azaldı</span></label>
+              <p class="ayar__ozet">ACİL PİŞİR (raf boş, pişirme gerekiyor) her zaman gelir. Kapattığın uyarı sağ üstteki kartta çıkmaz; fırın sayfasındaki pişirme panelinde yine görünür. Çıkış ve pişirme aynı karttaysa ikisinden biri açıksa kart gelir.</p>
+            </div>
             <div class="satir satir--durum">
               <p class="ayar__durum" id="firinDurum">Henüz kontrol yapılmadı.</p>
               <button type="button" class="eylem" id="firinSim">Simülasyonu Göster</button>

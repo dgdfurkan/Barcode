@@ -202,6 +202,22 @@
         });
     }
 
+    /* Yeni yöntemde bildirilecek uyarı türleri (moduller/firin-uyari.js); kapatılanlar listede, varsayılan hepsi açık */
+    var firinTurler = document.getElementById('firinTurler');
+    if (firinTurler) {
+        var turKutular = firinTurler.querySelectorAll('input[data-tur]');
+        chrome.storage.local.get('jbaFirinGizli', function (r) {
+            var kapali = (r && r.jbaFirinGizli && Array.isArray(r.jbaFirinGizli.turler)) ? r.jbaFirinGizli.turler : [];
+            Array.prototype.forEach.call(turKutular, function (k) { k.checked = kapali.indexOf(k.getAttribute('data-tur')) < 0; });
+        });
+        firinTurler.addEventListener('change', function (e) {
+            if (!e.target.matches('input[data-tur]')) return;
+            var kapali = [];
+            Array.prototype.forEach.call(turKutular, function (k) { if (!k.checked) kapali.push(k.getAttribute('data-tur')); });
+            chrome.storage.local.set({ jbaFirinGizli: { turler: kapali } });
+        });
+    }
+
     /* La Lorraine takibi (arka-plan/firin-tedarik.js); varsayılan açık */
     var llAcik = document.getElementById('laLorraineAcik');
     if (llAcik) {
@@ -263,6 +279,10 @@
             });
             var yeni = y.ad === 'yeni';
             document.getElementById('yontemYeni').hidden = !yeni;
+            // Fırın Bildirimi: eski yöntemde PİŞİRME GEREKLİ tiki, yenide uyarı türleri
+            var fEski = document.getElementById('firinEski'), fTur = document.getElementById('firinTurler');
+            if (fEski) fEski.hidden = yeni;
+            if (fTur) fTur.hidden = !yeni;
             if (dilimSonu) dilimSonu.checked = y.dilimSonu !== false;
             document.getElementById('yontemAciklama').textContent = yeni
                 ? 'Öneri kadar, dilimden önce pişir. Pişen ' + omurYazi(y.omur) + ' sonra atığa çıkılır, en erken dilimi bitince. Raf eşiğe inince sınır kadar, tane tane ek pişirme.'

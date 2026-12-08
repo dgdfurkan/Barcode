@@ -31,6 +31,7 @@ const AY_ANAHTARLAR = [
     'jbaFirinSes',       // fırın sesleri ve ses düzeyi
     'jbaFirinYontem',    // fırın pişirme yöntemi
     'jbaFirinGerekli',
+    'jbaFirinGizli',     // fırın bildiriminde kapatılan uyarı türleri
     'jbaFirinNobet',
     'jbaLaLorraine',     // fırın tedarik uyarısı
     'jbaGunlukAyar',     // günlük sayım
