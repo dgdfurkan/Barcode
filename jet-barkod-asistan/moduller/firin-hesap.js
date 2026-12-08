@@ -345,7 +345,7 @@
                 eskiCikar: s.cikar,
                 alertLevel: s.seviye,
                 reason: s.sebep,
-                sortPriority: SIRA[s.seviye] || 9,
+                sortPriority: s.acil ? 1 : (SIRA[s.seviye] || 9),
                 // Kritik alarm sesi yalnız raf boşken pişirme gerekiyorsa (arka-plan/firin-ses.js)
                 sadeceOneri: s.sadeceOneri,
                 displayKind: s.donukYok ? 'bread-no-frozen' : undefined,

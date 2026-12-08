@@ -101,6 +101,8 @@
         '.kart::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 6px; background: var(--kenar); pointer-events: none; }',
         '.kart.cift::before { background: linear-gradient(#7c3aed 50%, var(--pis-kenar) 50%); }',
         '.kart.k-kirmizi { --kenar: #ef4444; --zemin: #fef2f2; --hap: #fee2e2; --hap-yazi: #b42318; }',
+        /* Atığa çık: mor. Pişirme kırmızı kalır, ikisi karışmasın */
+        '.kart.k-mor { --kenar: #7c3aed; --zemin: #f5f3ff; --hap: #ede9fe; --hap-yazi: #6d28d9; }',
         '.kart.k-mavi { --kenar: #3b82f6; --zemin: #eff6ff; --hap: #dbeafe; --hap-yazi: #1d4ed8; }',
         '.kart.k-gri { --kenar: #94a3b8; --zemin: #f8fafc; --hap: #e2e8f0; --hap-yazi: #475467; }',
         '.kart.p-kirmizi { --pis: #b42318; --pis-kenar: #ef4444; }',
@@ -121,7 +123,7 @@
         '.e-cik { color: #7c3aed; }',
         '.e-pis { color: var(--pis); }',
         '.e-ayrac { color: #98a2b3; font-weight: 400; }',
-        '.e-dur { color: #b42318; display: inline-flex; align-items: center; gap: 4px; }',
+        '.e-dur { color: var(--hap-yazi); display: inline-flex; align-items: center; gap: 4px; }',
         '.e-dur svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }',
         '.yon { width: 20px; height: 20px; color: #667085; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;',
         '  transition: transform 180ms cubic-bezier(.4,0,.2,1); }',
@@ -142,7 +144,7 @@
         '.etiket i.m { background: #ede9fe; color: #6d28d9; }',
         '.etiket i.p { background: #fff; color: var(--pis); }',
         '.neden { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #344054; }',
-        '.uyari { margin-top: 8px; padding: 8px 12px; border-radius: 9px; background: #fee2e2; color: #b42318; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 4px; }',
+        '.uyari { margin-top: 8px; padding: 8px 12px; border-radius: 9px; background: var(--hap); color: var(--hap-yazi); font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 4px; }',
         '.uyari b { font-weight: 700; }',
 
         /* Atık tablosu: hangi saatte kaç pişti, kaçı satıldı, kaçı atık */
@@ -546,17 +548,19 @@
             }).join('') + '</tbody></table></div>';
     }
 
-    /* Kartın zemini aciliyeti söyler (pişirme önerileri sayfasının renkleri): çıkış, acil ve
-       fazla kırmızı; ek sarı; öneri ve hazırlık mavi. Eylem yazısında Çıkar mor, Pişir pişirmenin rengi. */
+    /* Kartın zemini aciliyeti söyler (pişirme önerileri sayfasının renkleri): atığa çık mor,
+       acil pişirme kırmızı; ek ve fazla sarı; öneri ve hazırlık mavi. Çıkış kartında Pişir kırmızı. */
     function kartRengi(u) {
         var s = u.seviye;
-        if (s === 'danger' || s === 'urgent-prep' || s === 'cikis' || s === 'cikar' || s === 'fazla') return 'kirmizi';
-        if (s === 'warning' || s === 'ek' || s === 'ekmek-az') return 'sari';
+        if (s === 'cikis' || s === 'cikar') return 'mor';
+        if (s === 'danger' || s === 'urgent-prep') return 'kirmizi';
+        if (s === 'warning' || s === 'ek' || s === 'ekmek-az' || s === 'fazla') return 'sari';
         if (s === 'sinir') return 'gri';
         return 'mavi';
     }
     function pisirmeRengi(u) {
-        if (u.seviye === 'cikis') return u.tur === 'ek' ? 'sari' : 'mavi';
+        // Çıkış kartında pişirme payı (şerit yarısı, "Pişir" yazısı) kırmızı
+        if (u.seviye === 'cikis') return 'kirmizi';
         return kartRengi(u);
     }
 
@@ -659,8 +663,9 @@
             var fz = false;
             if (o.tur === 'pisir') {
                 ad = 'Pişirildi';
-                if (o.fazla > 0) { fz = true; ustu += o.ek + o.fazla; etk = '<em class="ak__etk fz">Fazla +' + (o.ek + o.fazla) + '</em>'; }
-                else if (o.ek > 0) etk = '<em class="ak__etk ek">Ek +' + o.ek + '</em>';
+                // Ek: hak içinde (tolerans ya da raf boşken tek adet). Fazla: gereksiz pişen kısım.
+                if (o.ek > 0) etk = '<em class="ak__etk ek">Ek +' + o.ek + '</em>';
+                if (o.fazla > 0) { fz = true; ustu += o.fazla; etk += '<em class="ak__etk fz">Fazla +' + o.fazla + '</em>'; }
                 if (o.dilim >= 0 && o.dilim <= 3 && o.dilim !== g) etk += '<em class="ak__etk dl">' + kacir(M.dilimKisa(o.dilim)) + ' için</em>';
             } else if (o.tur === 'satis') ad = o.tahmini ? 'Önceden satıldı' : 'Satıldı';
             else if (o.tur === 'atik') ad = 'Atığa çıkıldı';
@@ -676,7 +681,7 @@
                 '<button type="button" class="gecmis__kapat" aria-label="Pencereyi kapat">' + IKON_X + '</button>' +
             '</div>' +
             '<div class="gecmis__dt">' + dt + '</div>' +
-            (ustu ? '<p class="gecmis__fazla">Bugün öneri üstünde ' + ustu + ' adet pişti. Kırmızı satır gereksiz pişirme.</p>' : '') +
+            (ustu ? '<p class="gecmis__fazla">Bugün ' + ustu + ' adet gereksiz pişti. Kırmızı satır fazla pişirme.</p>' : '') +
             (satir.length ? '<ol class="akis">' + satir.join('') + '</ol>' : '<p class="gecmis__bos">' + bos + '</p>') +
             (tahminiVar && M ? '<p class="gecmis__not">~ işaretli saatler tahmini' + (O.bas ? ', kayıt ' + kacir(M.saatEki(O.bas)) + ' başladı.' : '.') + '</p>' : '');
     }
