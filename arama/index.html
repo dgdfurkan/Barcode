@@ -38,8 +38,8 @@
     <script src="../js/vendor/qrcode.min.js?v=20260828i"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <script src="../veri/temp_products.js?v=20261129a"></script>
-    <script src="../veri/gorsel-gecmisi.js?v=20261205e"></script>
+    <script src="../veri/temp_products.js?v=20261208a"></script>
+    <script src="../veri/gorsel-gecmisi.js?v=20261208a"></script>
     <script src="../js/getir-urun-eslestir.js?v=20261205e"></script>
     <script src="../js/getir-cdn-paste.js?v=20261205b"></script>
     <script src="../js/barcode-inspector.js?v=20260828i"></script>
@@ -11481,7 +11481,7 @@
                 
                 // Update temp_products.js
                 const jsContent = `const PRODUCTS_DATA = ${JSON.stringify(data)};`;
-                await fetch('../veri/temp_products.js?v=20261129a', {
+                await fetch('../veri/temp_products.js?v=20261208a', {
                     method: 'PUT',
                     body: jsContent,
                     headers: { 'Content-Type': 'application/javascript' }
