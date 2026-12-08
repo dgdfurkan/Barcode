@@ -1522,7 +1522,7 @@
                 oneri: { border: '#3b82f6', bg: '#eff6ff', labelBg: '#dbeafe' },
                 surplus: { border: '#0d9488', bg: '#f0fdfa', labelBg: '#ccfbf1' },
                 // Yeni yöntem (ortak/firin-motor.js)
-                cikis: { border: '#7c3aed', bg: '#f5f3ff', labelBg: '#ede9fe' },
+                cikis: { border: '#ef4444', bg: '#fef2f2', labelBg: '#fee2e2' },
                 fazla: { border: '#d92d20', bg: '#fef2f2', labelBg: '#fee2e2' },
                 hazirlik: { border: '#3b82f6', bg: '#eff6ff', labelBg: '#dbeafe' },
                 ek: { border: '#f59e0b', bg: '#fffbeb', labelBg: '#fef3c7' },

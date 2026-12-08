@@ -741,6 +741,7 @@
                 son: String(d.endDate || ''),
                 urunler: (Array.isArray(d.products) ? d.products : []).slice(0, 60).map(function (p) {
                     return {
+                        id: /^[a-f0-9]{24}$/i.test(String(p.productId || '')) ? String(p.productId).toLowerCase() : '',
                         ad: String(p.fullName || p.name || '').slice(0, 120),
                         gorsel: String(p.picURL || ''),
                         oneri: Number(p.prediction) || 0,
@@ -1321,6 +1322,64 @@
         return firinCikisSuruyor;
     }
 
+    /* Fırın satış saatleri (moduller/firin-uyari.js, Pişirme ve Satış Saatleri penceresi):
+       depo panelinin Ürün Hareketleri isteği (POST /stock-movement-logs/filter), yalnız
+       "PickingBasketDeliver" (toplama sepeti teslimi) ve yalnız fırın ürünleri. Kullanıcı açıkça
+       istedi (8 Ara 2026). Bildirim 5 dakikada bir, yalnız son okunan andan bu yana olanı sorar.
+       Sayfalar arası 2 sn, en çok 10 sayfa. Kişi adı okunmaz; ürün, saat ve adet döner. */
+    var FIRIN_SATIS_SAYFA_MS = 2000;
+    var firinSatisSuruyor = null;
+
+    function firinSatislari(idler, basMs) {
+        if (firinSatisSuruyor) return firinSatisSuruyor;
+        var depo = depoKimligi();
+        if (!depo) return Promise.resolve({ ok: false, sebep: 'depo' });
+        if (!jetonVarMi() || !asilFetch) return Promise.resolve({ ok: false, sebep: 'oturum' });
+        var urunler = (Array.isArray(idler) ? idler : []).map(function (i) { return String(i).toLowerCase(); })
+            .filter(function (i, n, a) { return /^[a-f0-9]{24}$/.test(i) && a.indexOf(i) === n; }).slice(0, 100);
+        if (!urunler.length) return Promise.resolve({ ok: true, satislar: [], son: 0 });
+        var simdi = new Date();
+        var gunBas = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate()).getTime();
+        var bas = Math.min(simdi.getTime(), Math.max(gunBas, Number(basMs) || gunBas));
+        var govde = JSON.stringify({ startDate: new Date(bas).toISOString(), endDate: simdi.toISOString(), warehouses: [depo],
+            products: urunler, descriptions: ['PickingBasketDeliver'] });
+        var basliklar = {};
+        Object.keys(panelBasliklari).forEach(function (k) { basliklar[k] = panelBasliklari[k]; });
+        basliklar['content-type'] = 'application/json';
+        var LIMIT = 100;
+        var satislar = [];
+        function devam(offset) {
+            return asilFetch(TEMEL + '/stock-movement-logs/filter?offset=' + offset + '&limit=' + LIMIT, {
+                method: 'POST', headers: basliklar, body: govde, credentials: 'include'
+            }).then(function (r) {
+                if (r.status === 401 || r.status === 403) throw new Error('oturum');
+                if (!r.ok) throw new Error('http ' + r.status);
+                return r.json();
+            }).then(function (j) {
+                var k = j && j.data && j.data.stockMovementLogs;
+                var liste = k && Array.isArray(k.data) ? k.data : [];
+                liste.forEach(function (x) {
+                    var p = (x && x.product) || {};
+                    var id = String(p.id || p._id || '').toLowerCase();
+                    var z = Date.parse(x && x.createdAt);
+                    var q = Math.abs(Number(x && x.quantity) || 0);
+                    if (/^[a-f0-9]{24}$/.test(id) && isFinite(z) && q > 0) satislar.push({ id: id, z: z, q: q });
+                });
+                if (k && k.hasNext && liste.length && offset + LIMIT < 1000) {
+                    return new Promise(function (coz) { setTimeout(coz, FIRIN_SATIS_SAYFA_MS); }).then(function () { return devam(offset + LIMIT); });
+                }
+                return { ok: true, satislar: satislar, son: simdi.getTime() };
+            });
+        }
+        firinSatisSuruyor = devam(0)
+            .catch(function (e) {
+                var m = String(e && e.message || e);
+                return { ok: false, sebep: m === 'oturum' ? 'oturum' : (/^http/.test(m) ? m : 'ağ') };
+            })
+            .then(function (sonuc) { firinSatisSuruyor = null; return sonuc; });
+        return firinSatisSuruyor;
+    }
+
     function kaldirmaListesi(gun) {
         if (kaldirmaSuruyor) return kaldirmaSuruyor;
         if (kaldirmaSon && kaldirmaSon.gun === Math.max(1, Math.min(31, Number(gun) || 14)) && Date.now() - kaldirmaZaman < KALDIRMA_ARA_MS) return Promise.resolve(kaldirmaSon);
@@ -1660,6 +1719,13 @@
             var tno = d.no;
             tedarikListesi(d.zorla === true).then(function (sonuc) {
                 gonder({ type: 'JB_TEDARIK', no: tno, sonuc: sonuc });
+            });
+            return;
+        }
+        if (d && d.type === 'JB_FIRIN_SATIS_SOR') {
+            var sno = d.no;
+            firinSatislari(d.urunler, d.bas).then(function (sonuc) {
+                gonder({ type: 'JB_FIRIN_SATIS', no: sno, sonuc: sonuc });
             });
             return;
         }

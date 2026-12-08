@@ -94,40 +94,64 @@
         /* Liste: bütün ürünler, kaydırılır */
         '.liste { list-style: none; margin: 12px -4px 0; padding: 0 4px 2px; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }',
 
-        /* Kart: beyaz zemin, solda eylem rengi şerit. Çıkar + pişir: şeridin üstü mor, altı pişirme rengi */
-        '.kart { --renk: #d97706; --renk-50: #fff6e8; --renk-yazi: #b45309; position: relative; flex: none; padding: 12px 12px 0 16px; border-radius: 12px;',
-        '  background: #fff; box-shadow: inset 0 0 0 1px #e4e7ec; overflow: hidden; }',
-        '.kart::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--renk); }',
-        '.kart.cift::before { background: linear-gradient(#7c3aed 50%, var(--renk) 50%); }',
-        '.kart.k-acil, .kart.k-fazla { --renk: #d92d20; --renk-50: #fdecec; --renk-yazi: #d92d20; }',
-        '.kart.k-mavi { --renk: #2563eb; --renk-50: #eff6ff; --renk-yazi: #1d4ed8; }',
-        '.kart.k-gri { --renk: #98a2b3; --renk-50: #f4f6f9; --renk-yazi: #344054; }',
-        '.kart.k-mor { --renk: #7c3aed; --renk-50: #f2ecfd; --renk-yazi: #7c3aed; }',
-        '.kart__bas { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 8px; }',
-        '.saatler { flex: none; height: 28px; padding: 0 12px 0 8px; border: 0; border-radius: 999px; background: #f4f6f9; color: #344054;',
-        '  font-size: 12px; font-weight: 600; line-height: 16px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; transition: background 100ms, color 100ms; }',
-        '.saatler:hover { background: #e4e7ec; color: #111827; }',
-        '.saatler[aria-expanded="true"] { background: #111827; color: #fff; }',
-        '.saatler svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }',
-        '.etiket { flex: none; display: inline-flex; height: 20px; border-radius: 6px; overflow: hidden; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 20px; white-space: nowrap; }',
-        '.etiket i { font-style: normal; padding: 0 8px; background: var(--renk-50); color: var(--renk-yazi); }',
-        '.etiket i.m { background: #f2ecfd; color: #7c3aed; }',
-        '.kart__govde { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 12px; align-items: center; }',
-        '.gorsel { display: block; width: 48px; height: 48px; border-radius: 9px; background: #f4f6f9; object-fit: cover; }',
-        '.ad { margin: 0; font-size: 13px; font-weight: 600; line-height: 18px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }',
-        '.eylem { margin: 4px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; font-size: 18px; font-weight: 700; line-height: 24px; font-variant-numeric: tabular-nums; }',
+        /* Kart: pişirme önerileri sayfasının tonları (yumuşak zemin, solda kalın şerit).
+           Çıkar + pişir kartında şeridin üstü mor (çıkış), altı pişirmenin rengi. */
+        '.kart { --kenar: #f59e0b; --zemin: #fffbeb; --hap: #fef3c7; --hap-yazi: #b45309; --pis: #b45309; --pis-kenar: #f59e0b;',
+        '  position: relative; flex: none; border-radius: 12px; background: var(--zemin); overflow: hidden; }',
+        '.kart::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 6px; background: var(--kenar); pointer-events: none; }',
+        '.kart.cift::before { background: linear-gradient(#7c3aed 50%, var(--pis-kenar) 50%); }',
+        '.kart.k-kirmizi { --kenar: #ef4444; --zemin: #fef2f2; --hap: #fee2e2; --hap-yazi: #b42318; }',
+        '.kart.k-mavi { --kenar: #3b82f6; --zemin: #eff6ff; --hap: #dbeafe; --hap-yazi: #1d4ed8; }',
+        '.kart.k-gri { --kenar: #94a3b8; --zemin: #f8fafc; --hap: #e2e8f0; --hap-yazi: #475467; }',
+        '.kart.p-kirmizi { --pis: #b42318; --pis-kenar: #ef4444; }',
+        '.kart.p-sari { --pis: #b45309; --pis-kenar: #f59e0b; }',
+        '.kart.p-mavi { --pis: #1d4ed8; --pis-kenar: #3b82f6; }',
+        '.kart.p-gri { --pis: #475467; --pis-kenar: #94a3b8; }',
+
+        /* Kapalı kart: görsel, ad ve tek eylem. Tıklayınca ayrıntı aşağı açılır, tekrar tıklayınca kapanır */
+        '.ozet { width: 100%; margin: 0; padding: 12px 12px 12px 18px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;',
+        '  display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; column-gap: 12px; align-items: center; transition: background 100ms; }',
+        '.ozet:hover { background: rgba(17,24,39,.03); }',
+        '.ozet:focus-visible { outline-offset: -2px; border-radius: 12px; }',
+        '.gorsel { display: block; width: 44px; height: 44px; border-radius: 9px; background: #fff; object-fit: cover; }',
+        '.ozet__metin { min-width: 0; display: block; }',
+        '.ad { display: -webkit-box; margin: 0; font-size: 13px; font-weight: 600; line-height: 18px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }',
+        '.eylem { margin-top: 2px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; font-size: 18px; font-weight: 700; line-height: 24px; color: #111827; font-variant-numeric: tabular-nums; }',
         '.eylem b { font-weight: 700; }',
         '.e-cik { color: #7c3aed; }',
-        '.e-pis { color: var(--renk-yazi); }',
+        '.e-pis { color: var(--pis); }',
         '.e-ayrac { color: #98a2b3; font-weight: 400; }',
-        '.e-dur { color: #d92d20; display: inline-flex; align-items: center; gap: 4px; }',
+        '.e-dur { color: #b42318; display: inline-flex; align-items: center; gap: 4px; }',
         '.e-dur svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }',
+        '.yon { width: 20px; height: 20px; color: #667085; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;',
+        '  transition: transform 180ms cubic-bezier(.4,0,.2,1); }',
+        '.kart.is-acik .yon { transform: rotate(180deg); }',
+        '.detay { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 180ms cubic-bezier(.4,0,.2,1); }',
+        '.kart.is-acik .detay { grid-template-rows: 1fr; }',
+        '.detay__ic { min-height: 0; overflow: hidden; padding: 0 12px 0 18px; visibility: hidden; transition: visibility 0s linear 180ms; }',
+        '.kart.is-acik .detay__ic { visibility: visible; transition-delay: 0s; }',
+        '.kart__bas { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; padding-top: 4px; }',
+        '.saatler { position: relative; overflow: hidden; flex: none; height: 28px; padding: 0 12px 0 8px; border: 0; border-radius: 999px; background: #fff; color: #344054;',
+        '  box-shadow: inset 0 0 0 1px rgba(17,24,39,.12); font-size: 12px; font-weight: 600; line-height: 16px; display: inline-flex; align-items: center; gap: 4px;',
+        '  cursor: pointer; transition: background 100ms, color 100ms; }',
+        '.saatler:hover { background: #f4f6f9; color: #111827; }',
+        '.saatler[aria-expanded="true"] { background: #111827; color: #fff; box-shadow: none; }',
+        '.saatler svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }',
+        /* Üstünde 2 sn durunca kendiliğinden açılır: alttaki çizgi dolarak bunu gösterir */
+        '.saatler::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 2px; border-radius: 999px; background: currentColor;',
+        '  opacity: 0; transform: scaleX(0); transform-origin: left; }',
+        '.saatler.is-bekle::after { opacity: .5; animation: dolum 2000ms linear forwards; }',
+        '@keyframes dolum { from { transform: scaleX(0); } to { transform: scaleX(1); } }',
+        '.etiket { flex: none; display: inline-flex; height: 20px; border-radius: 6px; overflow: hidden; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 20px; white-space: nowrap; }',
+        '.etiket i { font-style: normal; padding: 0 8px; background: var(--hap); color: var(--hap-yazi); }',
+        '.etiket i.m { background: #ede9fe; color: #6d28d9; }',
+        '.etiket i.p { background: #fff; color: var(--pis); }',
         '.neden { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #344054; }',
-        '.uyari { margin-top: 8px; padding: 8px 12px; border-radius: 9px; background: #fdecec; color: #d92d20; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 4px; }',
+        '.uyari { margin-top: 8px; padding: 8px 12px; border-radius: 9px; background: #fee2e2; color: #b42318; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 4px; }',
         '.uyari b { font-weight: 700; }',
 
         /* Atık tablosu: hangi saatte kaç pişti, kaçı satıldı, kaçı atık */
-        '.atik { margin-top: 8px; padding: 4px 12px; border-radius: 9px; background: #f4f6f9; }',
+        '.atik { margin-top: 8px; padding: 4px 12px; border-radius: 9px; background: rgba(255,255,255,.75); }',
         '.atik table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }',
         '.atik col.c1 { width: 40%; }',
         '.atik th, .atik td { padding: 4px 0; text-align: center; font-size: 12px; line-height: 16px; }',
@@ -139,7 +163,7 @@
         '.atik .fz { margin-left: 4px; padding: 0 4px; border-radius: 6px; background: #fdecec; color: #d92d20; font-size: 10px; font-weight: 700; letter-spacing: .04em; vertical-align: 1px; }',
 
         /* Kartın altı: solda raf ve donuk, sağda erteleme. Açılınca süre seçenekleri aynı satırda */
-        '.ertele { margin: 8px -12px 0 -16px; padding: 0 8px 0 16px; border-top: 1px solid #e4e7ec; display: grid; grid-template-columns: minmax(0, 1fr); height: 40px; align-items: center; }',
+        '.ertele { margin: 8px -12px 0 -18px; padding: 0 8px 0 18px; border-top: 1px solid rgba(17,24,39,.08); display: grid; grid-template-columns: minmax(0, 1fr); height: 40px; align-items: center; }',
         '.ertele > * { grid-area: 1 / 1; }',
         '.olcu { justify-self: start; display: flex; gap: 12px; font-size: 12px; line-height: 16px; color: #667085; font-variant-numeric: tabular-nums; transition: opacity 100ms, visibility 0s; }',
         '.olcu b { color: #111827; font-weight: 700; }',
@@ -214,7 +238,8 @@
         '.gecmis__not { flex: none; margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #667085; }',
 
         '@media (prefers-reduced-motion: reduce) { .pano, .pano::before, .ikon i, .gecmis { animation: none; } .pano::before { opacity: .6; }',
-        '  .ertele__secim, .ertele__ac, .ertele__sure, .olcu, .git, .saatler { transition: none; } }'
+        '  .ertele__secim, .ertele__ac, .ertele__sure, .olcu, .git, .saatler, .ozet, .yon, .detay, .detay__ic { transition: none; }',
+        '  .saatler.is-bekle::after { animation: none; opacity: 0; } }'
     ].join('\n');
 
     var ETIKET = {
@@ -277,9 +302,10 @@
                 if (!p) {
                     p = ada[u.ad] = { name: u.ad, imgSrc: u.gorsel || '', currentStock: 0, frozenStock: 0,
                         recommendations: [0, 0, 0, 0], pisenler: [0, 0, 0, 0], satislar: [0, 0, 0, 0], stokOkundu: false, _stokDilim: -1,
-                        pisenHam: ham[u.ad] || 0 };
+                        pisenHam: ham[u.ad] || 0, id: '' };
                     sira.push(u.ad);
                 }
+                if (!p.id && u.id) p.id = u.id;
                 p.recommendations[i] = Number(u.oneri) || 0;
                 // Panelin o dilimde pişirildi saydığı adet (yeni yöntem öneriye uyumu buradan izler)
                 p.pisenler[i] = Math.max(0, Number(u.pisen) || 0);
@@ -526,16 +552,22 @@
             }).join('') + '</tbody></table></div>';
     }
 
-    /* Kartın rengi: pişirmenin türü. Atığa çıkış mor; çıkar + pişir kartında şeridin altı pişirme rengi */
-    function kartTipi(u) {
+    /* Kartın zemini aciliyeti söyler (pişirme önerileri sayfasının renkleri): çıkış, acil ve
+       fazla kırmızı; ek sarı; öneri ve hazırlık mavi. Eylem yazısında Çıkar mor, Pişir pişirmenin rengi. */
+    function kartRengi(u) {
         var s = u.seviye;
-        if (s === 'fazla') return 'fazla';
-        if (s === 'cikis' || s === 'cikar') return u.cikar || !(u.pisir > 0) ? 'mor' : u.tur === 'ek' ? 'sari' : 'mavi';
-        if (s === 'danger' || s === 'urgent-prep') return 'acil';
+        if (s === 'danger' || s === 'urgent-prep' || s === 'cikis' || s === 'cikar' || s === 'fazla') return 'kirmizi';
         if (s === 'warning' || s === 'ek' || s === 'ekmek-az') return 'sari';
         if (s === 'sinir') return 'gri';
         return 'mavi';
     }
+    function pisirmeRengi(u) {
+        if (u.seviye === 'cikis') return u.tur === 'ek' ? 'sari' : 'mavi';
+        return kartRengi(u);
+    }
+
+    /* Açık (genişletilmiş) kartlar: yeniden çizimde açık kalır */
+    var acikKartlar = {};
 
     function erteleHtml(olcu) {
         return '<div class="ertele" data-acik="0">' +
@@ -551,12 +583,15 @@
         '</div>';
     }
 
-    /** Kart: üstte Pişirme ve Satış Saatleri düğmesi ve etiket, ortada ürün ve tek eylem, altta neden ve raf */
-    function kartHtml(u) {
-        var tip = kartTipi(u);
+    var IKON_ASAGI = '<svg class="yon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 8 4.5 4.5L14.5 8"/></svg>';
+
+    /** Kart: kapalıyken görsel, ad ve tek eylem. Açılınca Pişirme ve Satış Saatleri, neden, atık tablosu, raf ve erteleme */
+    function kartHtml(u, n) {
         var cik = u.cikar ? sayi(u.raf) : sayi(u.eskiCikar);
         var pis = u.cikar ? 0 : sayi(u.pisir);
         var cift = cik > 0 && pis > 0;
+        var acik = !!acikKartlar[u.ad];
+        var id = 'jba-fd-' + n;
         var gorsel = /^https:\/\//.test(u.gorsel || '')
             ? '<img class="gorsel" src="' + kacir(u.gorsel) + '" alt="">'
             : '<span class="gorsel"></span>';
@@ -567,7 +602,7 @@
             : u.donukYok ? 'Donukta Stok Yok'
             : u.ekmek && !pis ? sayi(u.raf) + ' Adet Kaldı'
             : '<b class="e-pis">' + pis + (u.tur === 'ek' ? ' Adet Ek Pişir' : ' Adet Pişir') + '</b>';
-        var etiket = cift ? '<span class="etiket"><i class="m">ÇIKAR</i><i>PİŞİR</i></span>'
+        var etiket = cift ? '<span class="etiket"><i class="m">ÇIKAR</i><i class="p">PİŞİR</i></span>'
             : '<span class="etiket"><i>' + kacir(ETIKET[u.seviye] || 'PİŞİRME GEREKLİ') + '</i></span>';
         var fazla = u.seviye === 'fazla';
         var neden = fazla ? (u.fazlaCumle || 'Öneriden fazla pişirildi.') + ' Rafta ' + sayi(u.raf) + ' var.' : (u.sebepKisa || u.sebep || '');
@@ -575,16 +610,19 @@
             '<b>Raf biterse tane tane pişir, toplu pişirme yapma.</b></div>' : '';
         var olcu = '<span>Raf <b>' + sayi(u.raf) + '</b></span>' +
             (u.ekmek ? '<span>Hedef <b>' + sayi(u.oneri) + '</b></span>' : '<span>' + (u.listeDisi ? 'Gelen' : 'Donuk') + ' <b>' + sayi(u.donuk) + '</b></span>');
-        return '<li class="kart k-' + tip + (cift ? ' cift' : '') + '" data-ad="' + kacir(u.ad) + '">' +
-            '<div class="kart__bas">' +
-                '<button type="button" class="saatler" aria-haspopup="dialog" aria-expanded="' + (gecmisAd === u.ad) + '">' + IKON_GECMIS + '<span>Pişirme ve Satış Saatleri</span></button>' +
-                etiket +
-            '</div>' +
-            '<div class="kart__govde">' + gorsel +
-                '<div><p class="ad" title="' + kacir(u.ad) + '">' + kacir(u.ad) + '</p><p class="eylem">' + eylem + '</p></div>' +
-            '</div>' +
-            (neden ? '<p class="neden">' + kacir(neden) + '</p>' : '') +
-            atikHtml(u) + uyari + erteleHtml(olcu) +
+        return '<li class="kart k-' + kartRengi(u) + ' p-' + pisirmeRengi(u) + (cift ? ' cift' : '') + (acik ? ' is-acik' : '') + '" data-ad="' + kacir(u.ad) + '">' +
+            '<button type="button" class="ozet" aria-expanded="' + acik + '" aria-controls="' + id + '">' + gorsel +
+                '<span class="ozet__metin"><span class="ad" title="' + kacir(u.ad) + '">' + kacir(u.ad) + '</span><span class="eylem">' + eylem + '</span></span>' +
+                IKON_ASAGI +
+            '</button>' +
+            '<div class="detay" id="' + id + '"><div class="detay__ic">' +
+                '<div class="kart__bas">' +
+                    '<button type="button" class="saatler" aria-haspopup="dialog" aria-expanded="' + (gecmisAd === u.ad) + '">' + IKON_GECMIS + '<span>Pişirme ve Satış Saatleri</span></button>' +
+                    etiket +
+                '</div>' +
+                (neden ? '<p class="neden">' + kacir(neden) + '</p>' : '') +
+                atikHtml(u) + uyari + erteleHtml(olcu) +
+            '</div></div>' +
         '</li>';
     }
 
@@ -671,6 +709,8 @@
         var ad = gecmisAd;
         gecmisAd = null;
         gecmisImza = '';
+        clearTimeout(kapatZaman);
+        kapatZaman = null;
         var el = kok && kok.querySelector('.gecmis');
         if (el) el.remove();
         gecmisDugmeleri();
@@ -713,6 +753,98 @@
         gecmisKonum();
     }
 
+    // ------------------------------------------------------------------
+    // Fareyle: düğmenin üstünde 2 sn durunca pencere açılır; fare pencereden ve
+    // düğmeden 3 sn uzak kalınca ya da boş bir yere tıklanınca kapanır.
+    // Dokunmatikte yalnız tıklama.
+    // ------------------------------------------------------------------
+    var AC_BEKLE_MS = 2000;
+    var KAPAT_BEKLE_MS = 3000;
+    var uzerindeAd = null;
+    var uzerindeZaman = null;
+    var hoverActi = false;
+    var kapatZaman = null;
+
+    function kartAdi(el) {
+        var k = el && el.closest ? el.closest('.kart') : null;
+        return k ? k.getAttribute('data-ad') : null;
+    }
+
+    function uzerindeBitir() {
+        clearTimeout(uzerindeZaman);
+        uzerindeZaman = null;
+        uzerindeAd = null;
+        hoverActi = false;
+        if (kok) kok.querySelectorAll('.saatler.is-bekle').forEach(function (b) { b.classList.remove('is-bekle'); });
+    }
+
+    function uzerindeBasla(btn) {
+        var ad = kartAdi(btn);
+        if (ad == null || ad === uzerindeAd) return;
+        uzerindeBitir();
+        uzerindeAd = ad;
+        if (gecmisAd === ad) return;
+        btn.classList.add('is-bekle');
+        uzerindeZaman = setTimeout(function () {
+            uzerindeZaman = null;
+            if (uzerindeAd !== ad) return;
+            gecmisAd = ad;
+            hoverActi = true;
+            gecmisDugmeleri();
+            gecmisCiz();
+            if (kok) kok.querySelectorAll('.saatler.is-bekle').forEach(function (b) { b.classList.remove('is-bekle'); });
+        }, AC_BEKLE_MS);
+    }
+
+    function bolgedeMi(t) {
+        if (!t || !t.closest || gecmisAd == null) return false;
+        if (t.closest('.gecmis')) return true;
+        var b = t.closest('.saatler');
+        return !!b && kartAdi(b) === gecmisAd;
+    }
+
+    function bolge(icinde) {
+        if (gecmisAd == null || icinde) { clearTimeout(kapatZaman); kapatZaman = null; return; }
+        if (kapatZaman) return;
+        kapatZaman = setTimeout(function () {
+            kapatZaman = null;
+            if (gecmisAd != null) gecmisKapat(false);
+        }, KAPAT_BEKLE_MS);
+    }
+
+    function fareMi(e) { return !e.pointerType || e.pointerType === 'mouse'; }
+
+    /* Kök (shadow) içindeki olaylar: pencere, kartlar, düğmeler */
+    function kokDinle(k) {
+        k.addEventListener('pointerover', function (e) {
+            if (!fareMi(e)) return;
+            var b = e.target && e.target.closest ? e.target.closest('.saatler') : null;
+            if (b) uzerindeBasla(b); else if (uzerindeAd != null) uzerindeBitir();
+            bolge(bolgedeMi(e.target));
+        });
+        k.addEventListener('pointerdown', function (e) {
+            if (gecmisAd == null) return;
+            var t = e.target;
+            if (bolgedeMi(t) || (t && t.closest && t.closest('.saatler'))) return;
+            gecmisKapat(false);
+        });
+    }
+
+    /* Sayfanın geri kalanı: Asistan kartının dışı (olay hedefi kabın kendisi değilse) */
+    try {
+        document.addEventListener('pointerover', function (e) {
+            if (!fareMi(e) || e.target === kap) return;
+            if (uzerindeAd != null) uzerindeBitir();
+            bolge(false);
+        }, true);
+        document.addEventListener('pointerout', function (e) {
+            if (fareMi(e) && !e.relatedTarget) { if (uzerindeAd != null) uzerindeBitir(); bolge(false); }
+        }, true);
+        document.addEventListener('pointerdown', function (e) {
+            if (gecmisAd != null && e.target !== kap) gecmisKapat(false);
+        }, true);
+    } catch (e) { /* belge yok (deneme) */ }
+
     function erteleAcKapa(satir, ac) {
         if (!satir) return;
         satir.setAttribute('data-acik', ac ? '1' : '0');
@@ -734,9 +866,22 @@
             catch (x) { /* yetim bağlam */ }
             return;
         }
+        if (hedef.classList.contains('ozet')) {
+            var kartO = hedef.closest('.kart');
+            var adO = kartO && kartO.getAttribute('data-ad');
+            if (adO == null) return;
+            var ac = !kartO.classList.contains('is-acik');
+            kartO.classList.toggle('is-acik', ac);
+            hedef.setAttribute('aria-expanded', String(ac));
+            if (ac) acikKartlar[adO] = true; else delete acikKartlar[adO];
+            if (!ac && gecmisAd === adO) gecmisKapat(false);
+            return;
+        }
         if (hedef.classList.contains('saatler')) {
             var kartS = hedef.closest('.kart');
             var adS = kartS && kartS.getAttribute('data-ad');
+            // Üstünde durunca açıldıysa aynı anda gelen tık kapatmasın
+            if (hoverActi && gecmisAd === adS) { hoverActi = false; return; }
             gecmisAd = adS == null || gecmisAd === adS ? null : adS;
             gecmisDugmeleri();
             if (gecmisAd == null) gecmisKapat(false); else gecmisCiz();
@@ -873,6 +1018,7 @@
         });
         // Liste kayınca pencere kartın hizasını izler (scroll kabarmaz, yakalamada dinlenir)
         pano.addEventListener('scroll', gecmisKonum, true);
+        kokDinle(kok);
         if (sure) simZamanlayici = setTimeout(simBitir, kalan);
         altKenariYaz();
         gecmisCiz();
@@ -949,21 +1095,70 @@
         });
     }
 
+    /* Satış saatleri: depo panelinin Ürün Hareketleri'nden toplama sepeti teslimleri (sayfa köprüsü,
+       JB_FIRIN_SATIS_SOR). 5 dakikada bir, yalnız son okunan andan bu yana olan; 2 dk örtüşme
+       geç düşen kaydı kaçırmasın diye, aynı kayıt motor tarafında ayıklanır. */
+    var SATIS_ARA_MS = 5 * 60 * 1000;
+    var satisSon = 0;
+    var satisNo = 0;
+    var satisSuruyor = false;
+    var satisBekleyen = null;   // gelen hareketler bir sonraki defter turunda işlenir (hesap beklemez)
+    function satisSor(idler, bas) {
+        return new Promise(function (coz) {
+            var no = 's' + Date.now() + '-' + (++satisNo);
+            var bitti = false;
+            function dinle(e) {
+                if (e.source !== window || e.origin !== location.origin) return;
+                var d = e.data;
+                if (!d || d.type !== 'JB_FIRIN_SATIS' || d.no !== no) return;
+                bitir(d.sonuc || { ok: false });
+            }
+            function bitir(v) {
+                if (bitti) return;
+                bitti = true;
+                window.removeEventListener('message', dinle);
+                coz(v);
+            }
+            window.addEventListener('message', dinle);
+            setTimeout(function () { bitir({ ok: false, sebep: 'zaman aşımı' }); }, 40000);
+            window.postMessage({ type: 'JB_FIRIN_SATIS_SOR', no: no, urunler: idler, bas: bas }, location.origin);
+        });
+    }
+
     function defterGuncelle(sonuc) {
         var M = global.FirinMotor;
         if (!M || JBA.firinHesap.yontem().ad !== 'yeni') return Promise.resolve();
         var simdi = Date.now();
+        var hepsi = urunlereCevir(sonuc.dilimler, simdi);
         // Rafı okunmayan ürün defteri bozmasın (raf 0 sanılıp bütün partiler satıldı sayılırdı)
-        var urunler = JBA.firinHesap.motorGirdisi(urunlereCevir(sonuc.dilimler, simdi).filter(function (p) { return p.stokOkundu; }));
+        var urunler = JBA.firinHesap.motorGirdisi(hepsi.filter(function (p) { return p.stokOkundu; }));
         var cikisIs = simdi - cikisSon >= CIKIS_ARA_MS
             ? cikisSor().then(function (c) { cikisSon = Date.now(); if (c && c.ok) cikisListe = c.cikislar || []; })
             : Promise.resolve();
+        var idAd = {};
+        hepsi.forEach(function (p) { if (p.id && !JBA.firinHesap.ekmekMi(p.name)) idAd[p.id] = p.name; });
+        var satisYeni = satisBekleyen;
+        satisBekleyen = null;
+        var eskiD = JBA.firinHesap.defter ? JBA.firinHesap.defter() : null;
+        var okunan = eskiD && eskiD.gun === M.gun(simdi) ? Number(eskiD.shSon) || 0 : 0;
+        if (Object.keys(idAd).length && !satisSuruyor && simdi - satisSon >= SATIS_ARA_MS) {
+            satisSuruyor = true;
+            satisSon = simdi;
+            satisSor(Object.keys(idAd), okunan ? okunan - 2 * 60 * 1000 : 0).then(function (c) {
+                satisSuruyor = false;
+                if (c && c.ok) satisBekleyen = { son: c.son, liste: (c.satislar || []).filter(function (x) { return idAd[x.id]; })
+                    .map(function (x) { return { ad: idAd[x.id], z: x.z, n: x.q }; }) };
+                // Okunamadıysa (oturum, ağ) bir dakika sonra yeniden denenir
+                else satisSon = Date.now() - SATIS_ARA_MS + 60 * 1000;
+            });
+        }
         return cikisIs.then(function () {
             return new Promise(function (coz) {
                 chrome.storage.local.get('jbaFirinDefter', function (r) {
                     void chrome.runtime.lastError;
                     var D = M.gozlem(r && r.jbaFirinDefter, urunler, simdi, JBA.firinHesap.yontem());
                     D = M.cikislar(D, cikisListe, simdi);
+                    if (satisYeni && M.satislar) D = M.satislar(D, satisYeni.liste, satisYeni.son, simdi);
                     JBA.firinHesap.defterKoy(D);
                     chrome.storage.local.set({ jbaFirinDefter: D }, function () { void chrome.runtime.lastError; coz(); });
                 });

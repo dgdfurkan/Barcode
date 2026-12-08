@@ -393,6 +393,27 @@
         return D;
     }
 
+    /**
+     * Depo panelinin Ürün Hareketleri'nden satışlar (toplama sepeti teslimi): gerçek satış saatleri.
+     * Okunduğu andan (D.shSon) öncesinde raf düşüşünden çıkarılan satış kaydı gösterilmez.
+     * liste: [{ ad, z, n }], son: hareketlerin okunduğu son an
+     */
+    function satislar(defter, liste, son, simdi) {
+        var D = defter && defter.gun === gun(simdi) && defter.u ? defter : yeniDefter(simdi);
+        (liste || []).forEach(function (x) {
+            var k = x && D.u[x.ad];
+            var z = Number(x && x.z);
+            var n = sayi(x && x.n);
+            if (!k || !z || !n || gun(z) !== D.gun) return;
+            if (!k.sh) k.sh = [];
+            for (var i = 0; i < k.sh.length; i++) if (k.sh[i][0] === z && k.sh[i][1] === n) return;
+            k.sh.push([z, n]);
+            if (k.sh.length > 400) k.sh = k.sh.slice(k.sh.length - 400);
+        });
+        if (Number(son) > 0 && gun(Number(son)) === D.gun) D.shSon = Math.max(sayi(D.shSon), Number(son));
+        return D;
+    }
+
     // ------------------------------------------------------------------
     // Plan: şu an ne yapılmalı
     // ------------------------------------------------------------------
@@ -617,22 +638,34 @@
      */
     function olaylar(defter, ad) {
         var k = defter && defter.u && defter.u[ad];
-        if (!k || !Array.isArray(k.ol)) return { bas: 0, liste: [] };
-        return {
-            bas: sayi(k.olBas),
-            liste: k.ol.filter(function (o) { return sayi(o[2]) > 0; }).map(function (o) {
-                if (o[1] === 'p') return { z: o[0], tur: 'pisir', adet: o[2], dilim: o[3], ek: sayi(o[4]), fazla: sayi(o[5]), tahmini: !!o[6] };
-                if (o[1] === 's') return { z: o[0], zSon: o[3] || o[0], tur: 'satis', adet: o[2], tahmini: !!o[4] };
-                return { z: o[0], tur: o[1] === 'a' ? 'atik' : 'raf', adet: o[2] };
-            })
-        };
+        if (!k || !Array.isArray(k.ol)) return { bas: 0, liste: [], hareket: false };
+        // Ürün Hareketleri okunduysa satışlar oradan (kesin saat); okunan andan sonrası raf düşüşünden
+        var hs = sayi(defter.shSon);
+        var liste = k.ol.filter(function (o) { return sayi(o[2]) > 0 && !(hs && o[1] === 's' && o[0] <= hs); }).map(function (o) {
+            if (o[1] === 'p') return { z: o[0], tur: 'pisir', adet: o[2], dilim: o[3], ek: sayi(o[4]), fazla: sayi(o[5]), tahmini: !!o[6] };
+            if (o[1] === 's') return { z: o[0], zSon: o[3] || o[0], tur: 'satis', adet: o[2], tahmini: !!o[4] };
+            return { z: o[0], tur: o[1] === 'a' ? 'atik' : 'raf', adet: o[2] };
+        });
+        if (hs) {
+            var sh = (k.sh || []).slice().sort(function (a, b) { return a[0] - b[0]; });
+            var g = null;
+            // Satır, arasına pişirme ya da atık giren satışları birleştirmez
+            var araOlay = liste.filter(function (o) { return o.tur !== 'satis'; }).map(function (o) { return o.z; });
+            var arada = function (a, b) { return araOlay.some(function (z) { return z > a && z < b; }); };
+            sh.forEach(function (x) {
+                if (g && x[0] - g.zSon <= SATIS_BIRLESTIR_MS && x[0] - g.z <= SATIS_EN_UZUN_MS && !arada(g.zSon, x[0])) { g.adet += x[1]; g.zSon = x[0]; return; }
+                liste.push(g = { z: x[0], zSon: x[0], tur: 'satis', adet: x[1], kesin: true });
+            });
+            liste.sort(function (a, b) { return a.z - b.z; });
+        }
+        return { bas: sayi(k.olBas), liste: liste, hareket: !!hs };
     }
 
     var FirinMotor = {
         DILIM: DILIM, OMUR_DK: OMUR_DK, VARSAYILAN: VARSAYILAN, SECENEK: SECENEK, PROGRAMLAR: PROGRAMLAR, omurYazi: omurYazi, saatEki: saatEki,
         temiz: temiz, program: program, gozlem: gozlem, cikislar: cikislar, plan: plan, ozet: ozet,
         yeniDefter: yeniDefter, gun: gun, dakika: dakika, dilimNo: dilimNo, saatYazi: saatYazi, dkYazi: dkYazi, bitis: bitis,
-        dilimKisa: dilimKisa, olaylar: olaylar
+        dilimKisa: dilimKisa, olaylar: olaylar, satislar: satislar
     };
     kok.FirinMotor = FirinMotor;
     if (typeof module !== 'undefined' && module.exports) module.exports = FirinMotor;
