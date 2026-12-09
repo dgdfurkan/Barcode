@@ -227,6 +227,7 @@
         '.ak__etk.ek { background: #fff6e8; color: #b45309; }',
         '.ak__etk.dl { background: #eff6ff; color: #1d4ed8; }',
         '.ak__etk.fz { background: #d92d20; color: #fff; }',
+        '.ak__etk.sb { background: #e2e8f0; color: #475467; }',
         '.ak__n { font-weight: 700; color: #111827; font-variant-numeric: tabular-nums; white-space: nowrap; }',
         '.ak__n span { font-weight: 400; color: #667085; }',
         '.ak.is-fazla { background: #fdecec; }',
@@ -584,7 +585,7 @@
         return '<div class="atik"><table><colgroup><col class="c1"><col><col><col></colgroup>' +
             '<thead><tr><th>PİŞTİ</th><th>ADET</th><th>SATILDI</th><th>ATIK</th></tr></thead><tbody>' +
             P.map(function (g) {
-                return '<tr><th>' + (g.tahmini ? '~' : '') + kacir(M.saatYazi(g.z)) + (g.fazla ? '<span class="fz">FAZLA</span>' : '') + '</th>' +
+                return '<tr><th>' + (g.tahmini ? '--:--' : kacir(M.saatYazi(g.z))) + (g.fazla ? '<span class="fz">FAZLA</span>' : '') + '</th>' +
                     '<td>' + sayi(g.pisen) + '</td><td>' + sayi(g.satilan) + '</td><td class="n">' + sayi(g.kalan) + '</td></tr>';
             }).join('') + '</tbody></table></div>';
     }
@@ -690,15 +691,17 @@
         var satir = [];
         var grup = null;
         var ustu = 0;
-        var tahminiVar = false;
+        var bilinmezVar = false;
         if (M) O.liste.forEach(function (o) {
             var g = M.dilimNo(M.dakika(o.z));
             if (g !== grup) {
                 grup = g;
                 satir.push('<li class="ak-grup">' + (g < 0 ? '08:00 ÖNCESİ' : (DILIM_AD[g] || '')) + '</li>');
             }
-            if (o.tahmini) tahminiVar = true;
-            var saat = (o.tahmini ? '~' : '') + M.saatYazi(o.z) + (o.zSon && o.zSon - o.z >= 60000 ? '-' + M.saatYazi(o.zSon) : '');
+            // Saat yalnız kesinse: pişirme Ürün Hareketleri'nden (okunuyorsa), satış hareketten ya da canlı gözlemden
+            var bilinmez = o.tur === 'pisir' ? (O.pm ? !o.kesin : o.tahmini) : (o.tur === 'satis' && o.tahmini);
+            if (bilinmez) bilinmezVar = true;
+            var saat = bilinmez ? '--:--' : M.saatYazi(o.z) + (o.zSon && o.zSon - o.z >= 60000 ? '-' + M.saatYazi(o.zSon) : '');
             var ad;
             var etk = '';
             var fz = false;
@@ -707,11 +710,12 @@
                 // Ek: hak içinde (tolerans ya da raf boşken tek adet). Fazla: gereksiz pişen kısım.
                 if (o.ek > 0) etk = '<em class="ak__etk ek">Ek +' + o.ek + '</em>';
                 if (o.fazla > 0) { fz = true; ustu += o.fazla; etk += '<em class="ak__etk fz">Fazla +' + o.fazla + '</em>'; }
-                if (o.dilim >= 0 && o.dilim <= 3 && o.dilim !== g) etk += '<em class="ak__etk dl">' + kacir(M.dilimKisa(o.dilim)) + ' için</em>';
+                if (bilinmez) etk += '<em class="ak__etk sb">Saat okunuyor</em>';
+                else if (o.dilim >= 0 && o.dilim <= 3 && o.dilim !== g) etk += '<em class="ak__etk dl">' + kacir(M.dilimKisa(o.dilim)) + ' için</em>';
             } else if (o.tur === 'satis') ad = o.tahmini ? 'Önceden satıldı' : 'Satıldı';
             else if (o.tur === 'atik') ad = 'Atığa çıkıldı';
             else ad = 'Rafa eklendi';
-            satir.push('<li class="ak ak--' + o.tur + (fz ? ' is-fazla' : '') + (o.tahmini ? ' is-tahmini' : '') + '">' +
+            satir.push('<li class="ak ak--' + o.tur + (fz ? ' is-fazla' : '') + (bilinmez ? ' is-tahmini' : '') + '">' +
                 '<time>' + saat + '</time><span class="ak__nokta"></span><span class="ak__ad">' + ad + etk + '</span>' +
                 '<b class="ak__n">' + sayi(o.adet) + ' <span>adet</span></b></li>');
         });
@@ -724,7 +728,7 @@
             '<div class="gecmis__dt">' + dt + '</div>' +
             (ustu ? '<p class="gecmis__fazla">Bugün ' + ustu + ' adet gereksiz pişti. Kırmızı satır fazla pişirme.</p>' : '') +
             (satir.length ? '<ol class="akis">' + satir.join('') + '</ol>' : '<p class="gecmis__bos">' + bos + '</p>') +
-            (tahminiVar && M ? '<p class="gecmis__not">~ işaretli saatler tahmini' + (O.bas ? ', kayıt ' + kacir(M.saatEki(O.bas)) + ' başladı.' : '.') + '</p>' : '');
+            (bilinmezVar && M ? '<p class="gecmis__not">Saati görünmeyen satır, depo panelinin Ürün Hareketleri okununca kesin saatine yerleşir.</p>' : '');
     }
 
     /** Geniş ekranda pencere tıklanan kartın hizasında, ekran içinde kalır */
@@ -1210,10 +1214,12 @@
         });
     }
 
-    /* Satış saatleri: depo panelinin Ürün Hareketleri'nden toplama sepeti teslimleri (sayfa köprüsü,
-       JB_FIRIN_SATIS_SOR). 5 dakikada bir, yalnız son okunan andan bu yana olan; 2 dk örtüşme
+    /* Satış ve pişirme saatleri: depo panelinin Ürün Hareketleri'nden toplama sepeti teslimleri ve
+       "Donuk > Toplama" (pişirme) kayıtları (sayfa köprüsü, JB_FIRIN_SATIS_SOR). 5 dakikada bir, saati
+       okunmayı bekleyen pişirme varsa dakikada bir; yalnız son okunan andan bu yana olan, 2 dk örtüşme
        geç düşen kaydı kaçırmasın diye, aynı kayıt motor tarafında ayıklanır. */
     var SATIS_ARA_MS = 5 * 60 * 1000;
+    var SAAT_BEKLE_MS = 60 * 1000;
     var satisSon = 0;
     var satisNo = 0;
     var satisSuruyor = false;
@@ -1255,14 +1261,18 @@
         var satisYeni = satisBekleyen;
         satisBekleyen = null;
         var eskiD = JBA.firinHesap.defter ? JBA.firinHesap.defter() : null;
-        var okunan = eskiD && eskiD.gun === M.gun(simdi) ? Number(eskiD.shSon) || 0 : 0;
-        if (Object.keys(idAd).length && !satisSuruyor && simdi - satisSon >= SATIS_ARA_MS) {
+        // Pişirme saatleri okunmadıysa (1.0.12 öncesi defter) gün başından sorulur
+        var okunan = eskiD && eskiD.gun === M.gun(simdi) ? Number(eskiD.pmSon) || 0 : 0;
+        var acil = !!(M.saatBekliyor && M.saatBekliyor(eskiD, simdi));
+        if (Object.keys(idAd).length && !satisSuruyor && simdi - satisSon >= (acil ? SAAT_BEKLE_MS : SATIS_ARA_MS)) {
             satisSuruyor = true;
             satisSon = simdi;
             satisSor(Object.keys(idAd), okunan ? okunan - 2 * 60 * 1000 : 0).then(function (c) {
                 satisSuruyor = false;
                 if (c && c.ok) satisBekleyen = { son: c.son, liste: (c.satislar || []).filter(function (x) { return idAd[x.id]; })
-                    .map(function (x) { return { ad: idAd[x.id], z: x.z, n: x.q }; }) };
+                    .map(function (x) { return { ad: idAd[x.id], z: x.z, n: x.q }; }),
+                    pisirme: (c.pisirmeler || []).filter(function (x) { return idAd[x.id]; })
+                    .map(function (x) { return { ad: idAd[x.id], z: x.z, n: x.q, h: x.h }; }) };
                 // Okunamadıysa (oturum, ağ) bir dakika sonra yeniden denenir
                 else satisSon = Date.now() - SATIS_ARA_MS + 60 * 1000;
             });
@@ -1271,7 +1281,10 @@
             return new Promise(function (coz) {
                 chrome.storage.local.get('jbaFirinDefter', function (r) {
                     void chrome.runtime.lastError;
-                    var D = M.gozlem(r && r.jbaFirinDefter, urunler, simdi, JBA.firinHesap.yontem());
+                    var D0 = r && r.jbaFirinDefter;
+                    // Pişirme saatleri gözlemden önce: partileri gözlem bu saatlerle kurar
+                    if (satisYeni && M.pisirmeler) D0 = M.pisirmeler(D0, satisYeni.pisirme, satisYeni.son, simdi);
+                    var D = M.gozlem(D0, urunler, simdi, JBA.firinHesap.yontem());
                     D = M.cikislar(D, cikisListe, simdi);
                     if (satisYeni && M.satislar) D = M.satislar(D, satisYeni.liste, satisYeni.son, simdi);
                     JBA.firinHesap.defterKoy(D);

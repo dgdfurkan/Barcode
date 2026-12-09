@@ -26,9 +26,13 @@
  *
  * DEFTER (gün başına; chrome.storage ya da simülatör belleği)
  *   { gun, son, u: { [ürün adı]: { ph, p: [parti], at[4], ek[4], ck{}, atik } } }
- *   parti: { z: pişirme anı ms, a: adet, k: kalan, d: dilim 0-3, e: ek mi, t: saat tahmini, b: açıklanamayan artış }
+ *   parti: { z: pişirme anı ms, a: adet, k: kalan, d: dilim 0-3, e: ek mi, t: saat tahmini, b: açıklanamayan artış,
+ *            m: saat Ürün Hareketleri'nden (kesin), g: partinin görüldüğü an }
  *   ph: panelin bugün pişirildi dediği toplam (bütün dilimler, 04-08 dahil).
  *   Artış görülünce parti açılır; raf düşünce FIFO ile kalandan düşülür.
+ *   pm: { [ürün adı]: [[z, adet, hareket kimliği]] } depo panelinin Ürün Hareketleri'ndeki "Donuk > Toplama"
+ *   (FromFrozenToPicking, Ürün Isıtma) kayıtları. Pişirme saati buradan gelir, saniyesiyle; partiler bu
+ *   saatlerle baştan kurulur (kesinlestir). pmSon: hareketlerin okunduğu son an.
  * ============================================================================
  */
 (function (kok) {
@@ -107,7 +111,8 @@
         return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
     function dakika(ms) { var d = new Date(ms); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; }
-    function saatYazi(ms) { var d = new Date(Math.round(ms / DK) * DK); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+    // Depo paneli gibi dakikası kesilerek: 08:01:54 → 08:01 (Ürün Hareketleri'yle aynı görünsün)
+    function saatYazi(ms) { var d = new Date(Math.floor(ms / DK) * DK); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
     function dkYazi(dk) { dk = Math.round(dk); return String(Math.floor(dk / 60) % 24).padStart(2, '0') + ':' + String(dk % 60).padStart(2, '0'); }
     /* Saatten sonra bulunma eki, okunuşun son kelimesine göre: 07:35'te (beş), 12:00'de (iki), 07:30'da (otuz), 07:40'ta (kırk) */
     var EK_BIRLER = ['da', 'de', 'de', 'te', 'te', 'te', 'da', 'de', 'de', 'da'];   // sıfır bir iki üç dört beş altı yedi sekiz dokuz
@@ -157,7 +162,8 @@
 
     /*
      * Olay kaydı (k.ol): "Pişirme ve Satış Saatleri" penceresi okur. Dizi, depoda az yer tutsun diye.
-     *   [z, 'p', adet, dilim, ek, fazla, tahmini]  pişirme. ek: öneri üstü ama ek sınırında, fazla: sınırın üstü
+     *   [z, 'p', adet, dilim, ek, fazla, tahmini, kesin]  pişirme. ek: öneri üstü ama ek sınırında, fazla: sınırın üstü,
+     *                                                    kesin: saat Ürün Hareketleri'nden
      *   [z, 's', adet, sonZ, tahmini]               satış (raf düşüşü); yakın düşüşler tek satır
      *   [z, 'a', adet]                              atığa çıkış (Satıştan Kaldırma)
      *   [z, 'r', adet]                              pişirme sayısına girmeden rafa eklenen
@@ -209,7 +215,7 @@
                 if (tur === 'p') { if (x.f) son[5] += x.a; else if (x.e) son[4] += x.a; }
                 return;
             }
-            olayEkle(k, tur === 'r' ? [x.z, 'r', x.a] : [x.z, 'p', x.a, x.d, x.e && !x.f ? x.a : 0, x.f ? x.a : 0, x.t ? 1 : 0]);
+            olayEkle(k, tur === 'r' ? [x.z, 'r', x.a] : [x.z, 'p', x.a, x.d, x.e && !x.f ? x.a : 0, x.f ? x.a : 0, x.t ? 1 : 0, x.m ? 1 : 0]);
         });
     }
 
@@ -221,7 +227,7 @@
     }
 
     /** Pişirmeyi dilimlere dağıt: hazırlık penceresinde önce gelecek dilim, sonra şimdiki dilim, artanı ek */
-    function partiAc(k, adet, z, t, oneri, ayar, b, ad, ro) {
+    function partiAc(k, adet, z, t, oneri, ayar, b, ad, ro, m, g) {
         var dk = dakika(z);
         var i = dilimNo(dk);
         var j = i + 1;
@@ -249,9 +255,11 @@
         parcalar.forEach(function (x) {
             var p = { z: z, a: x.a, k: x.a, d: x.d, e: x.e, f: false, t: !!t, b: !!b };
             if (x.e && typeof ro === 'number') p.ro = ro;
+            if (m) p.m = true;
+            if (g) p.g = g;
             k.p.push(p);
         });
-        olayEkle(k, [z, 'p', adet, parcalar.length ? parcalar[0].d : ekD, ekN, 0, t ? 1 : 0]);
+        olayEkle(k, [z, 'p', adet, parcalar.length ? parcalar[0].d : ekD, ekN, 0, t ? 1 : 0, m ? 1 : 0]);
     }
 
     /** z anından önceki raf: olay kaydındaki pişirme ve raf artışı, eksi satış ve atık */
@@ -292,6 +300,7 @@
             var yeni = [];
             if (ekN > 0) yeni.push({ z: z, a: ekN, k: kal - fK, d: d, e: true, f: false, t: !!ilk.t, b: false, ro: ro });
             if (fN > 0) yeni.push({ z: z, a: fN, k: fK, d: d, e: true, f: true, t: !!ilk.t, b: false, ro: ro });
+            yeni.forEach(function (y) { if (ilk.m) y.m = true; if (ilk.g) y.g = ilk.g; });
             var yer = k.p.indexOf(ilk);
             k.p = k.p.filter(function (x) { return parca.indexOf(x) < 0; });
             Array.prototype.splice.apply(k.p, [yer, 0].concat(yeni));
@@ -315,15 +324,15 @@
             if (!x) continue;
             k.at[d] = x;
             C -= x;
-            k.p.push({ z: Math.min(simdi, tb + (DILIM[d].bas * 60 - 10) * DK), a: x, k: x, d: d, e: false, t: true });
+            k.p.push({ z: Math.min(simdi, tb + (DILIM[d].bas * 60 - 10) * DK), a: x, k: x, d: d, e: false, t: true, g: simdi });
         }
         if (C > 0) {
             var e = Math.max(0, Math.min(3, i));
             var ze = Math.max(tb + DILIM[e].bas * 60 * DK, simdi - 30 * DK);
             var en = Math.min(C, ekSiniri(u.oneri[e], ayar));
             k.ek[e] += C;
-            if (en > 0) k.p.push({ z: ze, a: en, k: en, d: e, e: true, t: true });
-            if (C > en) k.p.push({ z: ze, a: C - en, k: C - en, d: e, e: true, f: true, t: true });
+            if (en > 0) k.p.push({ z: ze, a: en, k: en, d: e, e: true, t: true, g: simdi });
+            if (C > en) k.p.push({ z: ze, a: C - en, k: C - en, d: e, e: true, f: true, t: true, g: simdi });
         }
         k.olBas = simdi;
         k.ol = [];
@@ -332,6 +341,103 @@
     }
 
     function siralaPartiler(k) { k.p.sort(function (a, b) { return a.z - b.z; }); }
+
+    /**
+     * Pişirme saatleri Ürün Hareketleri'nden (pm, saniyesiyle): partiler bu saatlerle baştan kurulur,
+     * dilim payı ve ek/fazla ayrımı gerçek saate göre yeniden hesaplanır.
+     *   - Panelin pişen sayısı hareketlerden fazlaysa fark, hareketi henüz okunmamış en yeni partilerde
+     *     bekler (m yok; saat gösterilmez, bir dakika içinde hareket okununca yerini bulur).
+     *   - Hareket pişen sayısından öndeyse (sayı geç düştü) rafta görülmüş açıklanamayan artış bu
+     *     pişirmenin kendisidir: birleşir, pişen sayısı yetişince ikinci kez parti açılmaz.
+     *   - Kalan adet FIFO gereği en yeni partilerde: önce eskiden satılır, eskiden atığa çıkılır.
+     * Hareketler ya da pişen sayısı değişmediyse dokunmaz.
+     */
+    function kesinlestir(k, pm, oneri, ayar, ad) {
+        if (!Array.isArray(pm) || !pm.length) return;
+        var Sb = 0;
+        pm.forEach(function (x) { Sb += sayi(x[1]); });
+        if (k.pmi === pm.length + ':' + Sb + ':' + sayi(k.ph)) return;
+        siralaPartiler(k);
+        var kalan = 0;
+        k.p.forEach(function (x) { if (!x.b) kalan += x.k; });
+        var E = Sb - sayi(k.ph);
+        if (E > 0) {
+            // En yeni E adedin ilk hareket anı; ondan sonra görülen açıklanamayan artış bu pişirme
+            var say = 0, zE = pm[pm.length - 1][0];
+            for (var i = pm.length - 1; i >= 0 && say < E; i--) { say += sayi(pm[i][1]); zE = pm[i][0]; }
+            var emilen = 0;
+            k.p.forEach(function (x) {
+                if (!x.b || x.a <= 0 || emilen >= E || x.z < zE - DK || x.z - zE > 20 * DK) return;
+                var y = Math.min(x.a, E - emilen);
+                var yk = Math.min(x.k, y);
+                x.a -= y; x.k -= yk; emilen += y; kalan += yk;
+            });
+            if (emilen) olayDus(k, 'r', emilen, function (o) { return o[0] >= zE - DK; });
+            k.ph = Sb;
+        }
+        // Saati henüz okunmayan pişirmeler: en yeni, hareketsiz partilerden pişen − hareket kadar
+        var P = Math.max(0, sayi(k.ph) - Sb);
+        var bek = [];
+        for (var j = k.p.length - 1; j >= 0 && P > 0; j--) {
+            var x = k.p[j];
+            if (x.b || x.m || x.a <= 0) continue;
+            var n = Math.min(x.a, P);
+            P -= n;
+            var g = null;
+            for (var q = 0; q < bek.length; q++) if (bek[q].z === x.z) g = bek[q];
+            if (g) g.n += n;
+            else bek.push({ z: x.z, n: n, t: !!x.t, g: x.g || x.z });
+        }
+        k.p = k.p.filter(function (x) { return x.b && x.a > 0; });
+        k.ol = (k.ol || []).filter(function (o) { return o[1] !== 'p'; });
+        k.at = [0, 0, 0, 0];
+        k.ek = [0, 0, 0, 0];
+        pm.map(function (x) { return { z: x[0], n: sayi(x[1]), m: true }; }).concat(bek)
+            .sort(function (a, b) { return a.z - b.z; })
+            .forEach(function (e) {
+                if (e.n > 0) partiAc(k, e.n, e.z, !!e.t, oneri, ayar, false, ad, rafOncesi(k, e.z), !!e.m, e.g);
+            });
+        siralaPartiler(k);
+        for (var r = k.p.length - 1; r >= 0; r--) {
+            if (k.p[r].b) continue;
+            k.p[r].k = Math.min(k.p[r].a, kalan);
+            kalan -= k.p[r].k;
+        }
+        k.pmi = pm.length + ':' + Sb + ':' + sayi(k.ph);
+    }
+
+    /**
+     * Ürün Hareketleri'nden pişirmeler ("Donuk > Toplama"): gözlemden önce deftere yazılır, parti
+     * saatlerini gözlem kurar. liste: [{ ad, z, n, h: hareket kimliği }], son: okunduğu son an
+     */
+    function pisirmeler(defter, liste, son, simdi) {
+        var D = defter && defter.gun === gun(simdi) && defter.u ? defter : yeniDefter(simdi);
+        if (!D.pm) D.pm = {};
+        (liste || []).forEach(function (x) {
+            var z = Number(x && x.z);
+            var n = sayi(x && x.n);
+            if (!x || !x.ad || !z || !n || gun(z) !== D.gun) return;
+            var l = D.pm[x.ad] || (D.pm[x.ad] = []);
+            var h = typeof x.h === 'string' ? x.h : '';
+            for (var i = 0; i < l.length; i++) if (h ? l[i][2] === h : (l[i][0] === z && l[i][1] === n)) return;
+            l.push([z, n, h]);
+            l.sort(function (a, b) { return a[0] - b[0]; });
+            if (l.length > 200) l.splice(0, l.length - 200);
+        });
+        if (Number(son) > 0 && gun(Number(son)) === D.gun) D.pmSon = Math.max(sayi(D.pmSon), Number(son));
+        return D;
+    }
+
+    /** Saati okunmayı bekleyen parti var mı (hareketler dakikada bir sorulur; görüldükten 10 dk sonra bırakılır) */
+    function saatBekliyor(defter, simdi) {
+        if (!defter || !defter.u || defter.gun !== gun(simdi)) return false;
+        var son = sayi(defter.pmSon);
+        return Object.keys(defter.u).some(function (ad) {
+            return ((defter.u[ad] && defter.u[ad].p) || []).some(function (x) {
+                return (x.b || !x.m) && x.a > 0 && (x.g || x.z) > son - 10 * DK;
+            });
+        });
+    }
 
     /** Raftan düşen adet en eski partiden düşer */
     function fifoDus(k, n) {
@@ -383,7 +489,7 @@
                     k.p = k.p.filter(function (x) { return x.a > 0; });
                     if (emilen) olayDus(k, 'r', emilen, function (o) { return simdi - o[0] <= 20 * DK; });
                     var once = k.p.reduce(function (t, x) { return t + x.k; }, 0);
-                    partiAc(k, fark, z, !kesin, oneri, ayar, false, u.ad, once);
+                    partiAc(k, fark, z, !kesin, oneri, ayar, false, u.ad, once, false, simdi);
                 }
                 k.ph = Math.max(sayi(k.ph), sayi(u.pisenHam));
             }
@@ -395,9 +501,10 @@
             } else if (raf > top) {
                 // İade, sayım düzeltmesi ya da pişirme sayısı henüz düşmedi: şimdiki dilime açıklanamayan parti
                 var d = Math.max(0, Math.min(3, dilimNo(dakika(simdi))));
-                k.p.push({ z: simdi, a: raf - top, k: raf - top, d: d, e: true, t: true, b: true });
+                k.p.push({ z: simdi, a: raf - top, k: raf - top, d: d, e: true, t: true, b: true, g: simdi });
                 olayEkle(k, [simdi, 'r', raf - top]);
             }
+            kesinlestir(k, D.pm && D.pm[u.ad], oneri, ayar, u.ad);
             budama(k, simdi);
             fazlaYenile(k, oneri, ayar);
         });
@@ -497,6 +604,7 @@
             if (!k) {
                 // Defterde yok (bildirim bugün hiç çalışmadı): panelden tahmin, raf kadarına indir
                 k = ilkKayit({ pisenHam: u.pisenHam != null ? u.pisenHam : topla(u.pisen), oneri: oneri }, simdi, ayar, u.ad);
+                kesinlestir(k, D.pm && D.pm[u.ad], oneri, ayar, u.ad);
                 var topK = k.p.reduce(function (t, x) { return t + x.k; }, 0);
                 if (raf < topK) fifoDus(k, topK - raf);
             }
@@ -518,7 +626,7 @@
                 else if (!yaklasan || b < yaklasan.bitis) yaklasan = { z: x.z, adet: x.k, bitis: b };
             });
             s.partiler = k.p.filter(function (x) { return x.k > 0; }).map(function (x) {
-                return { z: x.z, adet: x.k, ilk: x.a, bitis: bitis(x, satis, ayar, tb), ek: !!x.e, fazla: !!x.f, tahmini: !!x.t };
+                return { z: x.z, adet: x.k, ilk: x.a, bitis: bitis(x, satis, ayar, tb), ek: !!x.e, fazla: !!x.f, tahmini: !!x.t, kesin: !!x.m };
             });
             s.yaklasan = yaklasan;
             if (dolan.length) {
@@ -546,7 +654,7 @@
                 });
                 tablodaki.push(parca.length);
                 parca.push(s.cikisPartileri.map(function (g) {
-                    return (g.tahmini ? '~' : '') + saatEki(g.z) + ' pişen ' + g.pisen + ' adet: ' +
+                    return (g.tahmini ? 'Saati okunmayan ' : saatEki(g.z) + ' pişen ') + g.pisen + ' adet: ' +
                         (g.satilan ? g.satilan + ' satıldı, ' : 'hiç satılmadı, ') + g.kalan + ' atık';
                 }).join('; ') + '.');
                 var sd = dolan.reduce(function (m, x) { return Math.max(m, x.d); }, -1);
@@ -715,15 +823,15 @@
 
     /**
      * "Pişirme ve Satış Saatleri" penceresi: ürünün bugünkü olayları, saat sırasıyla.
-     * { bas: kaydın başladığı an, liste: [{ z, zSon, tur: pisir|satis|atik|raf, adet, dilim, ek, fazla, tahmini }] }
+     * { bas: kaydın başladığı an, liste: [{ z, zSon, tur: pisir|satis|atik|raf, adet, dilim, ek, fazla, tahmini, kesin }], pm }
      */
     function olaylar(defter, ad) {
         var k = defter && defter.u && defter.u[ad];
-        if (!k || !Array.isArray(k.ol)) return { bas: 0, liste: [], hareket: false };
+        if (!k || !Array.isArray(k.ol)) return { bas: 0, liste: [], hareket: false, pm: false };
         // Ürün Hareketleri okunduysa satışlar oradan (kesin saat); okunan andan sonrası raf düşüşünden
         var hs = sayi(defter.shSon);
         var liste = k.ol.filter(function (o) { return sayi(o[2]) > 0 && !(hs && o[1] === 's' && o[0] <= hs); }).map(function (o) {
-            if (o[1] === 'p') return { z: o[0], tur: 'pisir', adet: o[2], dilim: o[3], ek: sayi(o[4]), fazla: sayi(o[5]), tahmini: !!o[6] };
+            if (o[1] === 'p') return { z: o[0], tur: 'pisir', adet: o[2], dilim: o[3], ek: sayi(o[4]), fazla: sayi(o[5]), tahmini: !!o[6], kesin: !!o[7] };
             if (o[1] === 's') return { z: o[0], zSon: o[3] || o[0], tur: 'satis', adet: o[2], tahmini: !!o[4] };
             return { z: o[0], tur: o[1] === 'a' ? 'atik' : 'raf', adet: o[2] };
         });
@@ -739,14 +847,15 @@
             });
             liste.sort(function (a, b) { return a.z - b.z; });
         }
-        return { bas: sayi(k.olBas), liste: liste, hareket: !!hs };
+        // pm: pişirme saatleri Ürün Hareketleri'nden okunuyor (kesin olmayan satırın saati gösterilmez)
+        return { bas: sayi(k.olBas), liste: liste, hareket: !!hs, pm: !!sayi(defter.pmSon) };
     }
 
     var FirinMotor = {
         DILIM: DILIM, OMUR_DK: OMUR_DK, VARSAYILAN: VARSAYILAN, SECENEK: SECENEK, PROGRAMLAR: PROGRAMLAR, omurYazi: omurYazi, saatEki: saatEki,
         temiz: temiz, program: program, gozlem: gozlem, cikislar: cikislar, plan: plan, ozet: ozet,
         yeniDefter: yeniDefter, gun: gun, dakika: dakika, dilimNo: dilimNo, saatYazi: saatYazi, dkYazi: dkYazi, bitis: bitis,
-        dilimKisa: dilimKisa, olaylar: olaylar, satislar: satislar
+        dilimKisa: dilimKisa, olaylar: olaylar, satislar: satislar, pisirmeler: pisirmeler, saatBekliyor: saatBekliyor
     };
     kok.FirinMotor = FirinMotor;
     if (typeof module !== 'undefined' && module.exports) module.exports = FirinMotor;

@@ -1354,11 +1354,13 @@
         return firinCikisSuruyor;
     }
 
-    /* Fırın satış saatleri (moduller/firin-uyari.js, Pişirme ve Satış Saatleri penceresi):
-       depo panelinin Ürün Hareketleri isteği (POST /stock-movement-logs/filter), yalnız
-       "PickingBasketDeliver" (toplama sepeti teslimi) ve yalnız fırın ürünleri. Kullanıcı açıkça
-       istedi (8 Ara 2026). Bildirim 5 dakikada bir, yalnız son okunan andan bu yana olanı sorar.
-       Sayfalar arası 2 sn, en çok 10 sayfa. Kişi adı okunmaz; ürün, saat ve adet döner. */
+    /* Fırın satış ve pişirme saatleri (moduller/firin-uyari.js, Pişirme ve Satış Saatleri penceresi):
+       depo panelinin Ürün Hareketleri isteği (POST /stock-movement-logs/filter), yalnız fırın ürünleri ve
+       iki açıklama: "FromFrozenToPicking" (Donuk > Toplama, Ürün Isıtma: pişirme anı) ve
+       "PickingBasketDeliver" (toplama sepeti teslimi: satış). Panel, Açıklama süzgecinde ikisi seçilince
+       aynı gövdeyi gönderir. Kullanıcı açıkça istedi (8 ve 9 Ara 2026). Bildirim 5 dakikada bir (saati
+       bekleyen pişirme varsa dakikada bir), yalnız son okunan andan bu yana olanı sorar. Sayfalar arası
+       2 sn, en çok 10 sayfa. Kişi adı okunmaz; ürün, saat, adet ve hareket kimliği döner. */
     var FIRIN_SATIS_SAYFA_MS = 2000;
     var firinSatisSuruyor = null;
 
@@ -1369,17 +1371,18 @@
         if (!jetonVarMi() || !asilFetch) return Promise.resolve({ ok: false, sebep: 'oturum' });
         var urunler = (Array.isArray(idler) ? idler : []).map(function (i) { return String(i).toLowerCase(); })
             .filter(function (i, n, a) { return /^[a-f0-9]{24}$/.test(i) && a.indexOf(i) === n; }).slice(0, 100);
-        if (!urunler.length) return Promise.resolve({ ok: true, satislar: [], son: 0 });
+        if (!urunler.length) return Promise.resolve({ ok: true, satislar: [], pisirmeler: [], son: 0 });
         var simdi = new Date();
         var gunBas = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate()).getTime();
         var bas = Math.min(simdi.getTime(), Math.max(gunBas, Number(basMs) || gunBas));
         var govde = JSON.stringify({ startDate: new Date(bas).toISOString(), endDate: simdi.toISOString(), warehouses: [depo],
-            products: urunler, descriptions: ['PickingBasketDeliver'] });
+            descriptions: ['FromFrozenToPicking', 'PickingBasketDeliver'], products: urunler });
         var basliklar = {};
         Object.keys(panelBasliklari).forEach(function (k) { basliklar[k] = panelBasliklari[k]; });
         basliklar['content-type'] = 'application/json';
         var LIMIT = 100;
         var satislar = [];
+        var pisirmeler = [];
         function devam(offset) {
             return asilFetch(TEMEL + '/stock-movement-logs/filter?offset=' + offset + '&limit=' + LIMIT, {
                 method: 'POST', headers: basliklar, body: govde, credentials: 'include'
@@ -1395,12 +1398,17 @@
                     var id = String(p.id || p._id || '').toLowerCase();
                     var z = Date.parse(x && x.createdAt);
                     var q = Math.abs(Number(x && x.quantity) || 0);
-                    if (/^[a-f0-9]{24}$/.test(id) && isFinite(z) && q > 0) satislar.push({ id: id, z: z, q: q });
+                    if (!/^[a-f0-9]{24}$/.test(id) || !isFinite(z) || q <= 0) return;
+                    var tur = String(x && x.description || '');
+                    var h = String(x && (x.id || x._id) || '').toLowerCase();
+                    // Yalnız iki açıklama soruldu: pişirme olmayan satış
+                    if (tur === 'FromFrozenToPicking') pisirmeler.push({ id: id, z: z, q: q, h: /^[a-f0-9]{24}$/.test(h) ? h : '' });
+                    else satislar.push({ id: id, z: z, q: q });
                 });
                 if (k && k.hasNext && liste.length && offset + LIMIT < 1000) {
                     return new Promise(function (coz) { setTimeout(coz, FIRIN_SATIS_SAYFA_MS); }).then(function () { return devam(offset + LIMIT); });
                 }
-                return { ok: true, satislar: satislar, son: simdi.getTime() };
+                return { ok: true, satislar: satislar, pisirmeler: pisirmeler, son: simdi.getTime() };
             });
         }
         firinSatisSuruyor = devam(0)
