@@ -17,10 +17,10 @@
  *      en erken 12:00'de çıkar. 11:35'te çıkılsa 12:00 partisi fırındayken raf boşalır.
  *   3. Satış ilk giren ilk çıkar: raftan düşen adet önce en eski partiden düşer.
  *      Eski parti satılıp bittiyse hatırlatma da kalkar.
- *   4. Öneri tamamlandıktan sonra raf eşiğe inerse ek pişirme: dilim önerisinin
- *      en çok %20'si (ayar), tane tane. Her seferinde önümüzdeki 20 dakikada
- *      satılacak kadar. Fazlası gelecek dilimin öneri kadar pişirmesini atığa
- *      çevirir; o yüzden toptan değil.
+ *   4. Öneri pişti ve raf boşaldıysa tek adet pişirilir (ACİL PİŞİR, bulunurluk).
+ *      Rafta ürün varken ek pişirme istenmez. Raf doluyken öneri üstü pişen,
+ *      öneri × tolerans kadar ek, üstü fazla sayılır (fazlası gelecek dilimin
+ *      öneri kadar pişirmesini atığa çevirir).
  *   5. Kılavuz: dilim içinde hiç satışı olmayan ürün dilim sonunda atığa çıkılır
  *      (ayar, varsayılan açık). Ömrün dolmasını beklemez.
  *
@@ -33,6 +33,9 @@
  *   pm: { [ürün adı]: [[z, adet, hareket kimliği]] } depo panelinin Ürün Hareketleri'ndeki "Donuk > Toplama"
  *   (FromFrozenToPicking, Ürün Isıtma) kayıtları. Pişirme saati buradan gelir, saniyesiyle; partiler bu
  *   saatlerle baştan kurulur (kesinlestir). pmSon: hareketlerin okunduğu son an.
+ *   sh: { [ürün adı]: [[satış anı, adet, hareket kimliği, toplama anı]] } satış anı siparişin rezervasyonu
+ *   (StockReservation, panelde raf o an düşer), raftan toplama (FromPickingToPickingBasket) doğrular.
+ *   rz: rezervasyonlar [[z, adet, eşleşmemiş adet, kimlik]]. hv: hareket kaydı sürümü.
  * ============================================================================
  */
 (function (kok) {
@@ -48,6 +51,8 @@
     var SATIS_BIRLESTIR_MS = 10 * DK; // bu aralıktaki raf düşüşleri tek satış satırı
     var SATIS_EN_UZUN_MS = 30 * DK;   // birleşen satış satırı en çok bu kadar sürer
     var CIKIS_ESLE_MS = 30 * DK;      // atığa çıkış, bu süre içindeki raf düşüşüyle eşleşir
+    var HAREKET_SURUM = 2;            // 2: satış anı rezervasyon (1.0.13); öncesi teslim saatiydi, gün başından yeniden okunur
+    var REZERV_ESLE_MS = 15 * DK;     // raftan toplama, bu kadar önceki rezervasyonla eşleşir
 
     var VARSAYILAN = { ad: 'eski', s: 2, tolerans: 20, ileri: 20, esik: 1, hazirlik: 20, dilimSonu: true, omur: OMUR_DK };
     var SECENEK = {
@@ -158,7 +163,7 @@
     // Defter
     // ------------------------------------------------------------------
 
-    function yeniDefter(simdi) { return { gun: gun(simdi), son: 0, u: {} }; }
+    function yeniDefter(simdi) { return { gun: gun(simdi), son: 0, u: {}, hv: HAREKET_SURUM }; }
 
     /*
      * Olay kaydı (k.ol): "Pişirme ve Satış Saatleri" penceresi okur. Dizi, depoda az yer tutsun diye.
@@ -262,14 +267,20 @@
         olayEkle(k, [z, 'p', adet, parcalar.length ? parcalar[0].d : ekD, ekN, 0, t ? 1 : 0, m ? 1 : 0]);
     }
 
-    /** z anından önceki raf: olay kaydındaki pişirme ve raf artışı, eksi satış ve atık */
-    function rafOncesi(k, z) {
+    /**
+     * z anından önceki raf: olay kaydındaki pişirme ve raf artışı, eksi satış ve atık.
+     * Ürün Hareketleri okunduysa (hs) o ana kadarki satışlar oradan, rezervasyon saatiyle:
+     * siparişle boşalan rafa pişirilen ürün "raf boşken" sayılır.
+     */
+    function rafOncesi(k, z, sh, hs) {
         var n = 0;
         (k.ol || []).forEach(function (o) {
             if (o[0] >= z) return;
             if (o[1] === 'p' || o[1] === 'r') n += o[2];
-            else if (o[1] === 's' || o[1] === 'a') n -= o[2];
+            else if (o[1] === 'a') n -= o[2];
+            else if (o[1] === 's' && !(hs && o[0] <= hs)) n -= o[2];
         });
+        if (hs) (sh || []).forEach(function (x) { if (x[0] < z) n -= sayi(x[1]); });
         return Math.max(0, n);
     }
 
@@ -279,7 +290,7 @@
      * Ek hakkı: öneri × tolerans, dilimdeki önceki eklerden kalan. Raf pişirmeden
      * önce boşsa tek adet her zaman serbest (bulunurluk). Gerisi fazla.
      */
-    function fazlaYenile(k, oneri, ayar) {
+    function fazlaYenile(k, oneri, ayar, sh, hs) {
         siralaPartiler(k);
         var ekK = [0, 0, 0, 0];
         var zler = [];
@@ -290,7 +301,7 @@
             var d = ilk.d;
             var n = 0, kal = 0, ro = null;
             parca.forEach(function (x) { n += x.a; kal += x.k; if (typeof x.ro === 'number') ro = x.ro; });
-            if (ro === null) ro = rafOncesi(k, z);
+            if (ro === null) ro = rafOncesi(k, z, sh, hs);
             var hak = Math.max(0, ekSiniri(oneri[d], ayar) - ekK[d]);
             var ekN = Math.min(n, Math.max(hak, ro === 0 ? 1 : 0));
             var fN = n - ekN;
@@ -352,11 +363,12 @@
      *   - Kalan adet FIFO gereği en yeni partilerde: önce eskiden satılır, eskiden atığa çıkılır.
      * Hareketler ya da pişen sayısı değişmediyse dokunmaz.
      */
-    function kesinlestir(k, pm, oneri, ayar, ad) {
+    function kesinlestir(k, pm, oneri, ayar, ad, sh, hs) {
         if (!Array.isArray(pm) || !pm.length) return;
         var Sb = 0;
         pm.forEach(function (x) { Sb += sayi(x[1]); });
-        if (k.pmi === pm.length + ':' + Sb + ':' + sayi(k.ph)) return;
+        var imza = function () { return pm.length + ':' + Sb + ':' + sayi(k.ph) + ':' + (hs && sh ? sh.length : 0); };
+        if (k.pmi === imza()) return;
         siralaPartiler(k);
         var kalan = 0;
         k.p.forEach(function (x) { if (!x.b) kalan += x.k; });
@@ -395,7 +407,7 @@
         pm.map(function (x) { return { z: x[0], n: sayi(x[1]), m: true }; }).concat(bek)
             .sort(function (a, b) { return a.z - b.z; })
             .forEach(function (e) {
-                if (e.n > 0) partiAc(k, e.n, e.z, !!e.t, oneri, ayar, false, ad, rafOncesi(k, e.z), !!e.m, e.g);
+                if (e.n > 0) partiAc(k, e.n, e.z, !!e.t, oneri, ayar, false, ad, rafOncesi(k, e.z, sh, hs), !!e.m, e.g);
             });
         siralaPartiler(k);
         for (var r = k.p.length - 1; r >= 0; r--) {
@@ -403,15 +415,68 @@
             k.p[r].k = Math.min(k.p[r].a, kalan);
             kalan -= k.p[r].k;
         }
-        k.pmi = pm.length + ':' + Sb + ':' + sayi(k.ph);
+        k.pmi = imza();
     }
 
     /**
-     * Ürün Hareketleri'nden pişirmeler ("Donuk > Toplama"): gözlemden önce deftere yazılır, parti
-     * saatlerini gözlem kurar. liste: [{ ad, z, n, h: hareket kimliği }], son: okunduğu son an
+     * Ürün Hareketleri (sayfa-koprusu firinSatislari): gözlemden önce deftere yazılır, parti saatlerini
+     * ve satış saatlerini gözlem kurar.
+     *   pisirme: "Donuk > Toplama", pişirme anı.
+     *   rezerv: siparişin rezervasyonu. Satış anı budur: panelde raf o an düşer, personel boşalan rafa
+     *           o an pişirir. Teslim (toplama sepeti) dakikalar sonra, pişirmeden sonra görünür.
+     *   toplama: raftan sepete. Satışı doğrular (iptal edilen rezervasyon satış sayılmaz); en yakın
+     *           önceki eşleşmemiş rezervasyonun saatini alır, yoksa kendi saatini.
+     * h: { pisirme, rezerv, toplama: [{ ad, z, n, h: hareket kimliği }] }, son: okunduğu son an
      */
-    function pisirmeler(defter, liste, son, simdi) {
+    function hareketler(defter, h, son, simdi) {
         var D = defter && defter.gun === gun(simdi) && defter.u ? defter : yeniDefter(simdi);
+        if (D.hv !== HAREKET_SURUM) {
+            // Önceki sürümün satışları teslim saatiyle yazılmıştı; okuyan gün başından yeniden sorar
+            D.hv = HAREKET_SURUM;
+            D.pm = {}; D.sh = {}; D.rz = {}; D.shSon = 0; D.pmSon = 0;
+            Object.keys(D.u).forEach(function (ad) { delete D.u[ad].sh; delete D.u[ad].pmi; });
+        }
+        h = h || {};
+        pisirmeEkle(D, h.pisirme);
+        if (!D.rz) D.rz = {};
+        if (!D.sh) D.sh = {};
+        var kimlik = function (x) { return x && typeof x.h === 'string' ? x.h : ''; };
+        (h.rezerv || []).forEach(function (x) {
+            var z = Number(x && x.z);
+            var n = sayi(x && x.n);
+            if (!x || !x.ad || !z || !n || gun(z) !== D.gun) return;
+            var l = D.rz[x.ad] || (D.rz[x.ad] = []);
+            var hk = kimlik(x);
+            for (var i = 0; i < l.length; i++) if (hk ? l[i][3] === hk : (l[i][0] === z && l[i][1] === n)) return;
+            l.push([z, n, n, hk]);
+            l.sort(function (a, b) { return a[0] - b[0]; });
+            if (l.length > 300) l.splice(0, l.length - 300);
+        });
+        (h.toplama || []).slice().sort(function (a, b) { return Number(a && a.z) - Number(b && b.z); }).forEach(function (x) {
+            var z = Number(x && x.z);
+            var n = sayi(x && x.n);
+            if (!x || !x.ad || !z || !n || gun(z) !== D.gun) return;
+            var l = D.sh[x.ad] || (D.sh[x.ad] = []);
+            var hk = kimlik(x);
+            for (var i = 0; i < l.length; i++) if (hk ? l[i][2] === hk : (l[i][3] === z && l[i][1] === n)) return;
+            var rl = D.rz[x.ad] || [];
+            var zs = z;
+            for (var j = rl.length - 1; j >= 0; j--) {
+                if (rl[j][0] > z || rl[j][2] <= 0) continue;
+                if (z - rl[j][0] <= REZERV_ESLE_MS) { zs = rl[j][0]; rl[j][2] = Math.max(0, rl[j][2] - n); }
+                break;
+            }
+            l.push([zs, n, hk, z]);
+            if (l.length > 400) l.splice(0, l.length - 400);
+        });
+        if (Number(son) > 0 && gun(Number(son)) === D.gun) {
+            D.pmSon = Math.max(sayi(D.pmSon), Number(son));
+            D.shSon = Math.max(sayi(D.shSon), Number(son));
+        }
+        return D;
+    }
+
+    function pisirmeEkle(D, liste) {
         if (!D.pm) D.pm = {};
         (liste || []).forEach(function (x) {
             var z = Number(x && x.z);
@@ -424,8 +489,6 @@
             l.sort(function (a, b) { return a[0] - b[0]; });
             if (l.length > 200) l.splice(0, l.length - 200);
         });
-        if (Number(son) > 0 && gun(Number(son)) === D.gun) D.pmSon = Math.max(sayi(D.pmSon), Number(son));
-        return D;
     }
 
     /** Saati okunmayı bekleyen parti var mı (hareketler dakikada bir sorulur; görüldükten 10 dk sonra bırakılır) */
@@ -504,9 +567,10 @@
                 k.p.push({ z: simdi, a: raf - top, k: raf - top, d: d, e: true, t: true, b: true, g: simdi });
                 olayEkle(k, [simdi, 'r', raf - top]);
             }
-            kesinlestir(k, D.pm && D.pm[u.ad], oneri, ayar, u.ad);
+            var sh = D.sh && D.sh[u.ad], hs = sayi(D.shSon);
+            kesinlestir(k, D.pm && D.pm[u.ad], oneri, ayar, u.ad, sh, hs);
             budama(k, simdi);
-            fazlaYenile(k, oneri, ayar);
+            fazlaYenile(k, oneri, ayar, sh, hs);
         });
         D.son = simdi;
         return D;
@@ -537,27 +601,6 @@
             if (kalan > 0) k.cb = [zc, kalan + (k.cb ? k.cb[1] : 0)];
             if (n > 0) olayEkle(k, [zc, 'a', n]);
         });
-        return D;
-    }
-
-    /**
-     * Depo panelinin Ürün Hareketleri'nden satışlar (toplama sepeti teslimi): gerçek satış saatleri.
-     * Okunduğu andan (D.shSon) öncesinde raf düşüşünden çıkarılan satış kaydı gösterilmez.
-     * liste: [{ ad, z, n }], son: hareketlerin okunduğu son an
-     */
-    function satislar(defter, liste, son, simdi) {
-        var D = defter && defter.gun === gun(simdi) && defter.u ? defter : yeniDefter(simdi);
-        (liste || []).forEach(function (x) {
-            var k = x && D.u[x.ad];
-            var z = Number(x && x.z);
-            var n = sayi(x && x.n);
-            if (!k || !z || !n || gun(z) !== D.gun) return;
-            if (!k.sh) k.sh = [];
-            for (var i = 0; i < k.sh.length; i++) if (k.sh[i][0] === z && k.sh[i][1] === n) return;
-            k.sh.push([z, n]);
-            if (k.sh.length > 400) k.sh = k.sh.slice(k.sh.length - 400);
-        });
-        if (Number(son) > 0 && gun(Number(son)) === D.gun) D.shSon = Math.max(sayi(D.shSon), Number(son));
         return D;
     }
 
@@ -604,7 +647,7 @@
             if (!k) {
                 // Defterde yok (bildirim bugün hiç çalışmadı): panelden tahmin, raf kadarına indir
                 k = ilkKayit({ pisenHam: u.pisenHam != null ? u.pisenHam : topla(u.pisen), oneri: oneri }, simdi, ayar, u.ad);
-                kesinlestir(k, D.pm && D.pm[u.ad], oneri, ayar, u.ad);
+                kesinlestir(k, D.pm && D.pm[u.ad], oneri, ayar, u.ad, D.sh && D.sh[u.ad], sayi(D.shSon));
                 var topK = k.p.reduce(function (t, x) { return t + x.k; }, 0);
                 if (raf < topK) fifoDus(k, topK - raf);
             }
@@ -725,29 +768,17 @@
                         ? dilimKisa(i) + ' için ' + s.pisir + ' adet pişir (öneri ' + oneri[i] + (k.at[i] ? ', pişen ' + k.at[i] : '') + krediYazi(i) + ').'
                         : dilimKisa(i) + ' önerisi ' + oneri[i] + (k.at[i] ? ', pişen ' + k.at[i] : '') + krediYazi(i) + '.');
                     if (eksik > donuk) parca.push(donuk ? 'Donuk yetmiyor (' + donuk + ').' : 'Donukta ürün yok.');
-                } else if (oneri[i] > 0 && taze <= ayar.esik && dk < EK_SON_DK && !fazlaRaf) {
-                    var sinir = ekSiniri(oneri[i], ayar);
-                    var hak = Math.max(0, sinir - k.ek[i]);
-                    var rafCumle = taze ? 'Rafta ' + taze + ' kaldı.' : s.cikar ? 'Atıktan sonra raf boş kalır.' : 'Raf bitti.';
-                    if (donuk > 0 && (hak > 0 || taze === 0)) {
+                } else if (oneri[i] > 0 && taze === 0 && dk < EK_SON_DK) {
+                    // Öneri pişti, raf boş: bulunurluk için tek adet (ACİL PİŞİR). Rafta ürün varken ek istenmez.
+                    var rafCumle = s.cikar ? 'Atıktan sonra raf boş kalır.' : 'Raf bitti.';
+                    s.dilim = i;
+                    if (donuk > 0) {
                         s.tur = 'ek';
-                        s.dilim = i;
                         s.sadeceOneri = raf > 0;
-                        if (hak > 0) {
-                            var gecen = Math.max(30, dk - DILIM[i].bas * 60);
-                            var hiz = satis[i] > 0 ? satis[i] / gecen : oneri[i] / 240;
-                            var bekl = Math.round(hiz * ayar.ileri);
-                            s.pisir = Math.max(1, Math.min(hak, donuk, bekl - taze));
-                            parca.push(rafCumle + ' Ek pişirme ' + k.ek[i] + '/' + sinir + ', önümüzdeki ' + ayar.ileri +
-                                ' dk için. Tane tane ekle, toplu pişirme yapma.');
-                        } else {
-                            // Ek sınırı doldu ama raf boş: bulunurluk için tek adet
-                            s.pisir = 1;
-                            parca.push(rafCumle + ' Ek sınırı doldu (' + k.ek[i] + '/' + sinir + '), raf boş kalmasın diye tek adet pişir.');
-                        }
-                    } else if (taze === 0) {
+                        s.pisir = 1;
+                        parca.push(rafCumle + ' ' + dilimKisa(i) + ' önerisi pişti (' + oneri[i] + '), raf boş kalmasın diye tek adet pişir.');
+                    } else {
                         s.tur = 'sinir';
-                        s.dilim = i;
                         parca.push(s.cikar ? 'Atıktan sonra raf boş kalır, donuk da yok.' : 'Raf bitti, donuk da yok.');
                     }
                 }
@@ -828,7 +859,7 @@
     function olaylar(defter, ad) {
         var k = defter && defter.u && defter.u[ad];
         if (!k || !Array.isArray(k.ol)) return { bas: 0, liste: [], hareket: false, pm: false };
-        // Ürün Hareketleri okunduysa satışlar oradan (kesin saat); okunan andan sonrası raf düşüşünden
+        // Ürün Hareketleri okunduysa satışlar oradan (rezervasyon saati); okunan andan sonrası raf düşüşünden
         var hs = sayi(defter.shSon);
         var liste = k.ol.filter(function (o) { return sayi(o[2]) > 0 && !(hs && o[1] === 's' && o[0] <= hs); }).map(function (o) {
             if (o[1] === 'p') return { z: o[0], tur: 'pisir', adet: o[2], dilim: o[3], ek: sayi(o[4]), fazla: sayi(o[5]), tahmini: !!o[6], kesin: !!o[7] };
@@ -836,7 +867,7 @@
             return { z: o[0], tur: o[1] === 'a' ? 'atik' : 'raf', adet: o[2] };
         });
         if (hs) {
-            var sh = (k.sh || []).slice().sort(function (a, b) { return a[0] - b[0]; });
+            var sh = ((defter.sh && defter.sh[ad]) || []).slice().sort(function (a, b) { return a[0] - b[0]; });
             var g = null;
             // Satır, arasına pişirme ya da atık giren satışları birleştirmez
             var araOlay = liste.filter(function (o) { return o.tur !== 'satis'; }).map(function (o) { return o.z; });
@@ -855,7 +886,7 @@
         DILIM: DILIM, OMUR_DK: OMUR_DK, VARSAYILAN: VARSAYILAN, SECENEK: SECENEK, PROGRAMLAR: PROGRAMLAR, omurYazi: omurYazi, saatEki: saatEki,
         temiz: temiz, program: program, gozlem: gozlem, cikislar: cikislar, plan: plan, ozet: ozet,
         yeniDefter: yeniDefter, gun: gun, dakika: dakika, dilimNo: dilimNo, saatYazi: saatYazi, dkYazi: dkYazi, bitis: bitis,
-        dilimKisa: dilimKisa, olaylar: olaylar, satislar: satislar, pisirmeler: pisirmeler, saatBekliyor: saatBekliyor
+        dilimKisa: dilimKisa, olaylar: olaylar, hareketler: hareketler, saatBekliyor: saatBekliyor, HAREKET_SURUM: HAREKET_SURUM
     };
     kok.FirinMotor = FirinMotor;
     if (typeof module !== 'undefined' && module.exports) module.exports = FirinMotor;

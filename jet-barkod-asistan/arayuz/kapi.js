@@ -285,15 +285,14 @@
             if (fTur) fTur.hidden = !yeni;
             if (dilimSonu) dilimSonu.checked = y.dilimSonu !== false;
             document.getElementById('yontemAciklama').textContent = yeni
-                ? 'Öneri kadar, dilimden önce pişir. Pişen ' + omurYazi(y.omur) + ' sonra atığa çıkılır, en erken dilimi bitince. Raf eşiğe inince sınır kadar, tane tane ek pişirme.'
+                ? 'Öneri kadar, dilimden önce pişir. Pişen ' + omurYazi(y.omur) + ' sonra atığa çıkılır, en erken dilimi bitince. Öneri pişti ve raf boşaldıysa tek adet acil pişirme; rafta ürün varken ek istenmez.'
                 : 'Pişirme panelinin acil ve kritik satırları. Bugünkü davranış.';
             var ek = document.getElementById('yontemEkAciklama');
             if (ek) ek.textContent = Number(y.tolerans) === 0
-                ? 'Ek pişirme kapalı: dilim önerisinden fazlası istenmez.'
-                : 'Öneri tamamlandıktan sonra raf ' + (Number(y.esik) === 0 ? 'bitince' : y.esik + ' adede inince') + ', önerinin en çok %' + y.tolerans +
-                  '\'i kadar. Her seferinde önümüzdeki ' + y.ileri + ' dakikada satılacak kadar.';
+                ? 'Raf doluyken öneri üstü her pişirme FAZLA sayılır. Raf boşken pişen tek adet sayılmaz.'
+                : 'Raf doluyken öneri üstü pişirme önerinin %' + y.tolerans + '\'ine kadar ek, üstü FAZLA sayılır. Raf boşken pişen tek adet sayılmaz.';
             var ozet = document.getElementById('yontemOzet');
-            if (ozet) ozet.textContent = yeni ? 'Yeni · ' + omurYazi(y.omur) + ', ek %' + y.tolerans : 'Eski yöntem';
+            if (ozet) ozet.textContent = yeni ? 'Yeni · ' + omurYazi(y.omur) + ', fazla sınırı %' + y.tolerans : 'Eski yöntem';
         };
         chrome.storage.local.get('jbaFirinYontem', function (r) {
             var k = (r && r.jbaFirinYontem) || {};

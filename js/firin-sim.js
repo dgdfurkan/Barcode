@@ -97,24 +97,22 @@
     ];
     /* Satış karakteri: talep = öneri × çarpan (± sapma) */
     var KARAKTER = [
-        { id: 'denk', ad: 'önerisi kadar satıyor', carp: [1, 1, 1, 1], sap: 0.15, bek: 'Az atık, ek pişirme nadir' },
+        { id: 'denk', ad: 'önerisi kadar satıyor', carp: [1, 1, 1, 1], sap: 0.15, bek: 'Az atık, acil pişirme nadir' },
         { id: 'az', ad: 'az satıyor', carp: [0.45, 0.45, 0.45, 0.45], sap: 0.2, bek: 'Süresi dolunca ATIĞA ÇIK' },
-        { id: 'cok', ad: 'çok satıyor', carp: [1.35, 1.35, 1.35, 1.35], sap: 0.15, bek: 'EK PİŞİR, sınır dolunca satış kaçar' },
-        { id: 'ogle', ad: 'öğlen patlıyor', carp: [0.8, 1.7, 0.9, 0.7], sap: 0.15, bek: '12-16 diliminde EK PİŞİR' },
-        { id: 'aksam', ad: 'akşam patlıyor', carp: [0.7, 0.8, 1.5, 1.6], sap: 0.15, bek: 'Sabah partisinden atık, akşam EK PİŞİR' }
+        { id: 'cok', ad: 'çok satıyor', carp: [1.35, 1.35, 1.35, 1.35], sap: 0.15, bek: 'Raf boşaldıkça ACİL PİŞİR, tane tane' },
+        { id: 'ogle', ad: 'öğlen patlıyor', carp: [0.8, 1.7, 0.9, 0.7], sap: 0.15, bek: '12-16 diliminde raf boşalınca ACİL PİŞİR' },
+        { id: 'aksam', ad: 'akşam patlıyor', carp: [0.7, 0.8, 1.5, 1.6], sap: 0.15, bek: 'Sabah partisinden atık, akşam ACİL PİŞİR' }
     ];
     var KURGU_OLAY = [
-        { tur: 'sat', ad: 'toplu satış', notlar: ['Toplu sipariş', 'Okul servisi', 'Ofis kahvaltısı', 'Maç öncesi yoğunluk'], bek: 'Raf düşer; boşalırsa ACİL ya da EK PİŞİR' },
+        { tur: 'sat', ad: 'toplu satış', notlar: ['Toplu sipariş', 'Okul servisi', 'Ofis kahvaltısı', 'Maç öncesi yoğunluk'], bek: 'Raf düşer; boşalırsa ACİL PİŞİR' },
         { tur: 'pisir', ad: 'fazla pişirme', notlar: ['Personel fazladan pişirdi', 'Erken pişirildi'], bek: 'Satılmayan kısmı süresi dolunca ATIĞA ÇIK' },
-        { tur: 'cikar', ad: 'atığa çıkış', notlar: ['Tepside yandı', 'Yere düştü', 'Ezilmiş paket'], bek: 'Raf azalır; gerekirse EK PİŞİR' }
+        { tur: 'cikar', ad: 'atığa çıkış', notlar: ['Tepside yandı', 'Yere düştü', 'Ezilmiş paket'], bek: 'Raf azalır; boşalırsa ACİL PİŞİR' }
     ];
 
     var AYAR_GRUP = [
         { alan: 'omur', baslik: 'Atık Süresi', secenek: [[240, '4 saat'], [270, '4,5 saat'], [300, '5 saat']] },
         { alan: 'hazirlik', baslik: 'Dilim Hazırlığı', secenek: [[10, '10 dk önce'], [20, '20 dk önce'], [30, '30 dk önce']] },
-        { alan: 'tolerans', baslik: 'Ek Pişirme Sınırı', secenek: [[0, 'Yok'], [10, '%10'], [20, '%20'], [30, '%30']] },
-        { alan: 'esik', baslik: 'Ek Pişirme Ne Zaman', secenek: [[0, 'Bitince'], [1, '1 kalınca'], [2, '2 kalınca']] },
-        { alan: 'ileri', baslik: 'Ek Pişirme Ne Kadar', secenek: [[15, '15 dk satışı'], [20, '20 dk satışı'], [30, '30 dk satışı']] }
+        { alan: 'tolerans', baslik: 'Fazla Sayılma Sınırı', secenek: [[0, 'Yok'], [10, '%10'], [20, '%20'], [30, '%30']] }
     ];
 
     var IKON = {
@@ -423,10 +421,7 @@
     function pisirNedeni(r) {
         if (r.tur === 'hazirlik') return M.dkYazi(M.DILIM[r.dilim].bas * 60) + ' dilimi hazırlığı';
         if (r.tur === 'dilim') return 'Dilim önerisi eksikti';
-        if (r.tur === 'ek') {
-            var sinir = Math.ceil(r.oneri * d.ayar.tolerans / 100);
-            return 'Ek pişirme ' + ((r.ekler ? r.ekler[r.dilim] : 0) + r.pisir) + '/' + sinir;
-        }
+        if (r.tur === 'ek') return 'Öneri pişti, raf boş: tek adet';
         return 'Asistan önerisi';
     }
 
@@ -899,7 +894,7 @@
                     kural(IKON.saat, 'Dilimden Önce Pişir', 'Öneri dilim başlamadan fırında') +
                     kural(IKON.kum, '<span id="fsKural2"></span>', 'En erken dilimi bitince çıkar') +
                     kural(IKON.fifo, 'Önce Eski Satılır', 'Satış en eski partiden düşer') +
-                    kural(IKON.ekle, 'Az Kalınca Ekle', '', 'fsKural4') +
+                    kural(IKON.ekle, 'Raf Boşsa Tek Adet', '', 'fsKural4') +
                 '</ul>' +
             '</section>' +
 
@@ -969,9 +964,7 @@
         el('fsSatis').innerHTML = hapGrubu('satis', 'Satışlar', [['talep', 'Talepten'], ['elle', 'Yalnız Elle']], d.satisKaynak);
         el('fsOlayFiltre').innerHTML = hapGrubu('olayFiltre', 'Olay süzgeci', [['hepsi', 'Hepsi'], ['satissiz', 'Satış Hariç'], ['benim', 'Benim']], d.olayFiltre);
         el('fsKural2').textContent = M.omurYazi(d.ayar.omur).replace(' saat', ' Saatte Atık');
-        el('fsKural4').textContent = d.ayar.tolerans
-            ? (d.ayar.esik ? 'Raf ' + d.ayar.esik + ' kalınca' : 'Raf bitince') + ', en çok %' + d.ayar.tolerans
-            : 'Ek pişirme kapalı';
+        el('fsKural4').textContent = 'Öneri pişti, raf bitti: acil pişir';
     }
 
     function kurguCiz() {
@@ -1197,8 +1190,8 @@
         if (r.cikar > 0) p.push(String(r.cikisNeden || ilkCumle(r.sebep)).replace(/\.$/, ''));
         if (r.tur === 'hazirlik') p.push(M.dkYazi(M.DILIM[r.dilim].bas * 60) + ' dilimi' + (BAS + d.W.m >= r.koyma ? ', hemen fırına' : ', fırına ' + M.dkYazi(r.koyma)));
         else if (r.tur === 'dilim') p.push('Dilim önerisi eksik');
-        else if (r.tur === 'ek') p.push((r.raf ? 'Rafta ' + r.raf : 'Raf bitti') + ', ek ' + ((r.ekler ? r.ekler[r.dilim] : 0) + r.pisir) + '/' + Math.ceil(r.oneri * d.ayar.tolerans / 100));
-        else if (r.tur === 'sinir') p.push(r.donuk ? 'Ek pişirme sınırı doldu' : 'Donuk da bitti');
+        else if (r.tur === 'ek') p.push('Öneri pişti, raf bitti, tek adet');
+        else if (r.tur === 'sinir') p.push('Raf boş, donuk da yok');
         else if (r.tur === 'fazla') p.push(String(r.fazlaCumle || 'Fazla pişirildi').replace(/\.$/, ''), 'ekleme yapma');
         if (r.donukYok) p.push('Donukta yok');
         else if (r.pisir > 0 && r.program && r.program.p) p.push(r.program.p + ', ' + r.program.dk + ' dk');
@@ -1211,7 +1204,7 @@
         var p = [];
         if (u.c) p.push(String(u.cikisNeden || ilkCumle(u.sebep)).replace(/\.$/, ''));
         if (u.p) p.push(u.tur === 'hazirlik' && u.dilim >= 0 ? M.dkYazi(M.DILIM[u.dilim].bas * 60) + ' dilimi hazırlığı'
-            : u.tur === 'ek' ? 'Ek pişirme' : u.tur === 'dilim' ? 'Dilim önerisi eksikti' : 'Asistan önerisi');
+            : u.tur === 'ek' ? 'Raf boşken tek adet' : u.tur === 'dilim' ? 'Dilim önerisi eksikti' : 'Asistan önerisi');
         return p.join(' · ');
     }
 

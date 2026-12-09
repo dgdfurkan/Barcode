@@ -58,7 +58,7 @@
       <section class="bolum" id="bolum-firin" role="tabpanel" data-bolum="firin" hidden>
         <header class="bolum__bas"><h2>Fırın</h2><p>Pişirme önerileri, bildirim kartı ve pişirme paneli bu ayarlara göre çalışır.</p></header>
         <div class="kart" id="katYontem">
-          <div class="kart__bas"><h3>Pişirme Yöntemi</h3><p>Eski: panelin acil satırları. Yeni: öneri kadar pişir, süresi dolunca atığa çık, gerekirse tane tane ek pişir.</p></div>
+          <div class="kart__bas"><h3>Pişirme Yöntemi</h3><p>Eski: panelin acil satırları. Yeni: öneri kadar pişir, süresi dolunca atığa çık, raf boşalırsa tek adet pişir.</p></div>
           <div class="kart__govde">
       <div class="secim" role="radiogroup" aria-label="Pişirme yöntemi" data-yontem="ad">
         <button type="button" role="radio" data-deger="eski" aria-checked="true">Eski</button>
@@ -80,23 +80,12 @@
           <button type="button" role="radio" data-deger="300" aria-checked="false">5 saat</button>
         </div>
         <p class="ayar__ozet">Pişen ürün bu süre dolunca atığa çıkılır, ama dilimi bitmeden asla: 07:35'te 08:00 dilimi için pişen en erken 12:00'de çıkar. Böylece yeni dilimin partisi rafa girmeden raf boşalmaz.</p>
-        <p class="ses-baslik">Ek Pişirme Sınırı</p>
-        <div class="secim" role="radiogroup" aria-label="Ek pişirme sınırı" data-yontem="tolerans">
+        <p class="ses-baslik">Fazla Sayılma Sınırı</p>
+        <div class="secim" role="radiogroup" aria-label="Fazla sayılma sınırı" data-yontem="tolerans">
           <button type="button" role="radio" data-deger="0" aria-checked="false">Yok</button>
           <button type="button" role="radio" data-deger="10" aria-checked="false">%10</button>
           <button type="button" role="radio" data-deger="20" aria-checked="true">%20</button>
           <button type="button" role="radio" data-deger="30" aria-checked="false">%30</button>
-        </div>
-        <p class="ses-baslik">Ek Pişirme Ne Zaman, Ne Kadar</p>
-        <div class="secim" role="radiogroup" aria-label="Rafta kaç kalınca ek pişir" data-yontem="esik">
-          <button type="button" role="radio" data-deger="0" aria-checked="false">Bitince</button>
-          <button type="button" role="radio" data-deger="1" aria-checked="true">1 kalınca</button>
-          <button type="button" role="radio" data-deger="2" aria-checked="false">2 kalınca</button>
-        </div>
-        <div class="secim" role="radiogroup" aria-label="Ek pişirme miktarı" data-yontem="ileri">
-          <button type="button" role="radio" data-deger="15" aria-checked="false">15 dk satışı</button>
-          <button type="button" role="radio" data-deger="20" aria-checked="true">20 dk satışı</button>
-          <button type="button" role="radio" data-deger="30" aria-checked="false">30 dk satışı</button>
         </div>
         <p class="ayar__ozet" id="yontemEkAciklama"></p>
         <label class="secenek"><input type="checkbox" id="yontemDilimSonu" checked><span>Dilimde hiç satılmadıysa dilim sonunda çıkar</span></label>
@@ -124,13 +113,12 @@
             <div class="kat__secenekler" id="firinTurler" hidden>
               <p class="ses-baslik">Bildirilecek Uyarılar</p>
               <label class="secenek"><input type="checkbox" data-tur="cikis" checked><span>Atığa çık</span></label>
-              <label class="secenek"><input type="checkbox" data-tur="ek" checked><span>Ek pişir</span></label>
               <label class="secenek"><input type="checkbox" data-tur="fazla" checked><span>Ekleme yapma (fazla pişirme)</span></label>
               <label class="secenek"><input type="checkbox" data-tur="hazirlik" checked><span>Dilim hazırlığı</span></label>
               <label class="secenek"><input type="checkbox" data-tur="oneri" checked><span>Öneri eksiği (rafta ürün varken)</span></label>
               <label class="secenek"><input type="checkbox" data-tur="sinir" checked><span>Raf boş, donuk da yok</span></label>
               <label class="secenek"><input type="checkbox" data-tur="ekmek" checked><span>Taze ekmek azaldı</span></label>
-              <p class="ayar__ozet">ACİL PİŞİR (raf boş, pişirme gerekiyor) her zaman gelir. Kapattığın uyarı sağ üstteki kartta çıkmaz; fırın sayfasındaki pişirme panelinde yine görünür. Çıkış ve pişirme aynı karttaysa ikisinden biri açıksa kart gelir.</p>
+              <p class="ayar__ozet">ACİL PİŞİR (raf boş, pişirme gerekiyor; öneri pişmişse tek adet) her zaman gelir. Kapattığın uyarı sağ üstteki kartta çıkmaz; fırın sayfasındaki pişirme panelinde yine görünür. Çıkış ve pişirme aynı karttaysa ikisinden biri açıksa kart gelir.</p>
             </div>
             <div class="satir satir--durum">
               <p class="ayar__durum" id="firinDurum">Henüz kontrol yapılmadı.</p>

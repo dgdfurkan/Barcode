@@ -641,7 +641,7 @@
             : u.seviye === 'sinir' ? 'Raf Boş'
             : u.donukYok ? 'Donukta Stok Yok'
             : u.ekmek && !pis ? sayi(u.raf) + ' Adet Kaldı'
-            : '<b class="e-pis">' + pis + (u.tur === 'ek' ? ' Adet Ek Pişir' : ' Adet Pişir') + '</b>';
+            : '<b class="e-pis">' + pis + ' Adet Pişir</b>';
         var etiket = cift ? '<span class="etiket"><i class="m">ÇIKAR</i><i class="p">PİŞİR</i></span>'
             : '<span class="etiket"><i>' + kacir(ETIKET[u.seviye] || 'PİŞİRME GEREKLİ') + '</i></span>';
         var fazla = u.seviye === 'fazla';
@@ -1214,7 +1214,7 @@
         });
     }
 
-    /* Satış ve pişirme saatleri: depo panelinin Ürün Hareketleri'nden toplama sepeti teslimleri ve
+    /* Satış ve pişirme saatleri: depo panelinin Ürün Hareketleri'nden rezervasyon, raftan toplama ve
        "Donuk > Toplama" (pişirme) kayıtları (sayfa köprüsü, JB_FIRIN_SATIS_SOR). 5 dakikada bir, saati
        okunmayı bekleyen pişirme varsa dakikada bir; yalnız son okunan andan bu yana olan, 2 dk örtüşme
        geç düşen kaydı kaçırmasın diye, aynı kayıt motor tarafında ayıklanır. */
@@ -1241,7 +1241,7 @@
                 coz(v);
             }
             window.addEventListener('message', dinle);
-            setTimeout(function () { bitir({ ok: false, sebep: 'zaman aşımı' }); }, 40000);
+            setTimeout(function () { bitir({ ok: false, sebep: 'zaman aşımı' }); }, 90000);
             window.postMessage({ type: 'JB_FIRIN_SATIS_SOR', no: no, urunler: idler, bas: bas }, location.origin);
         });
     }
@@ -1261,18 +1261,18 @@
         var satisYeni = satisBekleyen;
         satisBekleyen = null;
         var eskiD = JBA.firinHesap.defter ? JBA.firinHesap.defter() : null;
-        // Pişirme saatleri okunmadıysa (1.0.12 öncesi defter) gün başından sorulur
-        var okunan = eskiD && eskiD.gun === M.gun(simdi) ? Number(eskiD.pmSon) || 0 : 0;
+        // Hareket kaydı eski sürümdeyse (satış teslim saatiyle) gün başından sorulur
+        var okunan = eskiD && eskiD.gun === M.gun(simdi) && eskiD.hv === M.HAREKET_SURUM ? Number(eskiD.pmSon) || 0 : 0;
         var acil = !!(M.saatBekliyor && M.saatBekliyor(eskiD, simdi));
         if (Object.keys(idAd).length && !satisSuruyor && simdi - satisSon >= (acil ? SAAT_BEKLE_MS : SATIS_ARA_MS)) {
             satisSuruyor = true;
             satisSon = simdi;
             satisSor(Object.keys(idAd), okunan ? okunan - 2 * 60 * 1000 : 0).then(function (c) {
                 satisSuruyor = false;
-                if (c && c.ok) satisBekleyen = { son: c.son, liste: (c.satislar || []).filter(function (x) { return idAd[x.id]; })
-                    .map(function (x) { return { ad: idAd[x.id], z: x.z, n: x.q }; }),
-                    pisirme: (c.pisirmeler || []).filter(function (x) { return idAd[x.id]; })
-                    .map(function (x) { return { ad: idAd[x.id], z: x.z, n: x.q, h: x.h }; }) };
+                var cevir = function (l) {
+                    return (l || []).filter(function (x) { return idAd[x.id]; }).map(function (x) { return { ad: idAd[x.id], z: x.z, n: x.q, h: x.h }; });
+                };
+                if (c && c.ok) satisBekleyen = { son: c.son, pisirme: cevir(c.pisirmeler), rezerv: cevir(c.rezervler), toplama: cevir(c.toplamalar) };
                 // Okunamadıysa (oturum, ağ) bir dakika sonra yeniden denenir
                 else satisSon = Date.now() - SATIS_ARA_MS + 60 * 1000;
             });
@@ -1283,10 +1283,9 @@
                     void chrome.runtime.lastError;
                     var D0 = r && r.jbaFirinDefter;
                     // Pişirme saatleri gözlemden önce: partileri gözlem bu saatlerle kurar
-                    if (satisYeni && M.pisirmeler) D0 = M.pisirmeler(D0, satisYeni.pisirme, satisYeni.son, simdi);
+                    if (satisYeni && M.hareketler) D0 = M.hareketler(D0, satisYeni, satisYeni.son, simdi);
                     var D = M.gozlem(D0, urunler, simdi, JBA.firinHesap.yontem());
                     D = M.cikislar(D, cikisListe, simdi);
-                    if (satisYeni && M.satislar) D = M.satislar(D, satisYeni.liste, satisYeni.son, simdi);
                     JBA.firinHesap.defterKoy(D);
                     chrome.storage.local.set({ jbaFirinDefter: D }, function () { void chrome.runtime.lastError; coz(); });
                 });
