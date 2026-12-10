@@ -2,10 +2,13 @@
  * Telegram raporları için veri tazeliği (raporlar sunucuda, hesabın seçtiği saatlerde)
  * ============================================================================
  *
- * İTİRAZLAR (2 saatte bir, ayrıca her itiraz raporundan önceki 20 dakikada)
+ * İTİRAZLAR (2 saatte bir; itiraz raporunun 8 dk öncesinden 12 dk sonrasına kadar 5 dk'da bir)
  *   Franchise oturumu (sayim-hazirligi.js'in yakaladığı jeton) geçerliyse
  *   Depo Değerlendirme listesi son 30 gün için okunur, Jet Barkod'a
  *   (/api/itiraz/kayitlar) yazılır. Panelin kendi isteği; 1-2 sayfa.
+ *   Aynı sayfanın "Kalan İtiraz Hakkı" isteği (objection-right) de okunup
+ *   kayıtlarla gider. Sunucu raporu en çok 5 dk'lık okumayla gönderir:
+ *   personel itirazları rapor saatinde yazıyorsa yazılanlar bekleyen görünmez.
  *   Sunucu siparişi henüz okunmamış kayıtları döner (siparisEksik); her
  *   turda en çok 10 tanesinin "Sipariş Detayı" okunur ve yalnız ürünler,
  *   süreler, kurye ve toplayıcı /api/itiraz/siparis ile bırakılır. Müşteri
@@ -28,6 +31,7 @@
 const GR_ALARM = 'jba-gece-raporu';
 const GR_API = 'https://api.flowcobalt.com';
 const GR_DDS = 'https://franchise-api-gateway.getirapi.com/dds100/logs/filter';
+const GR_HAK = 'https://franchise-api-gateway.getirapi.com/dds100/objection-right';
 const GR_ITIRAZ_SON = 'jbaItirazEsitlemeSon';
 const GR_SAYIM_SON = 'jbaGeceSayimSon';     // { anahtar: 'gün:dakika', zaman, ok, metin }
 const GR_SAATLER = 'jbaRaporSaatleri';      // { saatler: [dakika], zaman }
@@ -229,9 +233,26 @@ async function grItirazEsitle(zorla) {
     if (parca.length < 50 || hepsi.length >= (Number(j.totalCount) || 0)) break;
   }
   const kayitlar = hepsi.map(grItirazSade).filter((k) => GR_KIMLIK.test(k.id));
+  // Kalan itiraz hakkı: panel aynı sayfada bu isteği atıp "Kalan İtiraz Hakkı" yazar
+  let hak = null;
+  try {
+    await new Promise((r) => setTimeout(r, 400));
+    const rh = await fetch(GR_HAK, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: /^Bearer /.test(jeton) ? jeton : 'Bearer ' + jeton },
+      body: JSON.stringify({ warehouseId: depo }),
+    });
+    const jh = rh.ok ? await rh.json().catch(() => null) : null;
+    const n = Number(jh && jh.objectionRights);
+    if (Number.isInteger(n) && n >= 0) hak = n;
+  } catch (e) { hak = null; }
   const eksik = [];
-  for (let i = 0; i < kayitlar.length; i += 60) {
-    const c = await grApi('/api/itiraz/kayitlar', { method: 'POST', govde: { kayitlar: kayitlar.slice(i, i + 60) } });
+  // Liste boşsa da bir kez gidilir: okuma zamanı ve hak sunucuda tazelensin
+  for (let i = 0; i < Math.max(kayitlar.length, 1); i += 60) {
+    const govde = { kayitlar: kayitlar.slice(i, i + 60) };
+    if (i === 0 && hak !== null) govde.hak = hak;
+    if (!govde.kayitlar.length && !('hak' in govde)) break;
+    const c = await grApi('/api/itiraz/kayitlar', { method: 'POST', govde });
     if (c.kod !== 200) return { ok: false, metin: 'Jet Barkod\'a yazılamadı (' + c.kod + ').' };
     if (Array.isArray(c.j && c.j.siparisEksik)) eksik.push(...c.j.siparisEksik);
   }
@@ -337,12 +358,14 @@ async function grTur() {
         try { await chrome.storage.local.set({ [GR_SAYIM_SON]: { anahtar, zaman: Date.now(), ok: !!s.ok, metin: s.metin } }); } catch (e) { /* sessiz */ }
       }
     }
-    // İtirazlar: 2 saatte bir; itiraz raporundan önceki 20 dakikada bir kez daha
-    const itSira = saatler.itiraz.length ? grSiradaki(saatler.itiraz) : null;
-    const raporOncesi = itSira && itSira.kalan <= 20;
+    // İtirazlar: 2 saatte bir; itiraz raporunun 8 dk öncesinden 12 dk sonrasına kadar her turda (5 dk).
+    // Sunucu raporu en çok 5 dk'lık okumayla gönderir, yoksa 12 dk bekler.
+    const zs = grSaat();
+    const simdiDk = zs.saat * 60 + zs.dakika;
+    const raporYakin = saatler.itiraz.some((s) => { const f = (simdiDk - s + 1440) % 1440; return f < 12 || f > 1440 - 8; });
     let son = 0;
     try { son = Number((await chrome.storage.local.get(GR_ITIRAZ_SON))[GR_ITIRAZ_SON]) || 0; } catch (e) { son = 0; }
-    const zorla = raporOncesi && Date.now() - son > 15 * 60 * 1000;
+    const zorla = raporYakin && Date.now() - son > 3 * 60 * 1000;
     await grItirazEsitle(zorla).catch(() => {});
   } finally {
     grCalisiyor = false;

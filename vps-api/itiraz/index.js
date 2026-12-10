@@ -30,6 +30,7 @@
 const crypto = require('crypto');
 const { katalogAl, sadeAd, KIMLIK: KATALOG_KIMLIK } = require('../katalog');
 const { siparisDuzelt } = require('./siparis');
+const { hakYaz } = require('./hak');
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
 const MODELLER = [process.env.ITIRAZ_MODEL || 'gemini-flash-latest', 'gemini-2.5-flash'];
@@ -369,7 +370,10 @@ function kur(app, { pool, verifyToken, bearerOf }) {
         const ham = Array.isArray(req.body && req.body.kayitlar) ? req.body.kayitlar.slice(0, 300) : [];
         const kayitlar = ham.map(kayitDuzelt).filter(Boolean);
         const kim = req.auth.username;
+        // Kalan itiraz hakkı: listeyle aynı anda okunur (liste boşken de gelir)
+        const hak = req.body && Number.isInteger(req.body.hak) ? req.body.hak : null;
         try {
+            if (hak !== null) await hakYaz(pool, kim, hak).catch(() => {});
             if (kayitlar.length) {
                 // zamanli: gece_raporu.sql çalışmış (durum_degisti_at ve urun_id var)
                 const yaz = (zamanli) => pool.query(

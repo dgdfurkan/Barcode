@@ -341,7 +341,8 @@ function kaldirmaKartlari(v, s = {}) {
  * sonuc:    [{ id, urun, gorselId, sikayet, durum: 300|400, itirazMetni, zaman, siparis }]
  * siparis:  { urunler:[{ad, adet, id}], kalem, adet, teslimDk, tarih, kurye:{ad}, toplayici:{ad} } | null
  * s: { not, metin, siparis, kurye, toplayici, gorseller: Map (ürün id → Buffer),
- *      kisiFoto: Map (kayıt id + ':k' / ':t' → Buffer), baslik, etiket, tarih, alt, sonucBaslik, altSag }
+ *      kisiFoto: Map (kayıt id + ':k' / ':t' → Buffer), baslik, etiket, tarih, alt, sonucBaslik, altSag,
+ *      hak: kalan itiraz hakkı (sayı; yoksa kutu çizilmez, 0 kırmızı) }
  *
  * Yerleşim içeriğe göre: bir bölüm ancak hem açık hem en az bir kayıtta doluysa
  * yer kaplar. Sipariş varsa her kayıt tam genişlikte bir satır (ürün, metin,
@@ -522,11 +523,13 @@ function itirazKartlari(bekleyen, sonuc, s = {}) {
 
     const acil = bekleyen.filter((k) => (Date.parse(k.sonTarih) - Date.now()) / 3600000 < 12).length;
     const kabul = sonuc.filter((k) => k.durum === 300).length;
-    const kutular = [
+    const kutular = [];
+    if (Number.isInteger(s.hak)) kutular.push({ ad: 'KALAN İTİRAZ HAKKI', deger: s.hak, renk: s.hak === 0 ? C.kirmizi : C.yazi });
+    kutular.push(
         { ad: 'İTİRAZ BEKLEYEN', deger: bekleyen.length, renk: bekleyen.length ? C.turuncu : C.yazi, vurgu: true },
         { ad: '12 SAATTEN AZ KALAN', deger: acil, renk: acil ? C.kirmizi : C.yazi },
         { ad: 'TASLAĞI HAZIR', deger: bekleyen.filter((k) => k.taslak).length },
-    ];
+    );
     if (s.sonucAcik !== false) {
         kutular.push({ ad: 'KABUL EDİLEN', deger: kabul, renk: kabul ? C.yesil : C.yazi });
         kutular.push({ ad: 'REDDEDİLEN', deger: sonuc.length - kabul, renk: sonuc.length - kabul ? C.kirmizi : C.yazi });

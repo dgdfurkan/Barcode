@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.13",
+ "surum": "1.0.14",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -79,8 +79,8 @@
   },
   {
    "yol": "arka-plan/gece-raporu.js",
-   "boy": 18663,
-   "sha": "5e328b4fee248b23c1988d04c119b88b1c2337d51f1f81c3905111f2b88627bf"
+   "boy": 20020,
+   "sha": "225a82d04a68c8420ed52135c6f60ba75ab5e604ae8bdc789de444c4def0781c"
   },
   {
    "yol": "arka-plan/getir-urun.js",
@@ -170,7 +170,7 @@
   {
    "yol": "manifest.json",
    "boy": 3354,
-   "sha": "51470455d3b4e79627d11c805d16181a4262f1f6fb524499b1e874f78e1dba9f"
+   "sha": "5b5f732bfda8d3222e2a11a4f7495e5854f7af286bda7acf1e25d7029d11040b"
   },
   {
    "yol": "moduller/depo-jeton.js",

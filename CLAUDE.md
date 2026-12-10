@@ -194,6 +194,7 @@ Arayüze dokunan her işte üçü sırayla kullanılır:
 - `sw.js` (kök) sürümlü dosyaları telefonda saklıyor. Bir sorun olursa dosyanın başındaki "KAPATMAK
   GEREKİRSE" bloğu yayınlanır.
 - VPS'te apt upgrade + reboot bekliyor.
+- İtiraz raporu taze okuma ve kalan hak (`vps-api/gece-raporu`, `vps-api/itiraz/hak.js`, Asistan 1.0.14) VPS'e gönderilecek; SQL yok (`asistan_ayar.itirazHak`).
 - `vps-api/duyuru/` (Duyurular, Asistan 1.0.2) VPS'e gönderilecek; SQL yok (`asistan_ayar` kullanıyor). Önce VPS, sonra Asistan güncellemesi.
 - Asistan 1.0.0 geçişi: sahadaki 0.63 kendini yenileyemez. Klasör `/asistan/`'dan seçilip
   güncellendikten sonra chrome://extensions'ta bir kez yeniden yüklenmeli; sonrası kendiliğinden.

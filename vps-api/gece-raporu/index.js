@@ -50,6 +50,7 @@ const { S3, hasarFotosu, albumGonder, belgeGonder, kucult } = require('./paylas'
 const yatay = require('./yatay');
 const performansKart = require('../performans/kart');
 const { siparisDuzelt } = require('../itiraz/siparis');
+const { hakOku } = require('../itiraz/hak');
 const siparisOku = (v) => siparisDuzelt(v);
 
 /**
@@ -87,6 +88,12 @@ const duyuru = require('../duyuru');
 const GUN_MS = 24 * 3600 * 1000;
 /* gece.gonderim.dakika kayması (performans: 10000 / 12000) */
 const KAYMA = { kaldirma: 14000, itiraz: 16000, sayim: 18000 };
+// İtiraz listesi: Asistan raporun 8 dk öncesinden 12 dk sonrasına kadar 5 dk'da bir okur.
+// Rapor en çok 5 dk'lık okumayla gider; yoksa 12 dk beklenir. 45 dk'dan eski okumada
+// bekleyenler gösterilmez (personel o arada yazmış olabilir).
+const ITIRAZ_TAZE_MS = 5 * 60000;
+const ITIRAZ_BEKLE_DK = 12;
+const ITIRAZ_BAYAT_MS = 45 * 60000;
 const RAPOR_TURU = new Set(['gece', 'anlik', 'kaldirma', 'itiraz', 'sayim', 'duyuru']);
 /* Bir rapordaki en çok kart: Telegram'a 10'arlı albümlerle gider (paylas.albumGonder) */
 const AZAMI_KART = 40;
@@ -251,20 +258,42 @@ function kur(app, { pool, verifyToken, bearerOf }) {
         return sonuc;
     }
 
-    /** gi: ayar.itirazRapor. Sipariş özeti (itiraz_rapor.sql) yoksa null gelir */
+    /**
+     * Listenin son okunduğu an: kayıtların son görülmesi ya da hak okuması (liste boşken
+     * yalnız hak gelir). { okuma: ms | null, hak: { hak, z, artis } | null }
+     */
+    async function itirazOkuma(u) {
+        const [r, hak] = await Promise.all([
+            pool.query('SELECT max(son_gorulme) AS t FROM itiraz.kayitlar WHERE username = $1', [u]).catch(() => ({ rows: [] })),
+            hakOku(pool, u),
+        ]);
+        const t = r.rows[0] && r.rows[0].t ? new Date(r.rows[0].t).getTime() : 0;
+        const h = hak && hak.z ? Date.parse(hak.z) || 0 : 0;
+        return { okuma: Math.max(t, h) || null, hak };
+    }
+
+    /**
+     * gi: ayar.itirazRapor. Sipariş özeti (itiraz_rapor.sql) yoksa null gelir.
+     * Bekleyen: son okumada hâlâ itirazsız (100) görülen kayıtlar. Okuma 45 dk'dan
+     * eskiyse bekleyen gösterilmez, bayat okumanın zamanını taşır.
+     */
     async function itirazVerisi(u, bas, son, gi) {
-        const bos = { bekleyen: [], sonuc: [] };
+        const { okuma, hak } = await itirazOkuma(u);
+        const bayat = !okuma || Date.now() - okuma > ITIRAZ_BAYAT_MS;
+        const hakTaze = hak && !bayat && Date.parse(hak.z) > Date.now() - ITIRAZ_BAYAT_MS;
+        const bos = { bekleyen: [], sonuc: [], okuma, bayat: bayat && okuma ? okuma : null, hak: hakTaze ? hak.hak : null, hakArtis: hak ? hak.artis : [] };
         let b = { rows: [] };
-        if (gi.bekleyen !== 'yok') {
+        if (gi.bekleyen !== 'yok' && !bayat) {
             try {
                 b = await pool.query(
                     `SELECT k.kayit_id, k.urun, k.sikayet, k.musteri_notu, k.son_tarih, (k.secilen_metin IS NOT NULL) AS taslak,
                             to_jsonb(k)->>'urun_id' AS urun_id, to_jsonb(k)->'siparis' AS siparis, to_jsonb(k)->>'siparis_id' AS siparis_id
                        FROM itiraz.kayitlar k
                       WHERE k.username = $1 AND k.durum = 100 AND k.son_tarih > now()
+                        AND k.son_gorulme >= $3::timestamptz
                         AND ($2::boolean OR k.son_tarih < now() + interval '24 hours')
                       ORDER BY son_tarih LIMIT 30`,
-                    [u, gi.bekleyen === 'hepsi']
+                    [u, gi.bekleyen === 'hepsi', new Date(okuma - 10 * 60000).toISOString()]
                 );
             } catch (e) { if (semaYok(e)) return bos; throw e; }
         }
@@ -282,6 +311,7 @@ function kur(app, { pool, verifyToken, bearerOf }) {
             } catch (e) { if (!semaYok(e)) throw e; }
         }
         return {
+            ...bos,
             bekleyen: sipariseGore(b.rows.map((x) => ({ id: x.kayit_id, siparisId: x.siparis_id || '', urun: x.urun, urunId: x.urun_id, sikayet: x.sikayet, musteriNotu: x.musteri_notu, sonTarih: x.son_tarih, taslak: x.taslak, siparis: siparisOku(x.siparis) }))),
             sonuc: sipariseGore(s.rows.map((x) => ({ id: x.kayit_id, siparisId: x.siparis_id || '', urun: x.urun, urunId: x.urun_id, sikayet: x.sikayet, durum: x.durum, itirazMetni: x.itiraz_metni, zaman: x.zaman, siparis: siparisOku(x.siparis) }))),
         };
@@ -346,6 +376,7 @@ function kur(app, { pool, verifyToken, bearerOf }) {
     const pencereMetni = (bas, son) => 'Son ' + Math.max(1, Math.round((son.getTime() - bas.getTime()) / 3600000)) + ' saat';
     const uzunGun = (t) => new Date(t).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric' });
     const kisaGun = (t) => new Date(t).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long' });
+    const saatDk = (t) => new Date(t).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' });
 
     /**
      * Satıştan kaldırma kartları (yatay). o: { u, onizleme, ornek, gorseller, tarih, alt, fotoBekleMs }
@@ -466,7 +497,7 @@ function kur(app, { pool, verifyToken, bearerOf }) {
         }
         return yatay.itirazKartlari(it.bekleyen, it.sonuc, {
             not: I.not, metin: I.metin, siparis: I.siparis, kurye: I.kurye, toplayici: I.toplayici, sonucAcik: I.sonuc,
-            gorseller, kisiFoto, tarih: o.tarih, alt: o.alt, sonucBaslik: o.sonucBaslik,
+            gorseller, kisiFoto, tarih: o.tarih, alt: o.alt, sonucBaslik: o.sonucBaslik, hak: it.hak,
         });
     }
 
@@ -586,17 +617,31 @@ function kur(app, { pool, verifyToken, bearerOf }) {
         const bas = secenek.bas || new Date(son.getTime() - GUN_MS);
         const o = secenek.ornek ? await ornekVeri(A) : null;
         const it = o ? o.itiraz : await itirazVerisi(u, bas, son, I);
-        if (!it.bekleyen.length && !it.sonuc.length) return { kartlar: [], baslik: '' };
+        if (!it.bekleyen.length && !it.sonuc.length) {
+            // Önizleme boş kalınca sebebi söyler: liste okunmadı mı, gerçekten bekleyen yok mu
+            const bilgi = [
+                it.bayat ? 'İtiraz listesi en son ' + kisaGun(it.bayat) + ' ' + saatDk(it.bayat) + ' okundu; bekleyenler gösterilmiyor. Franchise paneli açık bir bilgisayar gerekli.'
+                    : it.okuma ? 'Yazılmamış itiraz ya da son 24 saatte sonuçlanan kayıt yok (liste ' + saatDk(it.okuma) + ' okundu); rapor bu saatte gitmez.' : '',
+                it.hak != null ? 'Kalan itiraz hakkı: ' + it.hak + '.' : '',
+            ].filter(Boolean).join(' ');
+            return { kartlar: [], baslik: '', bilgi };
+        }
         const alt = pencereMetni(bas, son);
         const kartlar = await itirazCiz(it, I, {
             onizleme: secenek.onizleme, gorseller: o && o.gorseller, kisiFoto: o ? new Map() : null,
-            tarih: uzunGun(son), alt, sonucBaslik: alt.toLocaleUpperCase('tr') + 'TE SONUÇLANAN',
+            tarih: uzunGun(son), alt: it.okuma && !it.bayat ? alt + ' · Liste ' + saatDk(it.okuma) : alt,
+            sonucBaslik: alt.toLocaleUpperCase('tr') + 'TE SONUÇLANAN',
         });
         const acil = it.bekleyen.filter((k) => Date.parse(k.sonTarih) - Date.now() < 12 * 3600000).length;
         const kabul = it.sonuc.filter((k) => k.durum === 300).length;
         const satir = ['⚖️ İtirazlar · ' + kisaGun(son) + ' · ' + alt.toLocaleLowerCase('tr')];
+        if (it.hak === 0) {
+            const yenilenme = it.hakArtis && it.hakArtis[0] ? ' Son yenilenme: ' + kisaGun(it.hakArtis[0].z) + ' ' + saatDk(it.hakArtis[0].z) + '.' : '';
+            satir.push('Kalan itiraz hakkı 0: yeni kayda itiraz yazılamaz.' + yenilenme);
+        } else if (it.hak != null) satir.push('Kalan itiraz hakkı: ' + it.hak);
         if (it.bekleyen.length) satir.push(it.bekleyen.length + ' kayıt itiraz bekliyor' + (acil ? ' (' + acil + ' kaydın süresi 12 saatten az)' : ''));
         if (it.sonuc.length) satir.push(it.sonuc.length + ' itiraz sonuçlandı: ' + kabul + ' kabul, ' + (it.sonuc.length - kabul) + ' red');
+        if (it.bayat) satir.push('İtiraz listesi en son ' + kisaGun(it.bayat) + ' ' + saatDk(it.bayat) + ' okundu; bekleyenler gösterilmedi. Franchise paneli açık bir bilgisayar gerekli.');
         return {
             kartlar: kartlar.slice(0, AZAMI_KART), baslik: satir.join('\n'),
             tamKalite: I.tamKalite, ad: 'itirazlar-' + istanbul(son.getTime()).gun,
@@ -752,6 +797,7 @@ function kur(app, { pool, verifyToken, bearerOf }) {
             sonuc: it.sonuc ? [
                 { id: 'ornek3', urun: urunler[8].ad, gorselId: urunler[8].id, sikayet: 'Eksik Ürün', durum: 300, zaman: once(4), siparis: siparis(8, [12, 15, 18, 1], 'Deniz Koç', 'Can Demir', 16), itirazMetni: 'Ürünler bayi sahibi tarafından eksiksiz kontrol edilerek ve sayılarak hazırlanmıştır. Gereğinin yapılmasını talep ederiz. İyi çalışmalar dileriz.' },
             ] : [],
+            okuma: simdi - 2 * 60000, bayat: null, hak: 3, hakArtis: [],
         };
         const s = A.gece.sayim;
         const satirlar = [
@@ -841,6 +887,11 @@ function kur(app, { pool, verifyToken, bearerOf }) {
                                 [u.username, T.kayma, z.gun, B.siklik]
                             );
                             if (once.rows.length) continue;
+                        }
+                        // İtiraz: Asistan'ın rapor anındaki okumasını bekle (personel o sırada yazıyor olabilir)
+                        if (tur === 'itiraz' && simdiDk - dakika < ITIRAZ_BEKLE_DK) {
+                            const { okuma } = await itirazOkuma(u.username);
+                            if (okuma && Date.now() - okuma > ITIRAZ_TAZE_MS) continue;
                         }
                         // Önce işaretle: sunucu yarıda düşse de aynı rapor ikinci kez gitmesin
                         let isaret;
@@ -1099,7 +1150,7 @@ function kur(app, { pool, verifyToken, bearerOf }) {
                 // Yatay kartlar geniş: önizlemede 1600 px (yazılar okunsun); çok sayfada yanıt şişmesin
                 const en = tur === 'gece' ? 720 : rapor.kartlar.length > 6 ? 1100 : 1600;
                 sonuc = {
-                    ok: true, tur, baslik: rapor.baslik,
+                    ok: true, tur, baslik: rapor.baslik, bilgi: rapor.bilgi || '',
                     kartlar: rapor.kartlar.map((k) => 'data:image/png;base64,' + kucult(k, en).toString('base64')),
                     fotoTazeleniyor: rapor.fotoTazeleniyor || 0,
                     // Kullanılan aralık: sayfa seçtiği tarihin uygulandığını buradan doğrular

@@ -372,9 +372,13 @@
     }
 
     async function kayitlariSunucuyaYaz() {
-        if (d.sunucu !== 'hazir' || !d.kayitlar.length) return;
+        if (d.sunucu !== 'hazir') return;
+        // Kalan hak listeyle gider (Telegram itiraz kartı); liste boşken yalnız hak
+        if (!d.kayitlar.length) { if (Number.isInteger(d.hak)) postJson('/api/itiraz/kayitlar', { kayitlar: [], hak: d.hak }); return; }
         for (var i = 0; i < d.kayitlar.length; i += 60) {
-            var c = await postJson('/api/itiraz/kayitlar', { kayitlar: d.kayitlar.slice(i, i + 60).map(sunucuya) });
+            var govde = { kayitlar: d.kayitlar.slice(i, i + 60).map(sunucuya) };
+            if (i === 0 && Number.isInteger(d.hak)) govde.hak = d.hak;
+            var c = await postJson('/api/itiraz/kayitlar', govde);
             if (c.kod !== 200 || !c.j.ok) return;
             Object.assign(d.secilenler, c.j.secilenler || {});
             Object.assign(d.sunucuTaslak, c.j.taslaklar || {});
