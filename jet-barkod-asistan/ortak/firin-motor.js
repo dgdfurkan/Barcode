@@ -749,9 +749,9 @@
             var hazir = hazirlikta(dk, j, ayar, u.ad) || (i === -1 && dk >= DILIM[0].bas * 60 - onceDk(u.ad, ayar));
             var jj = i === -1 ? 0 : j;
             if (hazir && jj <= 3) {
-                // Dilim başladıktan sonra, yeni pişirme fırından çıkana kadar ömrü süren raf ürünü
-                // (dilim başında hemen atığa gidecek ürün sayılmaz: dilimin partisi önceden hazır olsun)
-                var rj = rafta(jj, tb + (DILIM[jj].bas * 60 + pr.coz + pr.dk) * DK);
+                // Dilim başında rafta duran her ürün sayılır (tam dilim başında atığa gidecek olan da): raf ürünle
+                // doluyken yeni parti pişmez, önce atığa çıkılır sonra pişirilir. Yoksa fazla pişer, atık olur.
+                var rj = rafta(jj, tb + DILIM[jj].bas * 60 * DK - 1);
                 var gerek = Math.max(0, oneri[jj] - k.at[jj] - kredi[jj] - rj);
                 if (gerek > 0) {
                     s.tur = 'hazirlik';
@@ -826,7 +826,7 @@
             if (s.cikar) {
                 // Atık kartında: şimdiki (ya da hazırlığı süren) dilimin önerisi ve pişeni
                 var yj = s.tur === 'hazirlik' || s.tur === 'dilim' ? s.dilim : Math.max(0, Math.min(3, i));
-                var ry = rafta(yj, s.tur === 'hazirlik' ? tb + (DILIM[yj].bas * 60 + pr.coz + pr.dk) * DK : simdi);
+                var ry = rafta(yj, s.tur === 'hazirlik' ? tb + DILIM[yj].bas * 60 * DK - 1 : simdi);
                 s.yeniDilim = { j: yj, oneri: oneri[yj], pisen: k.at[yj] + kredi[yj], rafta: ry };
                 // Pişirme yoksa sonraki dilim için ne yapılacağı (pişirme varsa onun cümlesi söylüyor)
                 if (!s.tur || s.tur === 'fazla') {
@@ -838,6 +838,8 @@
                 }
             }
             if (!s.tur) s.tur = 'cikis';
+            // Sıra: önce atık raftan çıkar, sonra yeni parti pişer (raf doluyken pişen fazla sayılır)
+            if (s.cikar > 0 && s.pisir > 0) parca.push('Önce atığa çık, sonra pişir.');
             // Pişirilecek bir şey yok ama donuk bittiği için: satır kalır, bilinsin
             s.donukYok = (s.tur === 'hazirlik' || s.tur === 'dilim') && !s.pisir;
             // Acil: atıktan sonra raf boş kalıyor ve pişirme gerekiyor (çıkışla birlikteyse kart çıkış rengi, pişirme kırmızı)

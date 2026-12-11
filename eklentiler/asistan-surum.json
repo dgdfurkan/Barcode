@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.16",
+ "surum": "1.0.17",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -9,8 +9,8 @@
   },
   {
    "yol": "arayuz/kapi.html",
-   "boy": 26766,
-   "sha": "335df72322fd0f2bdf0d53eb2a37c1654e4dd212ddb7969e9a086c8738bfb4ee"
+   "boy": 26895,
+   "sha": "1d471404b0293c2a0f3545018b4579119858644e91e9a1f9d3921a15b675a65b"
   },
   {
    "yol": "arayuz/kapi.js",
@@ -170,7 +170,7 @@
   {
    "yol": "manifest.json",
    "boy": 3354,
-   "sha": "82f28789cec59f9e34b6e0036e63889ce0d1b599ee5c922cd2f6858485345e62"
+   "sha": "1573d42e83b04f7f3f5b87462a31049f0a8f33a295faee746f234f22426d9e65"
   },
   {
    "yol": "moduller/depo-jeton.js",
@@ -264,8 +264,8 @@
   },
   {
    "yol": "ortak/firin-motor.js",
-   "boy": 51344,
-   "sha": "0a56e031d90e01c97108804ecbd11d71158d27d42c64ad8a373684d2cd55d00d"
+   "boy": 51544,
+   "sha": "bb0e218a70678a693af99954c8309680e0ae283d0c9c388da1b64570c8b8bda1"
   },
   {
    "yol": "ortak/ses-sentez.js",
