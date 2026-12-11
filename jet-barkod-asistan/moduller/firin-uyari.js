@@ -15,6 +15,9 @@
  *     Donukta stok yoksa gösterilmiyor (pişirilemez).
  *   - Taze üretim ekmek: rafta 10 ve altı kaldıysa.
  *
+ * Kart bildirim gibi daralmış gelir: yalnız başlık ve tek satır özet ("08-12 ·
+ * 10 adet pişir"). Başlığa ya da çarpının yanındaki oka basınca liste açılır,
+ * tekrar basınca kapanır. Sayfa yenilenince yine daralmış başlar.
  * Sağ üstteki çarpı kartı yalnız bir tur gizler: seçilen kontrol sıklığı
  * (15 sn, 30 sn, 1 dk...) dolunca, pişirme hâlâ gerekiyorsa kart geri gelir.
  * Kalıcı susturma yok; o ürün başına erteleme. Bilinen durum için ürün başına 1-4 saat ertelenebiliyor
@@ -39,6 +42,7 @@
     var ERTELE_SAATLER = [1, 2, 3, 4];
 
     var etkin = false;
+    var panoAcik = false;   // daralmış başlar; başlık ya da okla açılır (sayfa yenilenince yine kapalı)
     var kap = null;
     var kok = null;
     var son = { liste: [] };
@@ -65,8 +69,8 @@
         ':host { all: initial; }',
         '.pano, .gecmis { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; line-height: 18px; color: #111827;',
         '  box-sizing: border-box; background: #fff; border-radius: 16px; }',
-        '.pano { position: fixed; top: 80px; right: 24px; z-index: 2147483000; width: 400px; max-width: calc(100vw - 32px);',
-        '  padding: 16px; overflow: hidden; box-shadow: 0 24px 60px rgba(16,24,40,.18), 0 0 0 1px rgba(217,119,6,.28);',
+        '.pano { position: fixed; top: 80px; right: 24px; z-index: 2147483000; width: 340px; max-width: calc(100vw - 32px);',
+        '  padding: 12px; overflow: hidden; box-shadow: 0 24px 60px rgba(16,24,40,.18), 0 0 0 1px rgba(217,119,6,.28);',
         '  animation: gir 220ms cubic-bezier(.22,1,.36,1); display: flex; flex-direction: column; max-height: calc(100vh - 104px); }',
         '.pano *, .pano *::before, .gecmis *, .gecmis *::before { box-sizing: border-box; }',
         '.pano::before { content: ""; position: absolute; inset: 0; border-radius: 16px; pointer-events: none;',
@@ -77,23 +81,39 @@
         'button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }',
 
         /* Başlık */
-        '.ust { flex: none; display: flex; align-items: center; gap: 12px; }',
-        '.ikon { position: relative; flex: none; width: 36px; height: 36px; border-radius: 12px; background: #fff6e8; color: #d97706; display: grid; place-items: center; }',
-        '.ikon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }',
+        '.ust { flex: none; display: flex; align-items: center; gap: 4px; }',
+        /* Başlık düğmesi: ikon + başlık + özet; basınca liste açılır/kapanır */
+        '.bas { flex: 1; min-width: 0; margin: -4px 0 -4px -4px; padding: 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; text-align: left;',
+        '  cursor: pointer; display: flex; align-items: center; gap: 12px; transition: background 100ms; }',
+        '.bas:hover { background: rgba(17,24,39,.04); }',
+        '.ikon { position: relative; flex: none; width: 28px; height: 28px; border-radius: 9px; background: #fff6e8; color: #d97706; display: grid; place-items: center; }',
+        '.ikon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }',
         '.ikon i { position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 999px; background: #d92d20; box-shadow: 0 0 0 2px #fff; animation: nokta 1.2s ease-in-out infinite; }',
         '@keyframes nokta { 50% { transform: scale(.7); opacity: .6; } }',
-        '.metin { flex: 1; min-width: 0; }',
-        '.baslik { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; line-height: 20px; }',
+        '.metin { flex: 1; min-width: 0; display: block; }',
+        '.baslik { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; line-height: 18px; white-space: nowrap; }',
         '.sim { padding: 2px 8px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; line-height: 14px; }',
-        '.alt { margin: 2px 0 0; font-size: 12px; line-height: 16px; color: #667085; font-variant-numeric: tabular-nums; }',
+        '.alt { display: block; margin: 0; font-size: 12px; line-height: 16px; color: #667085; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+        '.alt b { color: #b45309; font-weight: 700; }',
         '.kapat, .gecmis__kapat { flex: none; width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; color: #667085; cursor: pointer;',
         '  display: grid; place-items: center; transition: background 100ms, color 100ms; }',
-        '.kapat { margin: -4px -4px 0 0; }',
+        '.kapat { margin: -4px -4px -4px 0; }',
+        '.daralt { flex: none; width: 32px; height: 32px; margin: -4px 0; border: 0; border-radius: 999px; background: transparent; color: #667085; cursor: pointer;',
+        '  display: grid; place-items: center; transition: background 100ms, color 100ms; }',
+        '.daralt:hover { background: rgba(17,24,39,.06); color: #111827; }',
+        '.daralt svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;',
+        '  transition: transform 180ms cubic-bezier(.4,0,.2,1); }',
+        '.pano.is-acik .daralt svg { transform: rotate(180deg); }',
+        /* Gövde (liste, ertelenen, fırın sayfası düğmesi): daralmışken satır 0, açılınca içerik boyu */
+        '.govde { flex: 0 1 auto; min-height: 0; display: grid; grid-template-rows: 0fr; transition: grid-template-rows 180ms cubic-bezier(.4,0,.2,1); }',
+        '.pano.is-acik .govde { grid-template-rows: 1fr; }',
+        '.govde__ic { min-height: 0; overflow: hidden; display: flex; flex-direction: column; visibility: hidden; transition: visibility 0s linear 180ms; }',
+        '.pano.is-acik .govde__ic { visibility: visible; transition-delay: 0s; }',
         '.kapat:hover, .gecmis__kapat:hover { background: rgba(17,24,39,.06); color: #111827; }',
         '.kapat svg, .gecmis__kapat svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }',
 
         /* Liste: bütün ürünler, kaydırılır */
-        '.liste { list-style: none; margin: 12px -4px 0; padding: 0 4px 2px; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }',
+        '.liste { list-style: none; margin: 8px -4px 0; padding: 0 4px 2px; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }',
 
         /* Kart: pişirme önerileri sayfasının tonları (yumuşak zemin, solda kalın şerit).
            Çıkar + pişir kartında şeridin üstü mor (çıkış), altı pişirmenin rengi. */
@@ -112,26 +132,26 @@
         '.kart.p-gri { --pis: #475467; --pis-kenar: #94a3b8; }',
 
         /* Kapalı kart: görsel, ad ve tek eylem. Tıklayınca ayrıntı aşağı açılır, tekrar tıklayınca kapanır */
-        '.ozet { width: 100%; margin: 0; padding: 12px 12px 12px 18px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;',
-        '  display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; column-gap: 12px; align-items: center; transition: background 100ms; }',
+        '.ozet { width: 100%; margin: 0; padding: 8px 12px 8px 16px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;',
+        '  display: grid; grid-template-columns: 36px minmax(0, 1fr) 20px; column-gap: 12px; align-items: center; transition: background 100ms; }',
         '.ozet:hover { background: rgba(17,24,39,.03); }',
         '.ozet:focus-visible { outline-offset: -2px; border-radius: 12px; }',
-        '.gorsel { display: block; width: 44px; height: 44px; border-radius: 9px; background: #fff; object-fit: cover; }',
+        '.gorsel { display: block; width: 36px; height: 36px; border-radius: 9px; background: #fff; object-fit: cover; }',
         '.ozet__metin { min-width: 0; display: block; }',
         '.ad { display: -webkit-box; margin: 0; font-size: 13px; font-weight: 600; line-height: 18px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }',
-        '.eylem { margin-top: 2px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; font-size: 18px; font-weight: 700; line-height: 24px; color: #111827; font-variant-numeric: tabular-nums; }',
+        '.eylem { margin-top: 2px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; font-size: 15px; font-weight: 700; line-height: 20px; color: #111827; font-variant-numeric: tabular-nums; }',
         '.eylem b { font-weight: 700; }',
         '.e-cik { color: #7c3aed; }',
         '.e-pis { color: var(--pis); }',
         '.e-ayrac { color: #98a2b3; font-weight: 400; }',
         '.e-dur { color: var(--hap-yazi); display: inline-flex; align-items: center; gap: 4px; }',
-        '.e-dur svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }',
+        '.e-dur svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }',
         '.yon { width: 20px; height: 20px; color: #667085; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;',
         '  transition: transform 180ms cubic-bezier(.4,0,.2,1); }',
         '.kart.is-acik .yon { transform: rotate(180deg); }',
         '.detay { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 180ms cubic-bezier(.4,0,.2,1); }',
         '.kart.is-acik .detay { grid-template-rows: 1fr; }',
-        '.detay__ic { min-height: 0; overflow: hidden; padding: 0 12px 0 18px; visibility: hidden; transition: visibility 0s linear 180ms; }',
+        '.detay__ic { min-height: 0; overflow: hidden; padding: 0 12px 0 16px; visibility: hidden; transition: visibility 0s linear 180ms; }',
         '.kart.is-acik .detay__ic { visibility: visible; transition-delay: 0s; }',
         '.kart__bas { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; padding-top: 4px; }',
         '.saatler { position: relative; overflow: hidden; flex: none; height: 28px; padding: 0 12px 0 8px; border: 0; border-radius: 999px; background: #fff; color: #344054;',
@@ -161,7 +181,7 @@
         '.atik .fz { margin-left: 4px; padding: 0 4px; border-radius: 6px; background: #fdecec; color: #d92d20; font-size: 10px; font-weight: 700; letter-spacing: .04em; vertical-align: 1px; }',
 
         /* Kartın altı: solda raf ve donuk, sağda erteleme. Açılınca süre seçenekleri aynı satırda */
-        '.ertele { margin: 8px -12px 0 -18px; padding: 0 8px 0 18px; border-top: 1px solid rgba(17,24,39,.08); display: grid; grid-template-columns: minmax(0, 1fr); height: 40px; align-items: center; }',
+        '.ertele { margin: 8px -12px 0 -16px; padding: 0 8px 0 16px; border-top: 1px solid rgba(17,24,39,.08); display: grid; grid-template-columns: minmax(0, 1fr); height: 40px; align-items: center; }',
         '.ertele > * { grid-area: 1 / 1; }',
         '.olcu { justify-self: start; display: flex; gap: 12px; font-size: 12px; line-height: 16px; color: #667085; font-variant-numeric: tabular-nums; transition: opacity 100ms, visibility 0s; }',
         '.olcu b { color: #111827; font-weight: 700; }',
@@ -183,7 +203,7 @@
         '.ertelenen { flex: none; margin: 8px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #667085; }',
         '.ertelenen button { height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: #b45309; font-size: 12px; font-weight: 600; cursor: pointer; }',
         '.ertelenen button:hover { background: #fff6e8; }',
-        '.git { flex: none; width: 100%; height: 44px; margin-top: 12px; border: 0; border-radius: 9px; background: #d97706; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 100ms; }',
+        '.git { flex: none; width: 100%; height: 40px; margin-top: 8px; border: 0; border-radius: 9px; background: #d97706; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 100ms; }',
         '.git:hover { background: #b45309; }',
         '.git svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }',
         '.sure { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #6366f1; transform-origin: left; animation: sure linear forwards; }',
@@ -200,11 +220,11 @@
         '.jba-dt tbody tr:last-child th, .jba-dt tbody tr:last-child td { border-bottom: 0; }',
 
         /* Pişirme ve Satış Saatleri: panelin solunda küçük pencere, dar ekranda panelin üstünde */
-        '.gecmis { position: fixed; z-index: 2147483001; top: 80px; right: 436px; width: 344px; max-height: calc(100vh - 104px); padding: 16px;',
+        '.gecmis { position: fixed; z-index: 2147483001; top: 80px; right: 376px; width: 344px; max-height: calc(100vh - 104px); padding: 16px;',
         '  display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(16,24,40,.18), 0 0 0 1px rgba(16,24,40,.08);',
         '  animation: gecmisGir 140ms cubic-bezier(.22,1,.36,1); }',
         '@keyframes gecmisGir { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }',
-        '@media (max-width: 799px) { .gecmis { right: 24px; width: 400px; max-width: calc(100vw - 32px); } }',
+        '@media (max-width: 799px) { .gecmis { right: 24px; width: 340px; max-width: calc(100vw - 32px); } }',
         '.gecmis__ust { flex: none; display: flex; align-items: center; gap: 12px; }',
         '.gecmis__gorsel { flex: none; display: block; width: 40px; height: 40px; border-radius: 9px; background: #f4f6f9; object-fit: cover; }',
         '.gecmis__baslik { flex: 1; min-width: 0; }',
@@ -237,7 +257,7 @@
         '.gecmis__not { flex: none; margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #667085; }',
 
         '@media (prefers-reduced-motion: reduce) { .pano, .pano::before, .ikon i, .gecmis { animation: none; } .pano::before { opacity: .6; }',
-        '  .ertele__secim, .ertele__ac, .ertele__sure, .olcu, .git, .saatler, .ozet, .yon, .detay, .detay__ic { transition: none; } }'
+        '  .ertele__secim, .ertele__ac, .ertele__sure, .olcu, .git, .saatler, .ozet, .yon, .detay, .detay__ic, .bas, .daralt, .daralt svg, .govde, .govde__ic { transition: none; } }'
     ].join('\n');
 
     var ETIKET = {
@@ -967,9 +987,29 @@
         else if (acDugme) acDugme.focus({ preventScroll: true });
     }
 
+    /* Kartın açık/kapalı hâli: sınıf ve düğmelerin aria durumu (içerik yeniden çizilse de korunur) */
+    function panoDurumYaz() {
+        var p = kok && kok.querySelector('.pano');
+        if (!p) return;
+        p.classList.toggle('is-acik', panoAcik);
+        p.querySelectorAll('.bas, .daralt').forEach(function (b) { b.setAttribute('aria-expanded', String(panoAcik)); });
+        var d = p.querySelector('.daralt');
+        if (d) d.setAttribute('aria-label', panoAcik ? 'Ayrıntıları kapat' : 'Ayrıntıları aç');
+    }
+
     function tiklama(e) {
         var hedef = e.target && e.target.closest ? e.target.closest('button') : null;
         if (!hedef) return;
+        if (hedef.classList.contains('bas') || hedef.classList.contains('daralt')) {
+            panoAcik = !panoAcik;
+            if (!panoAcik) {
+                if (gecmisAd != null) gecmisKapat(false);
+                var acikErtele = kok.querySelector('.ertele[data-acik="1"]');
+                if (acikErtele) erteleAcKapa(acikErtele, false);
+            }
+            panoDurumYaz();
+            return;
+        }
         if (hedef.classList.contains('git')) {
             try { chrome.runtime.sendMessage({ type: 'JBA_FIRIN_AC' }, function () { void chrome.runtime.lastError; }); }
             catch (x) { /* yetim bağlam */ }
@@ -1068,15 +1108,18 @@
         var simdiki = typeof son.simdiki === 'number' ? son.simdiki : -1;
         var cikarKipi = son.mod === 'cikar';
         // Başlıkta ne yapılacağının özeti: kaç ürün pişecek, kaçı atığa çıkacak, kaçında fazla var
-        var nP = 0, nC = 0, nF = 0;
+        // Daralmışken tek satır yeter: "08-12 · 10 adet pişir · 2 atığa çık"
+        var nP = 0, nC = 0, nF = 0, aP = 0, aC = 0;
         liste.forEach(function (u) {
             if (u.seviye === 'fazla') nF++;
-            if (u.cikar || u.eskiCikar > 0) nC++;
-            if (!u.cikar && u.pisir > 0) nP++;
+            var c = u.cikar ? sayi(u.raf) : sayi(u.eskiCikar);
+            if (c > 0) { nC++; aC += c; }
+            if (!u.cikar && sayi(u.pisir) > 0 && u.seviye !== 'fazla') { nP++; aP += sayi(u.pisir); }
         });
-        var ozet = [nP ? nP + ' pişir' : '', nC ? nC + ' atığa çık' : '', nF ? nF + ' fazla' : ''].filter(Boolean).join(' · ') || liste.length + ' ürün';
+        var ozet = [aP ? '<b>' + aP + ' adet pişir</b>' : '', aC ? aC + ' atığa çık' : '', nF ? nF + ' fazla' : ''].filter(Boolean).join(' · ') || liste.length + ' ürün';
+        var dilimKisa = simdiki > -1 && dilimler[simdiki] ? String(dilimler[simdiki]).replace(/:00/g, '') : '';
         var alt = cikarKipi ? 'Gün sonu · ' + liste.length + ' fırın ürünü rafta'
-            : (simdiki > -1 && dilimler[simdiki] ? dilimler[simdiki] + ' · ' : '') + ozet;
+            : (dilimKisa ? dilimKisa + ' · ' : '') + ozet;
         var baslik = cikarKipi ? 'Fırın Ürünlerini Çıkar' : nP ? 'Pişirme Zamanı' : nC ? 'Atığa Çıkma Zamanı' : nF ? 'Fazla Pişirme Var' : 'Pişirme Zamanı';
         var sure = son.sim ? Math.max(1000, Math.min(60000, sayi(son.sure) || 20000)) : 0;
         // Yeniden çizimde (erteleme) süre baştan başlamasın, kaldığı yerden aksın
@@ -1085,14 +1128,20 @@
 
         var icerik =
                 '<div class="ust">' +
-                    '<span class="ikon"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0v6H4z"/><path d="M8 18v-3M12 18v-4M16 18v-3"/></svg><i></i></span>' +
-                    '<div class="metin"><p class="baslik">' + baslik + (son.sim ? '<span class="sim">Simülasyon</span>' : '') + '</p>' +
-                    '<p class="alt">' + kacir(alt) + '</p></div>' +
+                    '<button type="button" class="bas" aria-expanded="false" aria-controls="jba-fd-govde">' +
+                        '<span class="ikon"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0v6H4z"/><path d="M8 18v-3M12 18v-4M16 18v-3"/></svg><i></i></span>' +
+                        '<span class="metin"><span class="baslik">' + baslik + (son.sim ? '<span class="sim">Simülasyon</span>' : '') + '</span>' +
+                        '<span class="alt">' + (cikarKipi ? kacir(alt) : alt) + '</span></span>' +
+                    '</button>' +
+                    '<button type="button" class="daralt" aria-expanded="false" aria-controls="jba-fd-govde" aria-label="Ayrıntıları aç">' +
+                        '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 8 4.5 4.5L14.5 8"/></svg></button>' +
                     '<button type="button" class="kapat" aria-label="' + (son.sim ? 'Simülasyonu kapat' : 'Bildirimi şimdilik kapat') + '">' + IKON_X + '</button>' +
                 '</div>' +
-                '<ul class="liste">' + liste.map(kartHtml).join('') + '</ul>' +
-                (ertelenen ? '<p class="ertelenen"><span>' + ertelenen + ' ürün ertelendi</span><button type="button" class="geri-al">Geri Al</button></p>' : '') +
-                '<button type="button" class="git"><span>Fırın Sayfasını Aç</span><svg viewBox="0 0 20 20"><path d="M8 5h7v7M15 5l-9 9"/></svg></button>' +
+                '<div class="govde" id="jba-fd-govde"><div class="govde__ic">' +
+                    '<ul class="liste">' + liste.map(kartHtml).join('') + '</ul>' +
+                    (ertelenen ? '<p class="ertelenen"><span>' + ertelenen + ' ürün ertelendi</span><button type="button" class="geri-al">Geri Al</button></p>' : '') +
+                    '<button type="button" class="git"><span>Fırın Sayfasını Aç</span><svg viewBox="0 0 20 20"><path d="M8 5h7v7M15 5l-9 9"/></svg></button>' +
+                '</div></div>' +
                 (sure ? '<span class="sure" style="animation-duration:' + sure + 'ms;animation-delay:-' + (sure - kalan) + 'ms"></span>' : '');
 
         var imza = (son.sim ? 's|' : 'g|') + icerik;
@@ -1107,6 +1156,7 @@
             var odakAd = odakKart ? odakKart.getAttribute('data-ad') : null;
             var odakSinif = odak && odak.classList ? ['saatler', 'ertele__ac'].filter(function (s) { return odak.classList.contains(s); })[0] : null;
             cizili.innerHTML = icerik;
+            panoDurumYaz();
             var yeni = cizili.querySelector('.liste');
             if (yeni) yeni.scrollTop = st;
             if (odakAd != null && odakSinif) {
@@ -1126,6 +1176,7 @@
         document.documentElement.appendChild(kap);
         kok.innerHTML = '<style>' + STIL + '</style><div class="pano" role="alert" aria-live="polite">' + icerik + '</div>';
         kartImza = imza;
+        panoDurumYaz();
 
         var pano = kok.querySelector('.pano');
         pano.addEventListener('click', tiklama);

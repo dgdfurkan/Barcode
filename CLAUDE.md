@@ -117,6 +117,8 @@ pişirmeden sonra düştüğü için kullanılmaz. "Raf boşken pişti" kararı 
 pişirme saati aynı istekten (`FromFrozenToPicking`, Donuk > Toplama), saniyesiyle: partiler bu saatle baştan kurulur
 (`kesinlestir`, `D.pm`), tahmini saat hiçbir yerde gösterilmez; hareketi okunmamış parti "Saat okunuyor", o sırada dakikada bir sorulur;
 
+kontrol panelindeki fırın bildirimi (`moduller/firin-uyari.js`) 340 px, daralmış gelir: başlık + tek satır özet ("08-12 · 10 adet pişir"),
+başlığa ya da çarpının yanındaki oka basınca liste açılır, sayfa yenilenince yine daralmış;
 sipariş kartı kapalı başlar, tıklayınca açılır; saatler düğmesinin üstüne gelince pencere hemen açılır (120 ms), çıkınca kapanır (150 ms),
 sola pencereye giden fareye geçiş üçgeni var; tıklayınca sabitlenir.
 
