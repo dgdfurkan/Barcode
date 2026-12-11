@@ -155,7 +155,7 @@
       </section>
 
       <section class="bolum" id="bolum-ses" role="tabpanel" data-bolum="ses" hidden>
-        <header class="bolum__bas"><h2>Fırın Sesi</h2><p>Taze ekmekler hariç fırın satışında, kritik stokta ve 23:30 çıkışta çalar. Depo paneli açıkken, 08:00-23:30 arası. Bilgisayarın ana sesi açık olmalı.</p></header>
+        <header class="bolum__bas"><h2>Fırın Sesi</h2><p>Taze ekmekler hariç fırın satışında, raf 0'a düşünce ve 23:30 çıkışta çalar. Depo paneli açıkken, 08:00-23:30 arası. Bilgisayarın ana sesi açık olmalı.</p></header>
         <div class="kart" id="katSes">
           <div class="kart__govde ses-govde">
       <div class="ses-satir">
@@ -188,7 +188,7 @@
 
       <div class="ses-ayrac"></div>
       <label class="secenek"><input type="checkbox" id="sesKritik" checked><span>Kritik stokta alarm</span></label>
-      <p class="ayar__ozet" data-grup="kritik">Satılan ürün pişirme bildirimine düşerse uzun alarm çalar ve ürün pişirilip rafa eklenene kadar tekrarlar. Bildirim kartından ertelenen ürün çalmaz. Fırın Bildirimi açık olmalı.</p>
+      <p class="ayar__ozet" data-grup="kritik">Yeni yöntemde yalnız satış rafı 0'a düşürünce (ACİL PİŞİR) uzun alarm çalar ve ürün pişirilip rafa eklenene kadar tekrarlar. Atığa çık, çıkar ve pişir, öneri ve fazla uyarıları ses çalmaz. Bildirim kartından ertelenen ürün çalmaz. Fırın Bildirimi açık olmalı.</p>
       <div class="ses-satir" data-grup="kritik">
         <label class="ses-satir__ad" for="sesKritikTur">Alarm Sesi</label>
         <select class="ayar__secim" id="sesKritikTur"></select>
@@ -235,7 +235,6 @@
 
       <div class="ses-ayrac"></div>
       <label class="secenek"><input type="checkbox" id="sesCikis" checked><span>23:30 fırın ürünlerini çıkar sesi</span></label>
-      <label class="secenek"><input type="checkbox" id="sesAtik" checked><span>Süresi dolan ürün: atığa çık sesi</span></label>
       <div class="ses-satir" data-grup="cikis">
         <label class="ses-satir__ad" for="sesCikisTur">Çıkış Sesi</label>
         <select class="ayar__secim" id="sesCikisTur"></select>

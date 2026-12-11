@@ -112,7 +112,7 @@ Raftaki taze ürün (önceki dilimden kalan, ek dahil; fazla hariç, o kredide) 
 Atığa çıkacaklar rafta sayılmaz (`taze`). Kartta çıkış mor, acil pişirme kırmızı, fazla sarı.
 Asistan > Fırın > Fırın Bildirimi'nde yeni yöntemde uyarı türü tikleri (`jbaFirinGizli.turler`, kapatılanlar); acil pişirme her zaman gelir. Her ürünün olay kaydı defterde (`k.ol`, `M.olaylar`);
 sipariş kartında "Pişirme ve Satış Saatleri" penceresi okur. Çıkış rengi mor.
-Süresi dolan parti için atık sesi `arka-plan/firin-ses.js` (`atikKontrol`).
+Fırın sesi (`arka-plan/firin-ses.js`) yeni yöntemde yalnız satış rafı 0'a düşürüp ACİL PİŞİR çıkınca öter (`u.yeni`, `acil`, raf 0); atık, çıkar + pişir, öneri, hazırlık ve fazla sessiz, atık sesi kaldırıldı (1.0.18).
 Satış saatleri depo panelinin stok hareketlerinden (`sayfa-koprusu.js` `firinSatislari`, 5 dk'da bir, 2 sn sayfa arası):
 satış anı siparişin rezervasyonu (`StockReservation`), raftan toplama (`FromPickingToPickingBasket`) doğrular; teslim saati
 pişirmeden sonra düştüğü için kullanılmaz. "Raf boşken pişti" kararı (`rafOncesi`) bu saatlerle;

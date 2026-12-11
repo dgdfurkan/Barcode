@@ -446,7 +446,7 @@
     var SES_VARSAYILAN = {
         duzey: 100, satis: 'her', ses: 'zil', tekrar: 1,
         kritik: true, kritikSes: 'siren', kritikSure: 5, kritikTekrar: 2, kritikAralik: 30, kritikEnCok: 0,
-        cikis: true, cikisSes: 'alarm', cikisSure: 5, cikisTekrar: 2, hatirlat: 50, atik: true
+        cikis: true, cikisSes: 'alarm', cikisSure: 5, cikisTekrar: 2, hatirlat: 50
     };
     /* Ayar alanı -> öğe kimliği; sayılar sayı olarak saklanır */
     var SES_ALAN = {
@@ -484,11 +484,9 @@
         sesEl('sesDuzeyYazi').textContent = '%' + a.duzey;
         sesEl('sesKritik').checked = a.kritik;
         sesEl('sesCikis').checked = a.cikis;
-        sesEl('sesAtik').checked = a.atik !== false;
         sesGrup('satis', a.satis === 'her');
         sesGrup('kritik', a.kritik);
-        // Çıkış sesi hem 23:30'da hem süresi dolan partide çalar
-        sesGrup('cikis', a.cikis || a.atik !== false);
+        sesGrup('cikis', a.cikis);
         sesGrup('gunsonu', a.cikis);
         var parca = [a.satis === 'her' ? 'Her satışta' : 'Satış sessiz', a.kritik ? 'kritik alarm açık' : 'kritik alarm kapalı', '%' + a.duzey];
         var ozet = sesEl('sesOzet');
@@ -498,8 +496,7 @@
         var y = {
             duzey: parseInt(sesEl('sesDuzey').value, 10) || 100,
             kritik: sesEl('sesKritik').checked,
-            cikis: sesEl('sesCikis').checked,
-            atik: sesEl('sesAtik').checked
+            cikis: sesEl('sesCikis').checked
         };
         Object.keys(SES_ALAN).forEach(function (k) {
             var v = sesEl(SES_ALAN[k]).value;

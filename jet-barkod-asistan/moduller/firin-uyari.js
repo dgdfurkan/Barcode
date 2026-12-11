@@ -375,20 +375,14 @@
     /* YENİ YÖNTEM: hesap moduller/firin-hesap.js yeniOneriler (pişirme paneliyle ortak) */
     function yeniYontemListesi(stoklu, simdi, suan) {
         var liste = JBA.firinHesap.yeniOneriler(stoklu, JBA.firinHesap.ayarlar(), null, simdi).map(function (r) {
-            // Süresi dolan ve rafta duran partiler (FIFO: satış önce en eskiden düşer)
-            var dolan = ((r.motor && r.motor.partiler) || []).filter(function (x) { return x.adet > 0 && x.bitis <= simdi; });
             return Object.assign({
                 ad: r.name, gorsel: r.imgSrc, raf: r.currentStock, donuk: r.frozenStock, oneri: r.currentTarget,
                 pisir: r.amountToCook, eskiCikar: r.eskiCikar, seviye: r.alertLevel, sebep: r.reason,
                 donukYok: r.displayKind === 'bread-no-frozen',
                 oneriler: r.recommendations.slice(0, 4), satislar: (r.satislar || []).slice(0, 4),
                 pisenler: (r.pisenler || []).slice(0, 4),
-                // Kritik stok alarm sesi yalnız stok korumasında (arka-plan/firin-ses.js)
-                sadeceOneri: r.sadeceOneri,
-                // Atığa çık sesi (arka-plan/firin-ses.js): parti başına bir kez, sonra hatırlatma.
-                // Partinin saati defterde kesin değilse (bugün ilk kontrol, panelden tahmin) ses çalmaz.
-                cikisParti: dolan.length ? Math.min.apply(null, dolan.map(function (x) { return x.z; })) : 0,
-                cikisKesin: dolan.some(function (x) { return !x.tahmini; }),
+                // Alarm sesi (arka-plan/firin-ses.js) yeni yöntemde yalnız raf 0 ve acil pişirmede
+                sadeceOneri: r.sadeceOneri, yeni: true,
                 // Atık tablosu: hangi saatte kaç pişti, kaçı satıldı, kaçı atık; altta yeni dilimin pişirmesi
                 cikisPartileri: r.motor && r.motor.cikisPartileri, yeniDilim: r.motor && r.motor.yeniDilim,
                 sebepKisa: r.motor && r.motor.sebepKisa, tur: r.motor && r.motor.tur,
