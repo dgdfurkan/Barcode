@@ -18,6 +18,10 @@
  * Kart bildirim gibi daralmış gelir: yalnız başlık ve tek satır özet ("08-12 ·
  * 10 adet pişir"). Başlığa ya da çarpının yanındaki oka basınca liste açılır,
  * tekrar basınca kapanır. Sayfa yenilenince yine daralmış başlar.
+ * Yeni uyarı gelince (listede olmayan ürün ya da ürünün uyarısı değişti) kart
+ * kendiliğinden açılır, ayardaki süre (10 sn - 5 dk) dolunca tek satıra iner.
+ * Fare kartın üstündeyken inmez. Ayar Asistan > Fırın > Fırın Bildirimi
+ * (jbaFirinPano: { ac, kucul sn }; kucul 0 = inmez).
  * Sağ üstteki çarpı kartı yalnız bir tur gizler: seçilen kontrol sıklığı
  * (15 sn, 30 sn, 1 dk...) dolunca, pişirme hâlâ gerekiyorsa kart geri gelir.
  * Kalıcı susturma yok; o ürün başına erteleme. Bilinen durum için ürün başına 1-4 saat ertelenebiliyor
@@ -43,6 +47,11 @@
 
     var etkin = false;
     var panoAcik = false;   // daralmış başlar; başlık ya da okla açılır (sayfa yenilenince yine kapalı)
+    /* Asistan ayarı (jbaFirinPano): yeni uyarı gelince aç, açık kart kaç saniye sonra insin (0: inmez) */
+    var panoAyar = { ac: true, kucul: 300 };
+    var kuculZamanlayici = null;
+    /* Son çizimdeki uyarılar (ad|eylem|tür); null: sayfa açıldı, henüz veri gelmedi (ilk liste yeni sayılmaz) */
+    var gorulen = null;
     var kap = null;
     var kok = null;
     var son = { liste: [] };
@@ -588,6 +597,8 @@
     function kaldir() {
         clearTimeout(simZamanlayici);
         simZamanlayici = null;
+        clearTimeout(kuculZamanlayici);
+        kuculZamanlayici = null;
         if (boyGozcu) { boyGozcu.disconnect(); boyGozcu = null; }
         document.documentElement.removeAttribute('data-jba-firin-alt');
         if (kap) kap.remove();
@@ -997,17 +1008,61 @@
         if (d) d.setAttribute('aria-label', panoAcik ? 'Ayrıntıları kapat' : 'Ayrıntıları aç');
     }
 
+    /* Kartı aç ya da tek satıra indir; kapanırken açık pencere ve erteleme seçenekleri de kapanır */
+    function panoAyarla(ac) {
+        panoAcik = ac;
+        if (!ac && kok) {
+            if (gecmisAd != null) gecmisKapat(false);
+            var acikErtele = kok.querySelector('.ertele[data-acik="1"]');
+            if (acikErtele) erteleAcKapa(acikErtele, false);
+        }
+        panoDurumYaz();
+        kuculKur();
+    }
+
+    /* Açık kart ayardaki süre dolunca iner; fare kartın ya da saatler penceresinin üstündeyse süre baştan başlar */
+    function kuculKur() {
+        clearTimeout(kuculZamanlayici);
+        kuculZamanlayici = null;
+        if (!panoAcik || !kok || !(panoAyar.kucul > 0)) return;
+        kuculZamanlayici = setTimeout(function () {
+            kuculZamanlayici = null;
+            if (!panoAcik || !kok) return;
+            if (kok.querySelector('.pano:hover, .gecmis:hover')) { kuculKur(); return; }
+            panoAyarla(false);
+        }, panoAyar.kucul * 1000);
+    }
+
+    /* Yeni uyarı: önceki çizimde olmayan ürün ya da ürünün eylemi/türü değişti (adet değişimi yeni sayılmaz) */
+    function yeniUyariVar(liste) {
+        var imz = liste.map(function (u) {
+            var c = u.cikar ? sayi(u.raf) : sayi(u.eskiCikar);
+            return u.ad + '|' + (c > 0 ? 'c' : '') + (!u.cikar && sayi(u.pisir) > 0 ? 'p' : '') + '|' + (u.acil ? 'acil' : u.seviye);
+        });
+        var yeni = gorulen !== null && imz.some(function (x) { return gorulen.indexOf(x) < 0; });
+        gorulen = imz;
+        return yeni;
+    }
+
+    function panoAyarOku(sonra) {
+        try {
+            chrome.storage.local.get('jbaFirinPano', function (r) {
+                void chrome.runtime.lastError;
+                var a = r && r.jbaFirinPano;
+                panoAyar = {
+                    ac: !(a && a.ac === false),
+                    kucul: a && [0, 10, 15, 60, 300].indexOf(Number(a.kucul)) > -1 ? Number(a.kucul) : 300
+                };
+                if (sonra) sonra();
+            });
+        } catch (e) { /* yetim bağlam */ }
+    }
+
     function tiklama(e) {
         var hedef = e.target && e.target.closest ? e.target.closest('button') : null;
         if (!hedef) return;
         if (hedef.classList.contains('bas') || hedef.classList.contains('daralt')) {
-            panoAcik = !panoAcik;
-            if (!panoAcik) {
-                if (gecmisAd != null) gecmisKapat(false);
-                var acikErtele = kok.querySelector('.ertele[data-acik="1"]');
-                if (acikErtele) erteleAcKapa(acikErtele, false);
-            }
-            panoDurumYaz();
+            panoAyarla(!panoAcik);
             return;
         }
         if (hedef.classList.contains('git')) {
@@ -1102,7 +1157,13 @@
         if (!son.sim && simdi < gizliBitis) { kaldir(); return; }
         // Simülasyonda her şey ertelendiyse simülasyon biter, bekleyen gerçek veri gelir
         if (son.sim && !liste.length) { kaldir(); simBitir(); return; }
-        if (!etkin || !PANO_YOLU.test(location.pathname) || !liste.length) { kaldir(); return; }
+        if (!etkin || !PANO_YOLU.test(location.pathname)) { kaldir(); return; }
+        // Yeni uyarı gelince kart kendiliğinden açılır (ayar); liste boşalınca bir sonraki uyarı yeni sayılır
+        var kendiAc = false;
+        // (kart zaten açıksa inme süresi baştan başlar: yeni uyarı tam süre görünsün)
+        if (!son.sim && (son.veri || gorulen !== null) && yeniUyariVar(liste) && panoAyar.ac) kendiAc = true;
+        if (!liste.length) { panoAcik = false; kaldir(); return; }
+        if (kendiAc) panoAcik = true;
 
         var dilimler = Array.isArray(son.dilimler) ? son.dilimler : DILIM_AD;
         var simdiki = typeof son.simdiki === 'number' ? son.simdiki : -1;
@@ -1157,6 +1218,7 @@
             var odakSinif = odak && odak.classList ? ['saatler', 'ertele__ac'].filter(function (s) { return odak.classList.contains(s); })[0] : null;
             cizili.innerHTML = icerik;
             panoDurumYaz();
+            if (kendiAc) kuculKur();
             var yeni = cizili.querySelector('.liste');
             if (yeni) yeni.scrollTop = st;
             if (odakAd != null && odakSinif) {
@@ -1177,9 +1239,12 @@
         kok.innerHTML = '<style>' + STIL + '</style><div class="pano" role="alert" aria-live="polite">' + icerik + '</div>';
         kartImza = imza;
         panoDurumYaz();
+        kuculKur();
 
         var pano = kok.querySelector('.pano');
         pano.addEventListener('click', tiklama);
+        // Fare karttan ayrılınca inme süresi baştan başlar
+        pano.addEventListener('mouseleave', function () { if (panoAcik) kuculKur(); });
         pano.addEventListener('keydown', function (e) {
             if (e.key !== 'Escape') return;
             var acik = kok.querySelector('.ertele[data-acik="1"]');
@@ -1384,11 +1449,13 @@
             }
             if (!m || m.type !== 'JBA_FIRIN_UYARI') return false;
             var liste = Array.isArray(m.liste) ? m.liste.filter(function (u) { return u && typeof u.ad === 'string'; }) : [];
-            var yeni = { liste: liste, dilimler: m.dilimler, simdiki: m.simdiki, sim: !!m.sim, sure: m.sure, mod: m.mod };
+            var yeni = { liste: liste, dilimler: m.dilimler, simdiki: m.simdiki, sim: !!m.sim, sure: m.sure, mod: m.mod, veri: !m.sim };
             if (Number(m.aralikMs) >= 5000) aralikMs = Math.min(10 * 60 * 1000, Number(m.aralikMs));
             if (m.sim) {
                 // Gerçek uyarı varken simülasyon gösterilirse süre bitince gerçek geri gelir
                 yeni.gercek = son && !son.sim ? son : (son && son.gercek) || null;
+                // Simülasyon gerçek kartın davranışını gösterir: ayar açıksa açılır, süresi dolunca iner
+                if (panoAyar.ac && liste.length) panoAcik = true;
                 ciz(yeni);
                 return false;
             }
@@ -1404,6 +1471,7 @@
             if (d.jbaFirinRafAlani) rafAlaniOku();
             if (d.jbaFirinGerekli) gerekliOku();
             if (d.jbaFirinGizli) gizliOku(function () { if (son && !son.sim) ciz(son); });
+            if (d.jbaFirinPano) panoAyarOku(kuculKur);
             // Başka sekmede ertelendi ya da geri alındı
             if (d[ERTELE_ANAHTARI] && !son.sim) erteleOku(function () { ciz(son); });
         });
@@ -1413,6 +1481,7 @@
     gerekliOku();
     gizliOku();
     erteleOku();
+    panoAyarOku();
     window.addEventListener('resize', function () { if (gecmisAd != null) gecmisKonum(); });
 
     // Deneme ve hata ayıklama için: (sonuc, sim, mod) → bildirim cevabı

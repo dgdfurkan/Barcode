@@ -107,6 +107,8 @@ Atık: ömür ayarlı (4 / 4,5 / 5 sa, varsayılan 4,5), parti dilimi bitmeden a
 Fazla pişirme `fazla` satırı: "Ekleme Yapma". Fazla her gözlemde baştan hesaplanır (`fazlaYenile`): ek hakkı öneri × tolerans,
 raf pişirmeden önce boşsa tek adet her zaman serbest; fazla pişen sonraki dilim önerisinden düşer (uyum gün toplamına bakar).
 Ek pişirme yalnız öneri pişmiş ve raf boşken: tek adet, ACİL PİŞİR. Rafta ürün varken ek istenmez (eşik/ileri ayarı kalktı).
+Raftaki taze ürün (önceki dilimden kalan, ek dahil; fazla hariç, o kredide) dilimin önerisinden düşer (`rafta`): elde varsa "öneri eksik" yok,
+ömrü dolunca "1 Çıkar · 1 Pişir". Hazırlıkta dilim başı + pişirme süresinden önce ölen ürün sayılmaz.
 Atığa çıkacaklar rafta sayılmaz (`taze`). Kartta çıkış mor, acil pişirme kırmızı, fazla sarı.
 Asistan > Fırın > Fırın Bildirimi'nde yeni yöntemde uyarı türü tikleri (`jbaFirinGizli.turler`, kapatılanlar); acil pişirme her zaman gelir. Her ürünün olay kaydı defterde (`k.ol`, `M.olaylar`);
 sipariş kartında "Pişirme ve Satış Saatleri" penceresi okur. Çıkış rengi mor.
@@ -118,6 +120,7 @@ pişirme saati aynı istekten (`FromFrozenToPicking`, Donuk > Toplama), saniyesi
 (`kesinlestir`, `D.pm`), tahmini saat hiçbir yerde gösterilmez; hareketi okunmamış parti "Saat okunuyor", o sırada dakikada bir sorulur;
 
 kontrol panelindeki fırın bildirimi (`moduller/firin-uyari.js`) 340 px, daralmış gelir: başlık + tek satır özet ("08-12 · 10 adet pişir"),
+yeni uyarı gelince (yeni ürün ya da eylem/tür değişti, adet değil) kendiliğinden açılır, 10 sn - 5 dk sonra iner, fare üstündeyken inmez (`jbaFirinPano`),
 başlığa ya da çarpının yanındaki oka basınca liste açılır, sayfa yenilenince yine daralmış;
 sipariş kartı kapalı başlar, tıklayınca açılır; saatler düğmesinin üstüne gelince pencere hemen açılır (120 ms), çıkınca kapanır (150 ms),
 sola pencereye giden fareye geçiş üçgeni var; tıklayınca sabitlenir.

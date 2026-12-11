@@ -218,6 +218,37 @@
         });
     }
 
+    /* Fırın bildirim kartı: yeni uyarıda açılma ve kendiliğinden küçülme (moduller/firin-uyari.js); varsayılan açılır, 5 dk sonra iner */
+    var firinPano = document.getElementById('firinPano');
+    if (firinPano) {
+        var PANO_SURE = [0, 10, 15, 60, 300];
+        var panoDeger = { ac: true, kucul: 300 };
+        var panoCiz = function () {
+            var v = { ac: panoDeger.ac ? '1' : '0', kucul: String(panoDeger.kucul) };
+            Array.prototype.forEach.call(firinPano.querySelectorAll('[data-pano]'), function (g) {
+                var alan = g.getAttribute('data-pano');
+                Array.prototype.forEach.call(g.querySelectorAll('button'), function (b) {
+                    b.setAttribute('aria-checked', String(b.getAttribute('data-deger') === v[alan]));
+                });
+            });
+        };
+        chrome.storage.local.get('jbaFirinPano', function (r) {
+            var a = r && r.jbaFirinPano;
+            panoDeger = { ac: !(a && a.ac === false), kucul: a && PANO_SURE.indexOf(Number(a.kucul)) > -1 ? Number(a.kucul) : 300 };
+            panoCiz();
+        });
+        firinPano.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-pano] button');
+            if (!b) return;
+            var alan = b.closest('[data-pano]').getAttribute('data-pano');
+            var d = b.getAttribute('data-deger');
+            if (alan === 'ac') panoDeger.ac = d === '1';
+            else panoDeger.kucul = Number(d);
+            panoCiz();
+            chrome.storage.local.set({ jbaFirinPano: { ac: panoDeger.ac, kucul: panoDeger.kucul } });
+        });
+    }
+
     /* La Lorraine takibi (arka-plan/firin-tedarik.js); varsayılan açık */
     var llAcik = document.getElementById('laLorraineAcik');
     if (llAcik) {

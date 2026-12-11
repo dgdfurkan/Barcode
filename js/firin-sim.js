@@ -891,7 +891,7 @@
                 '<div class="as-kart__bas"><div class="as-kart__baslik"><h2 id="fsBaslik">Fırın Pişirme Simülasyonu</h2>' +
                 '<p>Yeni yöntem bir gün boyunca. Hesap Asistan\'ın kendi motoru: burada ne görürsen panelde de o çıkar.</p></div></div>' +
                 '<ul class="fs-kurallar">' +
-                    kural(IKON.saat, 'Dilimden Önce Pişir', 'Öneri dilim başlamadan fırında') +
+                    kural(IKON.saat, 'Dilimden Önce Pişir', 'Raftaki taze öneriden düşülür') +
                     kural(IKON.kum, '<span id="fsKural2"></span>', 'En erken dilimi bitince çıkar') +
                     kural(IKON.fifo, 'Önce Eski Satılır', 'Satış en eski partiden düşer') +
                     kural(IKON.ekle, 'Raf Boşsa Tek Adet', '', 'fsKural4') +
@@ -1219,6 +1219,7 @@
             var deger = pisir > 0 ? '<b class="is-pisir">+' + pisir + (tur === 'ek' ? ' ek' : '') + (uyg ? ' pişti' : ' pişir') + '</b>'
                 : !y.oneri ? '<b>Öneri yok</b>'
                 : y.pisen >= y.oneri ? '<b class="is-tamam">' + IKON.tik + y.pisen + ' / ' + y.oneri + ' pişti</b>'
+                : y.pisen + (y.rafta || 0) >= y.oneri ? '<b class="is-tamam">' + IKON.tik + 'Rafta ' + y.rafta + ' taze</b>'
                 : '<b class="is-pisir">Donukta yok</b>';
             h += '<div class="fs-atik__dilim"><span>' + M.dkYazi(M.DILIM[y.j].bas * 60) + '-' + M.dkYazi(M.DILIM[y.j].son * 60) + ' dilimi</span>' + deger + '</div>';
         }

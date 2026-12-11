@@ -732,12 +732,27 @@
             var krediYazi = function (d) {
                 return kredi[d] ? ', ' + kredi[d] + ' adedi önceki fazladan sayıldı' : '';
             };
+            // Rafta duran taze ürün dilimin önerisine sayılır: önceki dilimden kalan (ek ve açıklanamayan
+            // artış dahil) ürün ömrü sürdükçe yeni dilimin önerisini karşılar, ömrü dolunca "çıkar + pişir" gelir.
+            // Dilimin kendi öneri payı k.at'ta, fazla pişen kredide sayılıyor: ikisi buraya girmez.
+            var rafta = function (d, an) {
+                var n = 0;
+                k.p.forEach(function (x) {
+                    if (x.k <= 0 || x.f || x.d > d || (x.d === d && !x.e)) return;
+                    if (bitis(x, satis, ayar, tb) > an) n += x.k;
+                });
+                return Math.min(n, taze);
+            };
+            var raftaYazi = function (n) { return n ? ', rafta ' + n + ' taze' : ''; };
 
             // 2) Gelecek dilimin hazırlığı
             var hazir = hazirlikta(dk, j, ayar, u.ad) || (i === -1 && dk >= DILIM[0].bas * 60 - onceDk(u.ad, ayar));
             var jj = i === -1 ? 0 : j;
             if (hazir && jj <= 3) {
-                var gerek = Math.max(0, oneri[jj] - k.at[jj] - kredi[jj]);
+                // Dilim başladıktan sonra, yeni pişirme fırından çıkana kadar ömrü süren raf ürünü
+                // (dilim başında hemen atığa gidecek ürün sayılmaz: dilimin partisi önceden hazır olsun)
+                var rj = rafta(jj, tb + (DILIM[jj].bas * 60 + pr.coz + pr.dk) * DK);
+                var gerek = Math.max(0, oneri[jj] - k.at[jj] - kredi[jj] - rj);
                 if (gerek > 0) {
                     s.tur = 'hazirlik';
                     s.dilim = jj;
@@ -748,25 +763,27 @@
                     // Kritik alarm yalnız raf gerçekten boşken (atığa çıkacak ürün rafta duruyorsa satılabilir, çalmaz)
                     if (raf === 0 && i >= 0) s.sadeceOneri = false;
                     parca.push((s.pisir
-                        ? dilimKisa(jj) + ' için ' + s.pisir + ' adet pişir (öneri ' + oneri[jj] + (k.at[jj] ? ', pişen ' + k.at[jj] : '') + krediYazi(jj) + '). ' +
+                        ? dilimKisa(jj) + ' için ' + s.pisir + ' adet pişir (öneri ' + oneri[jj] + (k.at[jj] ? ', pişen ' + k.at[jj] : '') + krediYazi(jj) + raftaYazi(rj) + '). ' +
                             (dk >= s.koyma ? 'Hemen fırına koy' : dkYazi(s.koyma) + ' gibi fırına koy') +
                             (pr.p ? ' (' + pr.p + ', ' + (pr.coz ? pr.coz + ' dk çözdür, ' : '') + pr.dk + ' dk)' : '') + '.'
-                        : dilimKisa(jj) + ' önerisi ' + oneri[jj] + (k.at[jj] ? ', pişen ' + k.at[jj] : '') + krediYazi(jj) + '.'));
+                        : dilimKisa(jj) + ' önerisi ' + oneri[jj] + (k.at[jj] ? ', pişen ' + k.at[jj] : '') + krediYazi(jj) + raftaYazi(rj) + '.'));
                     if (gerek > donuk) parca.push(donuk ? 'Donuk yetmiyor (' + donuk + ').' : 'Donukta ürün yok.');
                 }
             }
 
-            // 3) Şimdiki dilim: öneri eksiği ya da ek pişirme
+            // 3) Şimdiki dilim: öneri eksiği ya da ek pişirme. Raftaki taze ürün öneriyi karşılıyorsa
+            //    pişirme istenmez; o ürünün ömrü dolunca atığa çıkılır ve yerine pişirilir.
             if (!s.tur && i >= 0 && i <= 3 && !hazir) {
-                var eksik = Math.max(0, oneri[i] - k.at[i] - kredi[i]);
+                var ri = rafta(i, simdi);
+                var eksik = Math.max(0, oneri[i] - k.at[i] - kredi[i] - ri);
                 if (eksik > 0) {
                     s.tur = 'dilim';
                     s.dilim = i;
                     s.pisir = Math.min(eksik, donuk);
                     s.sadeceOneri = raf > 0;
                     parca.push(s.pisir
-                        ? dilimKisa(i) + ' için ' + s.pisir + ' adet pişir (öneri ' + oneri[i] + (k.at[i] ? ', pişen ' + k.at[i] : '') + krediYazi(i) + ').'
-                        : dilimKisa(i) + ' önerisi ' + oneri[i] + (k.at[i] ? ', pişen ' + k.at[i] : '') + krediYazi(i) + '.');
+                        ? dilimKisa(i) + ' için ' + s.pisir + ' adet pişir (öneri ' + oneri[i] + (k.at[i] ? ', pişen ' + k.at[i] : '') + krediYazi(i) + raftaYazi(ri) + ').'
+                        : dilimKisa(i) + ' önerisi ' + oneri[i] + (k.at[i] ? ', pişen ' + k.at[i] : '') + krediYazi(i) + raftaYazi(ri) + '.');
                     if (eksik > donuk) parca.push(donuk ? 'Donuk yetmiyor (' + donuk + ').' : 'Donukta ürün yok.');
                 } else if (oneri[i] > 0 && taze === 0 && dk < EK_SON_DK) {
                     // Öneri pişti, raf boş: bulunurluk için tek adet (ACİL PİŞİR). Rafta ürün varken ek istenmez.
@@ -809,10 +826,12 @@
             if (s.cikar) {
                 // Atık kartında: şimdiki (ya da hazırlığı süren) dilimin önerisi ve pişeni
                 var yj = s.tur === 'hazirlik' || s.tur === 'dilim' ? s.dilim : Math.max(0, Math.min(3, i));
-                s.yeniDilim = { j: yj, oneri: oneri[yj], pisen: k.at[yj] + kredi[yj] };
+                var ry = rafta(yj, s.tur === 'hazirlik' ? tb + (DILIM[yj].bas * 60 + pr.coz + pr.dk) * DK : simdi);
+                s.yeniDilim = { j: yj, oneri: oneri[yj], pisen: k.at[yj] + kredi[yj], rafta: ry };
                 // Pişirme yoksa sonraki dilim için ne yapılacağı (pişirme varsa onun cümlesi söylüyor)
                 if (!s.tur || s.tur === 'fazla') {
                     s.cikisSonra = oneri[yj] && k.at[yj] + kredi[yj] >= oneri[yj] ? dilimKisa(yj) + ' önerisi pişti, yeni pişirme gerekmez.'
+                        : oneri[yj] && k.at[yj] + kredi[yj] + ry >= oneri[yj] ? dilimKisa(yj) + ' önerisini rafta kalan ' + ry + ' taze ürün karşılıyor, yeni pişirme gerekmez.'
                         : !oneri[yj] ? dilimKisa(yj) + ' için öneri yok, pişirme yapma.'
                         : dilimKisa(yj) + ' önerisi ' + oneri[yj] + ', pişen ' + k.at[yj] + krediYazi(yj) + '.';
                     parca.push(s.cikisSonra);

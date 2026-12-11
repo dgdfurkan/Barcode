@@ -111,6 +111,22 @@
               <p class="ayar__ozet">Kapalıyken yalnız ACİL PİŞİR bildirilir. Açıkken rafta olup hedefin altında kalan ürünler de gelir; alarm sesi onlarda çalmaz.</p>
             </div>
             <div class="kat__secenekler" id="firinTurler" hidden>
+              <div class="kat__secenekler" id="firinPano">
+                <p class="ses-baslik">Yeni Uyarı Gelince</p>
+                <div class="secim" role="radiogroup" aria-label="Yeni uyarı gelince" data-pano="ac">
+                  <button type="button" role="radio" data-deger="1" aria-checked="true">Kart Açılsın</button>
+                  <button type="button" role="radio" data-deger="0" aria-checked="false">Kapalı Kalsın</button>
+                </div>
+                <p class="ses-baslik">Kendiliğinden Küçülme</p>
+                <div class="secim" role="radiogroup" aria-label="Açılan kart kendiliğinden küçülsün" data-pano="kucul">
+                  <button type="button" role="radio" data-deger="10" aria-checked="false">10 sn</button>
+                  <button type="button" role="radio" data-deger="15" aria-checked="false">15 sn</button>
+                  <button type="button" role="radio" data-deger="60" aria-checked="false">1 dk</button>
+                  <button type="button" role="radio" data-deger="300" aria-checked="true">5 dk</button>
+                  <button type="button" role="radio" data-deger="0" aria-checked="false">Küçülmesin</button>
+                </div>
+                <p class="ayar__ozet">Yeni pişirme ya da atığa çıkma gelince sağ üstteki kart açılır, bu süre dolunca tek satıra iner. Fare kartın üstündeyken küçülmez. Kapalı Kalsın seçiliyse kart tek satır gelir, başlığa basınca açılır.</p>
+              </div>
               <p class="ses-baslik">Bildirilecek Uyarılar</p>
               <label class="secenek"><input type="checkbox" data-tur="cikis" checked><span>Atığa çık</span></label>
               <label class="secenek"><input type="checkbox" data-tur="fazla" checked><span>Ekleme yapma (fazla pişirme)</span></label>

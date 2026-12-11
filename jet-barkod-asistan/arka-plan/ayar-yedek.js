@@ -32,6 +32,7 @@ const AY_ANAHTARLAR = [
     'jbaFirinYontem',    // fırın pişirme yöntemi
     'jbaFirinGerekli',
     'jbaFirinGizli',     // fırın bildiriminde kapatılan uyarı türleri
+    'jbaFirinPano',      // fırın bildirim kartı: yeni uyarıda açılma, kendiliğinden küçülme
     'jbaFirinNobet',
     'jbaLaLorraine',     // fırın tedarik uyarısı
     'jbaGunlukAyar',     // günlük sayım
