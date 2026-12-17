@@ -24,6 +24,20 @@
  *
  * Sayfalar `JBGetirUrun.dinle(fn)` ile haber alır: sonuç gelince yalnız
  * etkilenen satırlar yeniden çizilir.
+ *
+ * EMİN OLMADAN TAHMİN GÖSTERİLMEZ
+ * Görsel ya da görsel + kısa ad ürünü buluyorsa o gösterilir (güvenli).
+ * Yalnız adla ya da yalnız görselle bulunan tahmin (Erikli 5 L mi 1,5 L mi
+ * belli değil) raf etiketi sorulurken gösterilmez: satır kısa süre hayalet
+ * "Barkod aranıyor" olur, cevap gelince doğru ürün yerine oturur. Soru
+ * sorulamıyorsa (Asistan yok, panel kapalı) tahmin gösterilir.
+ *
+ * ÖĞRENİLEN GÖRSELLER HESAPTA
+ * Raf etiketinin ya da franchise sipariş detayının bağladığı satır
+ * (görsel + ad → ürün) hesaba da yazılır (asistan_ayar.getirUrunOgren).
+ * Başka cihaz ve sonraki açılış aynı satırı sormadan, beklemeden bulur.
+ * Siparişler sayfası öğrenilmiş satırı sipariş detayıyla yine doğrular;
+ * Getir görseli başka boyuta verdiyse kayıt kendiliğinden düzelir.
  * ============================================================================
  */
 (function (global) {
@@ -42,6 +56,9 @@
     var ODAK_ARA_MS = 5000;
     var SURUM = 2;                // bundan eski "bulunamadı" kayıtları geçersiz
     var ASISTAN_EN_AZ = [0, 61, 0];
+    var HESAP_ANAHTAR = 'getirUrunOgren';   // asistan_ayar.anahtar
+    var HESAP_SINIR = 40000;                 // bayt; satır 64 KB (pg_column_size, jsonb başlıkları payı)
+    var HESAP_GECIKME = 4000;
 
     var harita = yukle();
     var bekleyen = new Map();     // anahtar → satır (yola çıkacak)
@@ -142,6 +159,19 @@
 
     function durumMetni(satir) { return METIN[durumu(satir)] || ''; }
 
+    /** Satır için raf etiketi şu an soruluyor ya da sırada mı (cevap gelince değişecek) */
+    function soruluyor(satir) {
+        var k = E.satirAnahtari(satir);
+        return bekleyen.has(k) || ucusta.has(k);
+    }
+
+    /* Eşleşme gösterilecek kadar güvenli mi: ad ve görsel kesin bağladı ya da
+       görsel ile kısa ad aynı ürünü gösteriyor. Yalnız adla ya da yalnız
+       görselle bulunan tahmin güvenli değil. */
+    function guvenliMi(r) {
+        return !!(r && r.urun && (r.kesin || (r.yol === 'kisa' && r.gorselde && !r.cakisma)));
+    }
+
     function iste(satirlar) {
         var eklendi = false;
         var simdi = Date.now();
@@ -240,6 +270,7 @@
             } : null;
             harita[r.anahtar] = { u: u, t: simdi, v: SURUM };
             gelen[r.anahtar] = true;
+            if (u) hesapPlanla();
         });
         b.anahtarlar.forEach(function (k) {
             ucusta.delete(k);
@@ -333,6 +364,7 @@
         var r = E.eslestir(satir, d);
         // Kesin eşleşme yeter; barkodu yoksa raf etiketine de sorulur
         if (r.kesin && kodlar(r.urun).length) return { durum: 'katalog', urun: r.urun, getir: null, metin: '', kesin: true };
+        var guvenli = guvenliMi(r);
         var g = bul(satir);
         if (g) {
             var k = d.byId.get(String(g.id).toLowerCase());
@@ -346,13 +378,138 @@
         }
         if (g === undefined && !sorma) iste(satir);
         if (r.kesin) return { durum: 'katalog', urun: r.urun, getir: null, metin: '', kesin: true };
-        // Kararsız eşleşme varsa raf etiketi cevap verene kadar o gösterilir
+        // Görsel + kısa ad aynı ürünü gösteriyor: o gösterilir, raf etiketi arkada doğrular
+        if (r.urun && guvenli) return { durum: 'katalog', urun: r.urun, getir: null, metin: '', gecici: true, guvenli: true };
+        // Yalnız adla ya da görselle tahmin: raf etiketi sorulurken tahmin gösterilmez
+        if (r.urun && g === undefined && soruluyor(satir)) {
+            return { durum: 'hayalet', urun: null, getir: null, metin: METIN.araniyor, tahmin: r.urun };
+        }
+        // Sorulamıyor ya da Getir bulamadı: tahmin gösterilir (başka dayanak yok)
         if (r.urun) return { durum: 'katalog', urun: r.urun, getir: null, metin: '', gecici: true };
         return { durum: 'hayalet', urun: null, getir: null, metin: durumMetni(satir) };
     }
 
+    /* ------------------------------------------------------------ öğrenme */
+
+    /**
+     * Başka kaynağın (franchise sipariş detayı) kesin bağladığı satırı önbelleğe
+     * ve hesaba yazar: aynı görsel + ad bir dahaki sefer beklemeden bulunur.
+     * @param {{ad, gorsel}} satir
+     * @param {{id, ad?, barkodlar?}} urun
+     */
+    function ogren(satir, urun) {
+        if (!satir || !satir.ad || !urun || !/^[a-f0-9]{24}$/i.test(String(urun.id || ''))) return false;
+        var k = E.satirAnahtari(satir);
+        var id = String(urun.id).toLowerCase();
+        var var_ = harita[k] && harita[k].u;
+        var barkodlar = (Array.isArray(urun.barkodlar) ? urun.barkodlar : []).map(String).filter(Boolean).slice(0, 16);
+        if (var_ && var_.id === id && Date.now() - (harita[k].t || 0) < VAR_MS / 2 &&
+            barkodlar.every(function (b) { return var_.barkodlar.indexOf(b) !== -1; })) return false;
+        harita[k] = {
+            u: { id: id, ad: String(urun.ad || satir.ad || '').slice(0, 200), gorsel: '', barkodlar: barkodlar },
+            t: Date.now(), v: SURUM
+        };
+        kaydet();
+        hesapPlanla();
+        return true;
+    }
+
+    function kullanici() {
+        try {
+            var o = global.authUtils && global.authUtils.checkAuth();
+            return o && o.username && !o.isGuest ? o.username : null;
+        } catch (e) { return null; }
+    }
+
+    /* Hesap biçimi: { s: 1, l: { anahtar: [id, zaman, ad, barkodlar] } } */
+    function hesapBirlestir(v) {
+        if (!v || !v.l || typeof v.l !== 'object') return false;
+        var degisti = false;
+        var simdi = Date.now();
+        Object.keys(v.l).forEach(function (k) {
+            var x = v.l[k];
+            if (!Array.isArray(x) || !/^[a-f0-9]{24}$/.test(String(x[0] || '')) || typeof k !== 'string' || k.length > 400) return;
+            var t = Number(x[1]) || 0;
+            if (simdi - t >= VAR_MS) return;
+            var h = harita[k];
+            if (h && (h.t || 0) >= t) return;
+            harita[k] = {
+                u: { id: String(x[0]), ad: String(x[2] || '').slice(0, 200), gorsel: '', barkodlar: (Array.isArray(x[3]) ? x[3] : []).map(String).slice(0, 16) },
+                t: t, v: SURUM
+            };
+            degisti = true;
+        });
+        return degisti;
+    }
+
+    function bayt(m) { return unescape(encodeURIComponent(m)).length; }
+
+    function hesapMetni() {
+        var simdi = Date.now();
+        var l = Object.keys(harita).filter(function (k) {
+            var h = harita[k];
+            return h && h.u && simdi - (h.t || 0) < VAR_MS;
+        }).sort(function (a, b) { return (harita[b].t || 0) - (harita[a].t || 0); });
+        var cikti = { s: 1, l: {} };
+        var boy = 20;
+        for (var i = 0; i < l.length; i++) {
+            var h = harita[l[i]];
+            var deger = [h.u.id, h.t, String(h.u.ad || '').slice(0, 80), (h.u.barkodlar || []).slice(0, 8)];
+            var ek = bayt(JSON.stringify(l[i])) + bayt(JSON.stringify(deger)) + 2;
+            if (boy + ek > HESAP_SINIR) break;
+            cikti.l[l[i]] = deger;
+            boy += ek;
+        }
+        return cikti;
+    }
+
+    var hesapZaman = null;
+    var hesapOkundu = false;
+    function hesapPlanla() {
+        if (!kullanici()) return;
+        clearTimeout(hesapZaman);
+        hesapZaman = setTimeout(hesapYaz, HESAP_GECIKME);
+    }
+
+    async function hesapOku() {
+        var kim = kullanici();
+        if (!kim || !global.jbDb) return null;
+        var r = await global.jbDb.from('asistan_ayar').select('veri').eq('username', kim).eq('anahtar', HESAP_ANAHTAR).maybeSingle();
+        if (r.error) throw r.error;
+        return r.data ? r.data.veri : null;
+    }
+
+    /* Önce hesaptakini okur ve birleştirir (başka cihazın öğrendiği kaybolmaz), sonra yazar */
+    async function hesapYaz() {
+        hesapZaman = null;
+        var kim = kullanici();
+        if (!kim || !global.jbDb) return;
+        try {
+            if (hesapBirlestir(await hesapOku())) kaydet();
+            var r = await global.jbDb.from('asistan_ayar').upsert(
+                { username: kim, anahtar: HESAP_ANAHTAR, veri: hesapMetni(), guncellendi_at: new Date().toISOString() },
+                { onConflict: 'username,anahtar' });
+            if (r && r.error) throw r.error;
+        } catch (e) { /* çevrimdışı ya da oturum yok: önbellekte kalır, sonraki öğrenmede yeniden denenir */ }
+    }
+
+    /* Açılışta hesaptakini al: telefonda ya da yeni tarayıcıda da öğrenilmiş satır beklemeden bulunur */
+    function hesapAl() {
+        if (hesapOkundu) return;
+        if (!kullanici() || !global.jbDb) return;
+        hesapOkundu = true;
+        hesapOku().then(function (v) {
+            if (hesapBirlestir(v)) { kaydet(); haberVer(null); }
+        }).catch(function () { hesapOkundu = false; });
+    }
+    setTimeout(hesapAl, 0);
+    global.addEventListener('focus', hesapAl);
+
     global.JBGetirUrun = {
         coz: coz,
+        ogren: ogren,
+        guvenliMi: guvenliMi,
+        soruluyor: soruluyor,
         bul: bul,
         iste: iste,
         durumu: durumu,

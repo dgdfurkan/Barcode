@@ -986,6 +986,28 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 /* Hayaletten kataloğa dönen satır: yazı yok, yuva boyu kalır (satır kaymaz) */
 .sip-urun__stok--bos { height: 28px; }
 
+/* Barkod aranıyor: raf etiketi ya da sipariş detayı cevabı bekleniyor. Kartın
+   (ve Tüm Barkodlar kutusunun) alt kenarında akan ince çubuk; yalnız transform.
+   Cevap gelince kart yerinde doğru ürüne döner, boyu oynamaz. */
+.sip-yukle {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 3px; overflow: hidden; pointer-events: none;
+    border-radius: 0 0 13px 13px;
+    background: color-mix(in srgb, var(--mavi) 12%, transparent);
+}
+.sip-yukle::before {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 0;
+    width: 40%; border-radius: 999px; background: var(--mavi);
+    transform: translateX(-100%);
+    animation: sip-yukle-ak 1.2s var(--motion-ease-standard) infinite;
+}
+@keyframes sip-yukle-ak { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.sip-tb__cizim--bekle { position: relative; overflow: hidden; }
+.sip-tb__cizim .sip-yukle { border-radius: 0 0 12px 12px; }
+@media (prefers-reduced-motion: reduce) {
+    .sip-yukle::before { animation: none; transform: none; width: 100%; opacity: 0.45; }
+}
+
 .sip-urun__bilgi { min-width: 0; }
 .sip-urun__ad {
     max-width: 100%;

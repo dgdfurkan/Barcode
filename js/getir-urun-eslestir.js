@@ -237,7 +237,8 @@
             var KG = G.length ? K.filter(function (p) { return G.indexOf(p) !== -1; }) : [];
             if (KG.length) {
                 var sahibi = KG.filter(gorselinSahibi)[0];
-                return { urun: sahibi || KG[0], yol: 'kisa', kesin: false, cakisma: KG.length > 1 && !sahibi };
+                // gorselde: kısa ad ve görsel aynı ürünü gösteriyor (yalnız adla bulunan değil)
+                return { urun: sahibi || KG[0], yol: 'kisa', kesin: false, cakisma: KG.length > 1 && !sahibi, gorselde: true };
             }
             if (K.length === 1 && !G.length) return { urun: K[0], yol: 'kisa', kesin: false, cakisma: false };
         }

@@ -290,6 +290,13 @@
         if (c.durum === 'hayalet' && /^[a-f0-9]{24}$/i.test(String(u.urunId || '')) && u.dbBarkodlar && u.dbBarkodlar.length) {
             c = { durum: 'getir', urun: null, getir: { id: String(u.urunId).toLowerCase(), ad: u.ad, gorsel: u.gorsel, barkodlar: u.dbBarkodlar }, metin: '' };
         }
+        /* Yalnız adla ya da görselle tahmin: franchise sipariş detayı kimliği
+           söyleyecekse (kısa süre) tahmin gösterilmez, satır hayalet bekler.
+           Cevap gelmezse ya da sorulamıyorsa tahmin gösterilir. */
+        if (c.durum === 'katalog' && c.gecici && !c.guvenli) {
+            frIste(u);
+            if (frBekliyor(u)) c = { durum: 'hayalet', urun: null, getir: null, metin: 'Barkod aranıyor', tahmin: c.urun };
+        }
         return c;
     }
 
@@ -304,11 +311,13 @@
         var urun = c.urun;
         var g = c.getir;
         var E = global.JBUrunEslestir;
-        /* Satır ad ve görselle katalogda bulunamıyor, kimlikle (raf etiketi ya
-           da siparişe yazılmış kimlik) bağlandı. Hayaletken altında durum
-           yazıyordu; o satır boyu oynamasın diye küçük bir not kalıyor. */
-        var rafla = c.durum === 'katalog' && !!E && !!eslestirDizin &&
-            !E.eslestir({ ad: u.ad, gorsel: u.gorsel }, eslestirDizin).urun;
+        /* Satır ad ve görselle güvenli bağlanamıyor (yalnız ad ya da yalnız
+           görsel tutuyor): kimlikle, öğrenilmiş görselle ya da tahminle
+           gösteriliyor. Doğrulanırken hayalet olup altında durum yazabilir;
+           satır boyu oynamasın diye yuva hep yerinde, boş kalır. */
+        var GUc = global.JBGetirUrun;
+        var rafla = c.durum === 'katalog' && !!E && !!eslestirDizin && !!GUc && !!GUc.guvenliMi &&
+            !GUc.guvenliMi(E.eslestir({ ad: u.ad, gorsel: u.gorsel }, eslestirDizin));
 
         var sonuc = {
             durum: c.durum,
@@ -331,7 +340,8 @@
         barkodOnbellek.set(anahtar, sonuc);
         kimlikYazPlanla(u, sonuc, c);
         // Ad ve görsel kesin bağlayamadı: franchise sipariş detayı kimliği söyler
-        if (c.durum === 'hayalet' || c.gecici || (c.durum === 'getir' && !sonuc.barkodlar.length)) frIste(u);
+        // Öğrenilmiş görselle bulunan satır da doğrulanır: Getir görseli başka boyuta verdiyse kayıt düzelir
+        if (c.durum === 'hayalet' || c.gecici || (c.raf && !c.kesin) || (c.durum === 'getir' && !sonuc.barkodlar.length)) frIste(u);
         return sonuc;
     }
 
@@ -400,6 +410,16 @@
     var frOturumYok = 0;
     var FR_TEKRAR_MS = 60 * 1000;
     var FR_ARA_MS = 1100;
+    var FR_BEKLE_MS = 12 * 1000;      // tahmin bu kadar hayalet bekler, sonra gösterilir
+
+    /** Siparişin franchise detayı soruldu ve cevabı kısa süredir bekleniyor mu */
+    function frBekliyor(u) {
+        var no = String((u && u.getirNo) || '').toLowerCase();
+        if (!/^[a-f0-9]{24}$/.test(no) || !global.franchiseOturum || typeof global.franchiseOturum.siparisOzeti !== 'function') return false;
+        if (frBilgi.has(no) || Date.now() < frOturumYok) return false;
+        var t = frSorulan.get(no);
+        return !!t && Date.now() - t < FR_BEKLE_MS;
+    }
 
     function frIste(u) {
         var no = String((u && u.getirNo) || '').toLowerCase();
@@ -410,12 +430,15 @@
         if (simdi < frOturumYok || simdi - (frSorulan.get(no) || 0) < FR_TEKRAR_MS) return;
         frSorulan.set(no, simdi);
         if (frKuyruk.indexOf(no) === -1) frKuyruk.push(no);
+        // Cevap gelmese de hayalet sonsuza kalmaz: süre dolunca tahmin gösterilir
+        setTimeout(function () { if (!frBilgi.has(no)) cozumTazele(); }, FR_BEKLE_MS + 200);
         frCalistir();
     }
 
     async function frCalistir() {
         if (frCalisiyor) return;
         frCalisiyor = true;
+        var hataVar = false;
         try {
             while (frKuyruk.length) {
                 var no = frKuyruk.shift();
@@ -427,6 +450,7 @@
                     o = await global.franchiseOturum.siparisOzeti(no);
                 } catch (e) {
                     // Jeton yok ya da eski: bir dakika sorulmaz, raf etiketi devam eder
+                    hataVar = true;
                     if (e && (e.kod === 'oturum' || e.kod === 'depo')) { frOturumYok = Date.now() + FR_TEKRAR_MS; frKuyruk.length = 0; break; }
                     continue;
                 }
@@ -438,6 +462,8 @@
             }
         } finally {
             frCalisiyor = false;
+            // Sorulamadı: bekleyen hayalet satırlar tahmine döner
+            if (hataVar) cozumTazele();
         }
     }
 
@@ -463,12 +489,27 @@
             var p = frEsle(b, u);
             if (!p) return;
             if (u.urunId === p.id && u.tamAd === p.tamAd && Array.isArray(u.frBarkodlar)) return;
+            frOgren(u, p);
             u.urunId = p.id;
             u.tamAd = p.tamAd || '';
             u.frBarkodlar = (p.barkodlar || []).slice(0, 8);
             degisti = true;
         });
         return degisti;
+    }
+
+    /* Franchise detayı satırı kesin bağladı: görsel + ad → ürün öğrenilir
+       (bu tarayıcı ve hesap). Ad ve görsel zaten aynı ürünü güvenle
+       buluyorsa öğrenmeye gerek yok. */
+    function frOgren(u, p) {
+        var GU = global.JBGetirUrun;
+        var E = global.JBUrunEslestir;
+        if (!GU || !GU.ogren || !E || !u || !u.ad) return;
+        katalogHazirla();
+        if (!eslestirDizin) return;
+        var r = E.eslestir({ ad: u.ad, gorsel: u.gorsel }, eslestirDizin);
+        if (GU.guvenliMi(r) && String(r.urun.id).toLowerCase() === String(p.id).toLowerCase()) return;
+        GU.ogren({ ad: u.ad, gorsel: u.gorsel }, { id: p.id, ad: p.tamAd || u.ad, barkodlar: p.barkodlar });
     }
 
     function frSonucUygula(no) {
@@ -1408,7 +1449,7 @@
             : '<span class="sip-urun__gorsel sip-urun__gorsel--bos"></span>';
 
         return '<div class="sip-urun' + (u.alindi ? ' sip-urun--alindi' : '') +
-               (bilgi.durum === 'hayalet' ? ' sip-urun--hayalet' : '') +
+               (bilgi.durum === 'hayalet' ? ' sip-urun--hayalet' + (/aranıyor/.test(bilgi.durumMetni || '') ? ' is-araniyor' : '') : '') +
                (bilgi.durum === 'getir' ? ' sip-urun--getir' : '') +
                '" data-sira="' + u.sira + '" style="--i:' + Math.min(Math.max((sira || 1) - 1, 0), 16) + '">' +
             gorsel +
@@ -1428,8 +1469,12 @@
                     ' aria-pressed="' + (u.alindi ? 'true' : 'false') +
                     '" aria-label="Alındı olarak işaretle">' + TIK + '</button>' +
             '</div>' +
+            (bilgi.durum === 'hayalet' && /aranıyor/.test(bilgi.durumMetni || '') ? YUKLE : '') +
         '</div>';
     }
+
+    /* Barkod aranıyor: kartın alt kenarında akan ince çubuk */
+    var YUKLE = '<span class="sip-yukle" aria-hidden="true"></span>';
 
     /**
      * Ardışık aynı bantları gruplar. Hem çizim hem sayaç tazeleme aynı
@@ -2111,7 +2156,8 @@
             // Hayalet satır: barkod raf etiketinden bekleniyor, kutu çizim boyunda kalır
             var bos = kutu.getAttribute('data-tb-bos');
             kutu.classList.toggle('sip-tb__cizim--bekle', !!bos);
-            kutu.innerHTML = '<span class="sip-tb__yok">' + kacir(bos || 'Katalogda barkod yok') + '</span>';
+            kutu.innerHTML = '<span class="sip-tb__yok">' + kacir(bos || 'Katalogda barkod yok') + '</span>' +
+                (/aranıyor/.test(bos || '') ? YUKLE : '');
             return;
         }
         kutu.classList.remove('sip-tb__cizim--bekle');
