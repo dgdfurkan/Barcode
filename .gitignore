@@ -55,6 +55,8 @@ DEPO QR KODLARI*.pdf
 /temp_products.js
 pages/temp_products.js
 pages/products.json
+# Admin panelden inen ürün dosyaları buraya bırakılır; araclar/veri-guncelle.js okur ve boşaltır
+/products veriler/
 
 # Sipariş ekranı tasarım referansı. Depoya girmiyor: örnek verisinde
 # kişi adları var, depo herkese açık.

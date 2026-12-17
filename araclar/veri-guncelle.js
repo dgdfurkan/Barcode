@@ -13,7 +13,10 @@
  *
  * Kullanım:
  *   node araclar/veri-guncelle.js [products.json yolu]
- *     yol verilmezse ~/Downloads içindeki en yeni products*.json alınır.
+ *     yol verilmezse önce proje kökündeki "products veriler/" klasörüne,
+ *     yoksa ~/Downloads'a bakılır; en yeni products*.json alınır ("products (4).json" da olur).
+ *     Kaynak "products veriler/" içindense yazım bitince klasör boşaltılır
+ *     (products*.json ve temp_products*.js); bir sonraki indirme ad çakışmasız iner.
  *
  * Bayraklar:
  *   --kuru      hiçbir şey yazmaz, ne yapacağını listeler (önizleme)
@@ -36,6 +39,8 @@ const KURU = arg.includes('--kuru');
 const ZORLA = arg.includes('--zorla');
 const YAYINLA = arg.includes('--yayinla');
 const yolArg = arg.find((a) => !a.startsWith('--'));
+// Admin panelden inen dosyaların bırakıldığı klasör (git'e girmez, .gitignore)
+const BIRAKMA = path.join(KOK, 'products veriler');
 
 // products.json kopyaları (mevcut düzenle birebir; yeni yer eklenmez)
 const PRODUCTS_HEDEF = [
@@ -58,6 +63,14 @@ function kaynakBul() {
         const p = path.resolve(yolArg);
         if (!fs.existsSync(p)) cik('Verilen yol yok: ' + p);
         return p;
+    }
+    const enYeni = (dizin) => fs.readdirSync(dizin)
+        .filter((f) => /^products.*\.json$/i.test(f))
+        .map((f) => ({ p: path.join(dizin, f), t: fs.statSync(path.join(dizin, f)).mtimeMs }))
+        .sort((a, b) => b.t - a.t)[0];
+    if (fs.existsSync(BIRAKMA)) {
+        const b = enYeni(BIRAKMA);
+        if (b) return b.p;
     }
     const indir = path.join(os.homedir(), 'Downloads');
     if (!fs.existsSync(indir)) cik('İndirilenler klasörü yok, yolu elle ver: node araclar/veri-guncelle.js <yol>');
@@ -162,6 +175,15 @@ if (!KURU) {
 
 const { yeni, yazilan } = surumBumpla(!KURU);
 console.log(`  sürüm → ?v=${yeni} (${yazilan.length} html)`);
+
+// Bırakma klasörünü boşalt: yazılan dosyayı geri okuyup doğruladıktan sonra
+if (!KURU && path.dirname(kaynak) === BIRAKMA) {
+    const geri = JSON.parse(fs.readFileSync(path.join(KOK, 'products.json'), 'utf8'));
+    if (!geri.products || geri.products.length !== yeniSayi) cik('Yazılan products.json doğrulanamadı, klasör silinmedi.');
+    fs.readdirSync(BIRAKMA)
+        .filter((f) => /^products.*\.json$/i.test(f) || /^temp_products.*\.js$/i.test(f))
+        .forEach((f) => { fs.unlinkSync(path.join(BIRAKMA, f)); console.log('  silindi → products veriler/' + f); });
+}
 
 if (KURU) { console.log('✅ Önizleme bitti. Gerçek güncelleme için --kuru olmadan çalıştır.'); process.exit(0); }
 
