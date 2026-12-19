@@ -135,6 +135,9 @@ Rastgele süre yok (insan taklidi yapılmaz); süreler ekran yüklenmesi için s
 telefona durum ve Durdur/Devam `asistan_ayar` (`terminalDurum`, `terminalKomut`) ile gider. Özellik kapalıysa Siparişler'de hiçbir şey görünmez.
 `kopru-ayar.json` (cihaz IP) ve `kayit/` commit edilmez. Köprü değişince `eklentiler/Jet Barkod - Terminal Köprüsü.zip` yeniden üretilir
 (tek üst klasör `Jet-Barkod-Terminal-Koprusu`, içinde kopru.js, iki başlatıcı, BENI-OKU.txt).
+Windows'ta tek dosya yeter: `terminal-koprusu/Jet-Barkod-Kopru-Windows.bat` (bat + PowerShell karması) Node.js'i (nodejs.org, SHA256 doğrulamalı)
+ve adb'yi (dl.google.com) `%LOCALAPPDATA%\JetBarkodKopru`'ya indirir, kopru.js'i her açılışta siteden tazeler, Başlangıç ve masaüstü kısayolu koyar.
+İş yeri bilgisayarı Windows; sayfa Windows'ta bu dosyayı, Mac'te ZIP'i indirtir.
 
 **Franchise duyuruları → Telegram:** Asistan `arka-plan/duyuru.js` saatte bir duyuru listesini ve
 yeni duyurunun ürün stoğunu okur; `vps-api/duyuru/` ayrıştırır, kartı çizer, hesap başına bir kez yollar.

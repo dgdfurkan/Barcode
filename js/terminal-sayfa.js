@@ -70,7 +70,7 @@
         if (!c) {
             rozet('trsCihazRozet', 'kotu', 'Bağlı değil');
             tablo.hidden = true;
-            not.textContent = (d.hata || 'Cihaz bağlı değil') + '. Kabloyu tak ya da cihazın Wi-Fi adresiyle bağlan.';
+            not.textContent = (d.hata || 'Cihaz bağlı değil') + '. Terminalin Wi-Fi adresini aşağıya yaz ve bağlan. Adres terminalde Ayarlar > Telefon hakkında > Durum > IP adresi.';
             el('trsKablosuz').disabled = true;
             return;
         }
@@ -87,6 +87,14 @@
             : 'Kablo gevşekse Kablosuza Geç; sonra kabloyu çıkarabilirsin.';
         el('trsKablosuz').disabled = c.baglanti === 'wifi';
         if (c.ip && !el('trsIp').value) el('trsIp').value = c.ip;
+    }
+
+    /* Windows tek dosyayla kurulur; Mac'te ZIP ve Node gerekir */
+    function kurulumHazirla() {
+        if (/Windows/i.test(navigator.userAgent)) return;
+        el('trsAdimWin').hidden = true;
+        el('trsAdimMac').hidden = false;
+        el('trsKopruIndir').setAttribute('href', '../eklentiler/Jet%20Barkod%20-%20Terminal%20K%C3%B6pr%C3%BCs%C3%BC.zip');
     }
 
     async function kablosuz() {
@@ -239,6 +247,7 @@
         ayarCiz();
         kayitYaz();
         nabizYaz();
+        kurulumHazirla();
         kopruBak();
 
         el('trsAnahtar').addEventListener('click', anahtar);
@@ -254,7 +263,13 @@
             if (e.key === 'jb_terminal_oto') ayarCiz();
         });
         setInterval(function () { if (!document.hidden) { nabizYaz(); kayitYaz(); } }, 5000);
-        setInterval(function () { if (!document.hidden) kopruBak(); }, 15000);
+        // Köprü yokken sık bakılır: kurulum biter bitmez kart Çalışıyor olur
+        (function yokla() {
+            setTimeout(async function () {
+                if (!document.hidden) await kopruBak();
+                yokla();
+            }, durumSon ? 15000 : 4000);
+        })();
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', basla);

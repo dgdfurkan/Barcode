@@ -3,17 +3,23 @@ JET BARKOD TERMİNAL KÖPRÜSÜ
 El terminalini (Getir Terminal) bu bilgisayara bağlar. Jet Barkod'daki
 Yardımcılar > Otomatik Terminal sayfası köprüyle konuşur.
 
-GEREKENLER
-1. Node.js (LTS): https://nodejs.org
-2. adb (Android platform-tools). Mac'te Android Studio kuruluysa zaten var.
-   Yoksa Google'ın "SDK Platform-Tools" paketini indirip içindeki
-   platform-tools klasörünü bu klasörün içine koyun.
-3. Terminalde Geliştirici seçenekleri > USB hata ayıklama açık.
+WINDOWS
+Jet-Barkod-Kopru-Windows.bat dosyasına çift tıklayın. Başka bir şey gerekmez.
+- Windows uyarırsa "Ek bilgi" ve "Yine de çalıştır".
+- İlk açılışta Node.js'i ve Android araçlarını kendisi indirir (1-2 dakika).
+- Bilgisayar her açıldığında kendiliğinden başlar; masaüstüne de kısayol koyar.
+- Her şey %LOCALAPPDATA%\JetBarkodKopru klasöründe durur, yönetici izni istemez.
 
-BAŞLATMA
-- Mac: mac-baslat.command dosyasına çift tıklayın (ilk seferde sağ tık > Aç).
-- Windows: windows-baslat.bat dosyasına çift tıklayın.
-Açılan pencere açık kaldıkça köprü çalışır.
+MAC
+1. Node.js (LTS): https://nodejs.org
+2. adb: Android Studio kuruluysa zaten var. Yoksa Google'ın "SDK Platform-Tools"
+   paketindeki platform-tools klasörünü bu klasöre koyun.
+3. mac-baslat.command dosyasına çift tıklayın (ilk seferde sağ tık > Aç).
+
+TERMİNALDE
+Geliştirici seçenekleri > USB hata ayıklama açık olmalı. Bilgisayar ilk kez
+bağlanınca terminalde izin sorusu çıkarsa "Bu bilgisayara her zaman izin ver"i
+işaretleyip Tamam'a basın.
 
 GÜVENLİK
 Köprü yalnız bu bilgisayardan ve Jet Barkod sayfalarından gelen isteğe cevap

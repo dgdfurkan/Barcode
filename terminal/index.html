@@ -76,14 +76,19 @@
                     </div>
                     <p class="trs-not" id="trsKopruNot">Terminal ile bu bilgisayar arasındaki küçük program.</p>
                     <div id="trsKopruKurulum" hidden>
-                        <ol class="trs-adimlar">
+                        <ol class="trs-adimlar" id="trsAdimWin">
+                            <li>Köprüyü İndir'e bas. Chrome sorarsa Sakla de.</li>
+                            <li>İnen dosyaya çift tıkla. Windows uyarırsa Ek bilgi, sonra Yine de çalıştır. İlk açılışta gerekenleri kendisi indirir (1-2 dakika), sonra bilgisayar her açıldığında kendiliğinden başlar.</li>
+                            <li>Tarayıcı yerel ağ izni sorarsa İzin Ver'e bas. Bu kart kendiliğinden Çalışıyor olur.</li>
+                        </ol>
+                        <ol class="trs-adimlar" id="trsAdimMac" hidden>
                             <li>Köprüyü indir ve klasörü aç.</li>
-                            <li>Mac'te <code>mac-baslat.command</code>, Windows'ta <code>windows-baslat.bat</code> dosyasını çalıştır. Açılan pencere açık kalsın.</li>
-                            <li>Bilgisayarda Node.js yoksa nodejs.org'dan LTS sürümünü kur. Windows'ta Android platform-tools klasörünü köprünün yanına koy.</li>
+                            <li><code>mac-baslat.command</code> dosyasını çalıştır (ilk seferde sağ tık, Aç). Açılan pencere açık kalsın.</li>
+                            <li>Bilgisayarda Node.js yoksa nodejs.org'dan LTS sürümünü kur.</li>
                             <li>Tarayıcı yerel ağ izni sorarsa İzin Ver'e bas.</li>
                         </ol>
                         <div class="trs-eylem">
-                            <a class="trs-dugme trs-dugme--ana" href="../eklentiler/Jet%20Barkod%20-%20Terminal%20K%C3%B6pr%C3%BCs%C3%BC.zip" download>
+                            <a class="trs-dugme trs-dugme--ana" id="trsKopruIndir" href="../terminal-koprusu/Jet-Barkod-Kopru-Windows.bat" download>
                                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9l4 4 4-4M4 16h12"/></svg>Köprüyü İndir
                             </a>
                             <button type="button" class="trs-dugme" id="trsKopruDene">Tekrar Bak</button>
@@ -148,6 +153,6 @@
         </div>
     </main>
 
-    <script src="../js/terminal-sayfa.js?v=20261219a"></script>
+    <script src="../js/terminal-sayfa.js?v=20261219b"></script>
 </body>
 </html>
