@@ -131,7 +131,10 @@ beyin `js/terminal-oto.js` Siparişler sayfasında çalışır (Web Locks ile te
 sonrası Siparişi Gördüm, boş banko QR'ı (`JBBanko`), ürün barkodları sabit aralıkla (`com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED` yayını), 5+ penceresine Evet.
 Tartılı ürün (`u.birim`) ve barkodu kesin olmayan ürün okutulmaz: baştan uyarılır, sona kalır, depocu terminalden okutur. Tanınmayan ekran, hata metni,
 yeni "Tamam/Kapat" penceresi, iptal, oturum düşmesi ve başka depocu girişi durdurur; iptalde Tamam + uygulama iki kez yeniden açılır.
-Rastgele süre yok (insan taklidi yapılmaz); süreler ekran yüklenmesi için sabit ve ayarlı. Ayarlar bu bilgisayarda (`jb_terminal_oto`),
+Rastgele süre yok (insan taklidi yapılmaz); süreler ekran yüklenmesi için sabit ve ayarlı.
+Sayfanın en üstünde ana anahtar: kapalıyken köprü, cihaz ve ayar kartları gizli, köprüye sorulmaz; kapatınca terminale giden her eylem
+(`eylem()`) kesilir. Telefonda yalnız anahtar görünür, açık olanı kapatır (`terminalKomut` `kapat`, açılıştan eski komut sayılmaz: `acikZ`).
+Banko aralığı onaylanmadan hiçbir siparişe dokunulmaz. Ayarlar bu bilgisayarda (`jb_terminal_oto`),
 telefona durum ve Durdur/Devam `asistan_ayar` (`terminalDurum`, `terminalKomut`) ile gider. Özellik kapalıysa Siparişler'de hiçbir şey görünmez.
 `kopru-ayar.json` (cihaz IP) ve `kayit/` commit edilmez. Köprü değişince `eklentiler/Jet Barkod - Terminal Köprüsü.zip` yeniden üretilir
 (tek üst klasör `Jet-Barkod-Terminal-Koprusu`, içinde kopru.js, iki başlatıcı, BENI-OKU.txt).

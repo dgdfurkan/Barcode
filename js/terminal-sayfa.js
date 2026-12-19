@@ -12,6 +12,11 @@
     var durumSon = null;
     var bakiliyor = false;
     var onek = '';
+    // Telefonda köprü yok: yalnız durum görünür ve uzaktan kapatılır
+    var MOBIL = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    var uzak = null;          // hesaptaki terminalDurum (yöneten bilgisayarın nabzı)
+    var uzakZaman = 0;
+    var kapatiliyor = 0;      // uzaktan kapatma gönderildi, bilgisayarın durması bekleniyor
 
     function el(id) { return document.getElementById(id); }
 
@@ -156,12 +161,42 @@
         };
     }
 
+    /** Başka bir cihaz (iş yeri bilgisayarı) terminali şu an yönetiyor mu */
+    function uzakAcik() {
+        return !!(uzak && T.tazeMi(uzak) && uzak.sahip && uzak.sahip !== T.ayar().kimlik);
+    }
+
+    function anaCiz() {
+        var a = T.ayar();
+        var u = uzakAcik();
+        if (kapatiliyor && (!u || Date.now() - kapatiliyor > 30000)) {
+            if (u) uyari('Bilgisayar kapatma komutuna cevap vermedi. Orada Siparişler sayfası açık mı? Gerekirse köprü penceresini kapat.');
+            kapatiliyor = 0;
+        }
+        var acik = (a.acik || u) && !kapatiliyor;
+        el('trsAnahtar').setAttribute('aria-checked', acik ? 'true' : 'false');
+        var not;
+        if (kapatiliyor) not = 'Kapatılıyor. Bilgisayar birkaç saniye içinde durur.';
+        else if (a.acik) not = 'Açık. Bu bilgisayar terminali yönetiyor; Siparişler sayfası açık kalmalı. Sorun olursa kapat, terminale hiçbir şey gönderilmez.';
+        else if (u) not = 'Açık, başka bir bilgisayar yönetiyor: ' + (uzak.metin || 'çalışıyor') + (uzak.ayrinti ? ' · ' + uzak.ayrinti : '') + '. Kapatırsan birkaç saniyede durur.';
+        else if (MOBIL) not = 'Kapalı. Açmak için terminalin bağlı olduğu bilgisayarda bu sayfayı aç.';
+        else not = 'Kapalı. Terminale hiçbir şey gönderilmez, Siparişler sayfası eskisi gibi çalışır. Açınca köprü, cihaz ve ayarlar görünür.';
+        el('trsOtoNot').textContent = not;
+        el('trsAyrinti').hidden = MOBIL || !a.acik;
+        el('trsKayitKart').hidden = MOBIL;
+    }
+
+    async function uzakBak(zorla) {
+        var aralik = (MOBIL || kapatiliyor) ? 4000 : 15000;
+        if (!zorla && Date.now() - uzakZaman < aralik) return;
+        uzakZaman = Date.now();
+        uzak = await T.hesapOku();
+        anaCiz();
+    }
+
     function ayarCiz() {
         var a = T.ayar();
-        el('trsAnahtar').setAttribute('aria-checked', a.acik ? 'true' : 'false');
-        el('trsOtoNot').textContent = a.acik
-            ? 'Açık. Sipariş gelince bu bilgisayardaki Siparişler sayfası terminali yönetir.'
-            : 'Kapalıyken Siparişler sayfası eskisi gibi çalışır.';
+        anaCiz();
         haplar(el('trsGordum'), T.GORDUM_SECENEK, a.gordumSn, function (n) { T.ayarYaz({ gordumSn: n }); });
         haplar(el('trsAralik'), T.ARALIK_SECENEK, a.aralikSn, function (n) { T.ayarYaz({ aralikSn: n }); });
         var s = global.JBBanko ? global.JBBanko.secenekler() : { altSinir: 1, ustSinir: 120 };
@@ -188,28 +223,40 @@
         ayarCiz();
     }
 
+    /* Ana anahtar. Kapatmak her zaman ve hemen olur, köprü açık olsa bile:
+       bu bilgisayardaki beyin terminale başka eylem göndermez, başka cihaz
+       yönetiyorsa ona kapatma komutu gider. */
     async function anahtar() {
         var a = T.ayar();
-        if (a.acik) {
-            T.ayarYaz({ acik: false });
-            T.kayitEkle('Otomatik okutma kapatıldı');
-            T.hesapKapat();
+        var acikGorunuyor = el('trsAnahtar').getAttribute('aria-checked') === 'true';
+        if (acikGorunuyor) {
+            if (a.acik) {
+                T.ayarYaz({ acik: false });
+                T.kayitEkle('Otomatik okutma kapatıldı');
+                T.hesapKapat();
+            }
+            if (uzakAcik()) {
+                kapatiliyor = Date.now();
+                T.komutGonder('kapat');
+                bildir('Kapatma komutu gönderildi');
+            }
             ayarCiz();
+            nabizYaz();
             return;
         }
-        if (!durumSon) await kopruBak();
-        if (!durumSon) { uyari('Önce Terminal Köprüsü\'nü başlat.'); return; }
-        if (!durumSon.cihaz) { uyari('Terminal bağlı değil. Kabloyu tak ya da Wi-Fi ile bağlan.'); return; }
-        if (!a.bankoOnay) { uyari('Önce banko aralığını onayla.'); return; }
-        var c = durumSon.cihaz;
+        if (MOBIL) { uyari('Açmak için terminalin bağlı olduğu bilgisayarda Yardımcılar > Otomatik Terminal sayfasını aç.'); return; }
+        var c = durumSon && durumSon.cihaz;
         var evet = D ? await D.onay(
-            'Cihaz bağlı: ' + ((c.uretici || '') + ' ' + (c.model || '')).trim() + '. Sipariş gelince Siparişi Gördüm, boş banko ve ürün barkodları bu bilgisayardan okutulur. Tartılı ürünleri sen okutursun.',
+            (c ? 'Cihaz bağlı: ' + ((c.uretici || '') + ' ' + (c.model || '')).trim() + '. ' : 'Köprü ve terminal bağlanınca başlar. ') +
+            'Sipariş gelince Siparişi Gördüm, boş banko ve ürün barkodları bu bilgisayardan okutulur. Tartılı ve barkodu kesin olmayan ürünleri sen okutursun. Sorun olursa bu anahtarı kapat.',
             { baslik: 'Otomatik sipariş okutmayı onaylıyor musun?', onayYazi: 'Onaylıyorum', vazgecYazi: 'Vazgeç' }) : true;
         if (!evet) return;
-        T.ayarYaz({ acik: true });
+        kapatiliyor = 0;
+        T.ayarYaz({ acik: true, acikZ: new Date().toISOString() });
         T.kayitEkle('Otomatik okutma açıldı');
         ayarCiz();
         nabizYaz();
+        kopruBak();
     }
 
     function depocuSifirla() {
@@ -273,7 +320,8 @@
         kayitYaz();
         nabizYaz();
         kurulumHazirla();
-        kopruBak();
+        if (!MOBIL && T.ayar().acik) kopruBak();
+        uzakBak(true);
 
         el('trsAnahtar').addEventListener('click', anahtar);
         el('trsBankoOnay').addEventListener('click', bankoOnayla);
@@ -288,11 +336,12 @@
             if (e.key === 'jb_terminal_nabiz') nabizYaz();
             if (e.key === 'jb_terminal_oto') ayarCiz();
         });
-        setInterval(function () { if (!document.hidden) { nabizYaz(); kayitYaz(); } }, 5000);
-        // Köprü yokken sık bakılır: kurulum biter bitmez kart Çalışıyor olur
+        setInterval(function () { if (!document.hidden) { nabizYaz(); kayitYaz(); uzakBak(false); } }, 4000);
+        // Köprü yokken sık bakılır: kurulum biter bitmez kart Çalışıyor olur.
+        // Anahtar kapalıyken (ya da telefonda) köprüye hiç sorulmaz.
         (function yokla() {
             setTimeout(async function () {
-                if (!document.hidden) await kopruBak();
+                if (!document.hidden && !MOBIL && T.ayar().acik) await kopruBak();
                 yokla();
             }, durumSon ? 15000 : 4000);
         })();

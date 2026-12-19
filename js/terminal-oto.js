@@ -350,6 +350,10 @@
             B.duraklat = false;
             B.bekleme = '';
             kayitEkle('Devam ediliyor');
+        } else if (v.k === 'kapat' && ayar().acik && v.z > (ayar().acikZ || '')) {
+            // Telefondan ya da başka bilgisayardan ana anahtar kapatıldı
+            ayarYaz({ acik: false });
+            kayitEkle('Otomatik okutma uzaktan kapatıldı', 'uyari');
         }
     }
 
@@ -359,17 +363,24 @@
         return e;
     }
 
+    /* Terminale giden her eylem buradan: ana anahtar kapandıysa hiçbir şey gönderilmez */
+    function eylem(yol, govde, sure) {
+        if (!ayar().acik) return Promise.resolve(null);
+        return kopru(yol, govde, sure);
+    }
+
     async function dokunOge(e, o, neden) {
         var n = hedefNokta(e, o);
-        return kopru('/dokun', { x: n.x, y: n.y, neden: neden }, 15000);
+        return eylem('/dokun', { x: n.x, y: n.y, neden: neden }, 15000);
     }
 
     function kisalt(s, n) { s = String(s || ''); n = n || 70; return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 
     /** O sipariş için dur: ses, sebep, terminal ana ekrana dönünce biter */
     function beklet(sebep) {
-        B.bekleme = sebep;
         B.siparis = null;
+        if (!ayar().acik) return false;   // kapatıldı: ses ve kayıt yok
+        B.bekleme = sebep;
         durumAyarla('durdu', 'Durdu', sebep);
         ses('hata');
         var son = B.sonEkran && B.sonEkran.ogeler ? metinler(B.sonEkran).slice(0, 25).join(' | ') : '';
@@ -487,7 +498,7 @@
         var tamam = e && ogeBul(e, /^tamam$/);
         if (tamam) await dokunOge(e, tamam, 'İptal: Tamam');
         for (var i = 0; i < 2; i++) {
-            await kopru('/yeniden-ac', { neden: 'iptal ' + (i + 1) }, 30000);
+            await eylem('/yeniden-ac', { neden: 'iptal ' + (i + 1) }, 30000);
             var e2 = await ekranOku(3000);
             var s2 = sinifla(e2);
             if (s2.tur === 'iptal') {
@@ -524,7 +535,7 @@
         for (var deneme = 0; deneme < 3 && !gecti; deneme++) {
             if (deneme === 2) {
                 kayitEkle('Siparişi Gördüm tepki vermedi; uygulama yeniden açılıyor', 'uyari');
-                await kopru('/yeniden-ac', { neden: 'Siparişi Gördüm dondu' }, 30000);
+                await eylem('/yeniden-ac', { neden: 'Siparişi Gördüm dondu' }, 30000);
                 e = await ekranOku(3000); s = sinifla(e);
                 if (s.tur === 'banko') { gecti = true; break; }
                 if (s.tur !== 'siparis') return;
@@ -545,7 +556,7 @@
         var no = await bankoSec();
         if (!no) return;
         var once = e;
-        var r = await kopru('/okut', { veri: global.JBBanko.karekodIcerigi(no), neden: 'Banko ' + no }, 15000);
+        var r = await eylem('/okut', { veri: global.JBBanko.karekodIcerigi(no), neden: 'Banko ' + no }, 15000);
         if (!r || !r.tamam) return beklet('Banko okutulamadı');
         if (global.JBBanko.kullanildi) global.JBBanko.kullanildi(no);
         e = await ekranOku(800); s = sinifla(e);
@@ -595,7 +606,7 @@
                 if (await kesildiMi(sip.id)) return;
                 var t = Date.now();
                 var oncesi = B.sonEkran;
-                var ok = await kopru('/okut', { veri: x.kod, neden: x.ad }, 15000);
+                var ok = await eylem('/okut', { veri: x.kod, neden: x.ad }, 15000);
                 if (!ok || !ok.tamam) return beklet('Barkod gönderilemedi: ' + kisalt(x.ad, 40));
                 var dd = defter();
                 if (dd[sip.id]) { dd[sip.id].okunan[x.sira] = k + 1; defterYaz(dd); }
@@ -715,6 +726,11 @@
             }
             if (s.tur === 'disari') {
                 durumAyarla('durdu', 'Getir Terminal önde değil', 'Terminalde uygulamayı aç');
+                continue;
+            }
+            if (!ayar().bankoOnay) {
+                durumAyarla('durdu', 'Banko aralığı onaylanmadı', 'Yardımcılar > Otomatik Terminal');
+                await bekle(3000);
                 continue;
             }
             if (B.bekleme) {

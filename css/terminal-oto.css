@@ -54,6 +54,9 @@
 .trs-baslik h1 { margin: 0; font-family: var(--baslik-font); font-size: 26px; line-height: 32px; font-weight: 800; letter-spacing: -0.01em; color: var(--yazi); }
 .trs-baslik p { margin: 4px 0 0; font-size: 13px; line-height: 20px; color: var(--sonuk); }
 .trs-liste { margin-top: 24px; display: flex; flex-direction: column; gap: 16px; }
+/* Ana anahtar açılınca köprü, cihaz ve ayar kartları belirir */
+.trs-grup { display: flex; flex-direction: column; gap: 16px; animation: trs-belir var(--motion-normal) var(--motion-ease-out); }
+@keyframes trs-belir { from { opacity: 0; transform: translateY(4px); } }
 
 .trs-kart {
     padding: 16px; border: 1px solid var(--cizgi); border-radius: 16px;
@@ -153,4 +156,5 @@
 @media (prefers-reduced-motion: reduce) {
     .tro, .tro__ikon, .tro__dugme, .trs-dugme, .trs-hap, .trs-anahtar::before { transition: none; }
     .trs-anahtar::after { transition: opacity var(--motion-micro) linear; }
+    .trs-grup { animation: none; }
 }

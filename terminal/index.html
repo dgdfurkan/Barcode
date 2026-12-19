@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="../css/bildirim.css?v=20260901a" />
     <link rel="stylesheet" href="../css/motion.css?v=20260907a" />
     <link rel="stylesheet" href="../css/siparisler.css?v=20261217b" />
-    <link rel="stylesheet" href="../css/terminal-oto.css?v=20261219b" />
+    <link rel="stylesheet" href="../css/terminal-oto.css?v=20261220a" />
     <script src="../js/auth-token.js?v=20261007a"></script>
     <script src="../js/db-config.js?v=20260828i"></script>
     <script src="../js/jb-db.js?v=20261014a"></script>
@@ -28,7 +28,7 @@
     <script src="../js/user-manager.js?v=20260919b"></script>
     <script src="../js/premium-features.js?v=20260828i"></script>
     <script src="../js/banko.js?v=20261219a"></script>
-    <script src="../js/terminal-oto.js?v=20261219b"></script>
+    <script src="../js/terminal-oto.js?v=20261220a"></script>
 </head>
 <body class="min-h-screen sip-kok">
     <header class="sip-ust">
@@ -69,6 +69,15 @@
             </section>
 
             <div class="trs-liste">
+                <section class="trs-kart" aria-labelledby="trsAnaBaslik">
+                    <div class="trs-kart__ust">
+                        <h2 id="trsAnaBaslik">Otomatik Okutma</h2>
+                        <button type="button" class="trs-anahtar" id="trsAnahtar" role="switch" aria-checked="false" aria-labelledby="trsAnaBaslik" aria-describedby="trsOtoNot"></button>
+                    </div>
+                    <p class="trs-not" id="trsOtoNot">Kapalı.</p>
+                </section>
+
+                <div class="trs-grup" id="trsAyrinti" hidden>
                 <section class="trs-kart" aria-labelledby="trsKopruBaslik">
                     <div class="trs-kart__ust">
                         <h2 id="trsKopruBaslik">Terminal Köprüsü</h2>
@@ -115,10 +124,9 @@
 
                 <section class="trs-kart" aria-labelledby="trsOtoBaslik">
                     <div class="trs-kart__ust">
-                        <h2 id="trsOtoBaslik">Otomatik Okutma</h2>
-                        <button type="button" class="trs-anahtar" id="trsAnahtar" role="switch" aria-checked="false" aria-label="Otomatik okutma"></button>
+                        <h2 id="trsOtoBaslik">Okutma Ayarları</h2>
                     </div>
-                    <p class="trs-not" id="trsOtoNot">Kapalıyken Siparişler sayfası eskisi gibi çalışır.</p>
+                    <p class="trs-not">Süreler ekranın yüklenmesi için sabit. Ayarlar bu bilgisayarda saklanır.</p>
 
                     <div class="trs-satir">
                         <div class="trs-satir__metin"><strong>Siparişi Gördüm Bekleme</strong><span>Sipariş gelince terminal bu kadar öter, sonra basılır.</span></div>
@@ -146,8 +154,9 @@
                         <a class="trs-dugme" href="../siparisler/">Siparişler'i Aç</a>
                     </div>
                 </section>
+                </div>
 
-                <section class="trs-kart" aria-labelledby="trsKayitBaslik">
+                <section class="trs-kart" id="trsKayitKart" aria-labelledby="trsKayitBaslik">
                     <div class="trs-kart__ust"><h2 id="trsKayitBaslik">Son İşlemler</h2></div>
                     <ul class="trs-kayit" id="trsKayit"></ul>
                     <p class="trs-bos" id="trsKayitBos">Henüz işlem yok.</p>
@@ -156,6 +165,6 @@
         </div>
     </main>
 
-    <script src="../js/terminal-sayfa.js?v=20261219c"></script>
+    <script src="../js/terminal-sayfa.js?v=20261220a"></script>
 </body>
 </html>
