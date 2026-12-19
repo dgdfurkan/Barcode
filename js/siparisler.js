@@ -319,10 +319,18 @@
         var rafla = c.durum === 'katalog' && !!E && !!eslestirDizin && !!GUc && !!GUc.guvenliMi &&
             !GUc.guvenliMi(E.eslestir({ ad: u.ad, gorsel: u.gorsel }, eslestirDizin));
 
+        /* Otomatik Terminal yalnız kesin ya da güvenli bağlanan satırı okutur:
+           kesin = Getir'in kendi kaydı (kimlik, raf etiketi, sipariş detayı)
+           ya da ad + görsel birlikte; guvenli = görsel ve kısa ad aynı ürünü
+           gösteriyor; tahmin = yalnız ad ya da yalnız görsel */
+        var kesinlik = (c.durum === 'getir' || c.kesin || c.raf || c.kimlik) ? 'kesin'
+            : (c.durum === 'katalog' && c.guvenli && !rafla) ? 'guvenli' : 'tahmin';
+
         var sonuc = {
             durum: c.durum,
             durumMetni: c.metin || '',
             rafla: rafla,
+            kesinlik: kesinlik,
             barkodlar: urun ? katalogBarkodlari(urun) : (g ? g.barkodlar.slice() : []),
             katalogAdi: urun ? (urun.name || '') : (g ? (g.ad || '') : ''),
             /* Stok düğmesi (js/urun-stok.js) ürün kimliğiyle soruyor; katalog

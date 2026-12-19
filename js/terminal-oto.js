@@ -459,8 +459,10 @@
             try { b = S && S.barkod ? S.barkod(u) : null; } catch (e) { b = null; }
             var ad = urunAdi(u, b);
             if (u.birim) { elle.push({ ad: ad, n: n, tartili: true }); return; }
+            /* Yalnız Getir kaydıyla ya da ad + görselle bağlanan ürün; tahmin
+               (yalnız ad ya da yalnız görsel) okutulmaz, tartılı gibi sona kalır */
             var guvenli = b && b.barkodlar && b.barkodlar.length &&
-                (b.durum === 'getir' || (b.durum === 'katalog' && !b.rafla));
+                (b.kesinlik === 'kesin' || b.kesinlik === 'guvenli');
             if (!guvenli) { elle.push({ ad: ad, n: n, tartili: false }); return; }
             oto.push({ sira: u.sira, ad: ad, n: n, kod: String(b.barkodlar[0]) });
         });
