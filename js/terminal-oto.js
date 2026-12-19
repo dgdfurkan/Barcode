@@ -50,8 +50,8 @@
     var HESAP_TANI = 'terminalTani';
     var GORDUM_SECENEK = [3, 5, 8, 10];
     var ARALIK_SECENEK = [2, 3, 5];
-    var SERI_ADET = 4;      // aynı üründen bu kadara kadar: peş peşe okutulur
-    var SERI_MS = 700;      // peş peşe okutmada iki okutma arası
+    var SERI_ADET = 4;      // aynı üründen bu kadara kadar: hepsi peş peşe okutulur
+    var SERI_MS = 450;      // peş peşe okutmada iki okutmanın başlangıçları arası (en az)
     var TAZE_MS = 90 * 1000;
     var KILIT = 'jb-terminal-yonetici';
 
@@ -608,20 +608,30 @@
             .filter(function (k) { return k.length >= 3 && !/^\d+$/.test(k); });
     }
 
-    /* Terminalde ürünleri görünen sipariş: bankosu henüz okutulmamış, bitmemiş
-       siparişler içinde ürünlerinin en az yarısı ekranda olan tek sipariş.
-       İki sipariş birbirine benziyorsa karar verilmez. */
+    /* Terminaldeki sipariş: bankosu henüz okutulmamış, bitmemiş siparişler
+       içinden. Önce terminalin gösterdiği kısa kod (kimliğin son 4 hanesi).
+       Kod yoksa ürünler: "ilk sipariş" ya da "daha önce sorun yaşadı" yazısı
+       ekranı sıkıştırınca ürünlerin yalnız bir kısmı görünür, o yüzden
+       oran değil eşleşen ürün sayısı esas. İki sipariş eşitse karar verilmez. */
     function ekrandakiSiparis(e) {
-        var satirlar = metinler(e).map(kelimeler).filter(function (k) { return k.length; });
-        if (!satirlar.length) return null;
+        var m = metinler(e);
+        var kodlar = {};
+        m.forEach(function (x) { var k = /^#?([0-9a-f]{4})$/.exec(x); if (k) kodlar[k[1]] = 1; });
         var d = defter();
-        var puan = [];
-        siparisVerisi().forEach(function (sp) {
+        var adaylar = siparisVerisi().filter(function (sp) {
             var b = bant(sp);
-            if (b === 'yolda' || b === 'bitti' || (d[sp.id] && d[sp.id].bitti) || bankoNo(sp.banko)) return;
-            var u = sp.urunler || [];
-            if (!u.length) return;
-            var bulunan = 0;
+            return b !== 'yolda' && b !== 'bitti' && !(d[sp.id] && d[sp.id].bitti) && !bankoNo(sp.banko) && (sp.urunler || []).length;
+        });
+        var kodla = adaylar.filter(function (sp) {
+            var o = String(sp.order_id || '').toLowerCase().slice(-4);
+            return o.length === 4 && kodlar[o];
+        });
+        if (kodla.length === 1) return kodla[0];
+
+        var satirlar = m.map(kelimeler).filter(function (k) { return k.length; });
+        var puan = [];
+        adaylar.forEach(function (sp) {
+            var u = sp.urunler, bulunan = 0;
             u.forEach(function (x) {
                 var k = kelimeler(x.tamAd || x.ad || '');
                 if (!k.length) return;
@@ -633,11 +643,10 @@
             });
             if (bulunan) puan.push({ s: sp, n: bulunan, oran: bulunan / u.length });
         });
-        puan.sort(function (a, b) { return b.oran - a.oran || b.n - a.n; });
+        puan.sort(function (a, b) { return b.n - a.n || b.oran - a.oran; });
         var en = puan[0];
-        if (!en || en.oran < 0.5) return null;
-        if (puan[1] && puan[1].oran >= en.oran - 0.2) return null;
-        return en.s;
+        if (!en || (puan[1] && puan[1].n >= en.n)) return null;
+        return en.n >= 2 || en.oran >= 0.5 || adaylar.length === 1 ? en.s : null;
     }
 
     /* Saat, sayaç gibi kendi kendine değişen yazılar hariç ekran imzası */
@@ -750,69 +759,73 @@
             var kayit = defter()[sip.id] || { okunan: {} };
             var okunmus = kayit.okunan[x.sira] || 0;
             yapilan += okunmus;
-            for (var k = okunmus; k < x.n; k++) {
-                if (await kesildiMi(sip.id)) return;
-                var t = Date.now();
-                var oncesi = B.sonEkran;
-                var ok = await okutGonder(x.kod, x.ad);
-                if (!ok || !ok.tamam) return beklet('Barkod gönderilemedi: ' + kisalt(x.ad, 40));
-                var dd = defter();
-                if (dd[sip.id]) { dd[sip.id].okunan[x.sira] = k + 1; defterYaz(dd); }
-                yapilan++;
-                durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · ' + kisalt(x.ad, 40));
+            if (okunmus >= x.n) continue;
+            var sonUrun = j === plan.oto.length - 1;
+            if (await kesildiMi(sip.id)) return;
+            var t = Date.now();
 
-                var e2 = await ekranOku(300);
-                var s2 = sinifla(e2);
-                if (s2.tur === 'iptal') return iptalToparla(e2);
-                if (s2.tur === 'giris' || s2.tur === 'kopru' || s2.tur === 'cihaz') return beklet('Okutma yarıda kaldı; siparişi elle tamamla');
-                if (s2.tur === 'bes') {
-                    if (x.n < 5) return beklet('Terminal 5\'ten fazla onayı istedi, siparişte ' + x.n + ' adet var');
-                    await dokunOge(e2, s2.hedef, '5\'ten fazla: Evet');
-                    var e3 = await ekranOku(600);
-                    if (sinifla(e3).tur === 'bes') return beklet('5\'ten fazla onayı geçmedi');
-                    kayitEkle(x.ad + ': 5\'ten fazla onaylandı (' + x.n + ' adet)');
-                    yapilan += x.n - (k + 1);
-                    var d3 = defter();
-                    if (d3[sip.id]) { d3[sip.id].okunan[x.sira] = x.n; defterYaz(d3); }
+            if (x.n <= SERI_ADET) {
+                /* Aynı üründen 4'e kadar: hepsi peş peşe, sonda tek ekran
+                   kontrolü. Barkod yanlışsa terminalin uyarısı orada yakalanır. */
+                var oncesi = B.sonEkran, tq = 0;
+                for (var q = okunmus; q < x.n; q++) {
+                    if (tq) await bekle(SERI_MS - (Date.now() - tq));
+                    tq = Date.now();
+                    var okq = await okutGonder(x.kod, x.ad);
+                    if (!okq || !okq.tamam) return beklet('Barkod gönderilemedi: ' + kisalt(x.ad, 40));
+                    var dq = defter();
+                    if (dq[sip.id]) { dq[sip.id].okunan[x.sira] = q + 1; defterYaz(dq); }
+                    yapilan++;
                     durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · ' + kisalt(x.ad, 40));
-                    break;
                 }
-                var yeni2 = yeniMetin(oncesi, e2);
-                if (RE_HATA.test(sade(yeni2)) || yeniUyari(oncesi, e2)) return beklet('Terminal kabul etmedi: ' + kisalt(x.ad, 30) + ' (' + kisalt(yeni2, 40) + ')');
-                if (s2.tur === 'ana' || s2.tur === 'siparis') {
-                    var sonBirim = j === plan.oto.length - 1 && k === x.n - 1;
-                    if (sonBirim && !plan.elle.length) return bitir(sip, no);
+                var e6 = await ekranOku(400);
+                var s6 = sinifla(e6);
+                if (s6.tur === 'iptal') return iptalToparla(e6);
+                if (s6.tur === 'giris' || s6.tur === 'kopru' || s6.tur === 'cihaz') return beklet('Okutma yarıda kaldı; siparişi elle tamamla');
+                if (s6.tur === 'bes') return beklet('Terminal 5\'ten fazla onayı istedi, siparişte ' + x.n + ' adet var');
+                var yeni6 = yeniMetin(oncesi, e6);
+                if (RE_HATA.test(sade(yeni6)) || yeniUyari(oncesi, e6)) return beklet('Terminal kabul etmedi: ' + kisalt(x.ad, 30) + ' (' + kisalt(yeni6, 40) + ')');
+                if (s6.tur === 'ana' || s6.tur === 'siparis') {
+                    if (sonUrun && !plan.elle.length) return bitir(sip, no);
                     return beklet('Terminal siparişten çıktı; ' + kisalt(x.ad, 30) + ' sırasında');
                 }
-                /* Aynı üründen 4'e kadar: ilki kabul edildiyse kalanlar peş peşe,
-                   sonunda tek ekran kontrolü. 5 ve üstü terminalin onay penceresiyle. */
-                if (x.n <= SERI_ADET && k + 1 < x.n) {
-                    var oncesiSeri = e2;
-                    for (var q = k + 1; q < x.n; q++) {
-                        if (await kesildiMi(sip.id)) return;
-                        await bekle(SERI_MS);
-                        var okq = await okutGonder(x.kod, x.ad);
-                        if (!okq || !okq.tamam) return beklet('Barkod gönderilemedi: ' + kisalt(x.ad, 40));
-                        var dq = defter();
-                        if (dq[sip.id]) { dq[sip.id].okunan[x.sira] = q + 1; defterYaz(dq); }
-                        yapilan++;
+            } else {
+                /* 5 ve üstü: ilki okutulur, terminal "5'ten fazla" sorarsa Evet */
+                for (var k = okunmus; k < x.n; k++) {
+                    if (k > okunmus) { if (await kesildiMi(sip.id)) return; t = Date.now(); }
+                    var oncesi5 = B.sonEkran;
+                    var ok = await okutGonder(x.kod, x.ad);
+                    if (!ok || !ok.tamam) return beklet('Barkod gönderilemedi: ' + kisalt(x.ad, 40));
+                    var dd = defter();
+                    if (dd[sip.id]) { dd[sip.id].okunan[x.sira] = k + 1; defterYaz(dd); }
+                    yapilan++;
+                    durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · ' + kisalt(x.ad, 40));
+
+                    var e2 = await ekranOku(300);
+                    var s2 = sinifla(e2);
+                    if (s2.tur === 'iptal') return iptalToparla(e2);
+                    if (s2.tur === 'giris' || s2.tur === 'kopru' || s2.tur === 'cihaz') return beklet('Okutma yarıda kaldı; siparişi elle tamamla');
+                    if (s2.tur === 'bes') {
+                        await dokunOge(e2, s2.hedef, '5\'ten fazla: Evet');
+                        var e3 = await ekranOku(600);
+                        if (sinifla(e3).tur === 'bes') return beklet('5\'ten fazla onayı geçmedi');
+                        kayitEkle(x.ad + ': 5\'ten fazla onaylandı (' + x.n + ' adet)');
+                        yapilan += x.n - (k + 1);
+                        var d3 = defter();
+                        if (d3[sip.id]) { d3[sip.id].okunan[x.sira] = x.n; defterYaz(d3); }
                         durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · ' + kisalt(x.ad, 40));
+                        break;
                     }
-                    var e6 = await ekranOku(400);
-                    var s6 = sinifla(e6);
-                    if (s6.tur === 'iptal') return iptalToparla(e6);
-                    if (s6.tur === 'giris' || s6.tur === 'kopru' || s6.tur === 'cihaz') return beklet('Okutma yarıda kaldı; siparişi elle tamamla');
-                    if (s6.tur === 'bes') return beklet('Terminal 5\'ten fazla onayı istedi, siparişte ' + x.n + ' adet var');
-                    var yeni6 = yeniMetin(oncesiSeri, e6);
-                    if (RE_HATA.test(sade(yeni6)) || yeniUyari(oncesiSeri, e6)) return beklet('Terminal kabul etmedi: ' + kisalt(x.ad, 30) + ' (' + kisalt(yeni6, 40) + ')');
-                    if (s6.tur === 'ana' || s6.tur === 'siparis') {
-                        if (j === plan.oto.length - 1 && !plan.elle.length) return bitir(sip, no);
+                    var yeni2 = yeniMetin(oncesi5, e2);
+                    if (RE_HATA.test(sade(yeni2)) || yeniUyari(oncesi5, e2)) return beklet('Terminal kabul etmedi: ' + kisalt(x.ad, 30) + ' (' + kisalt(yeni2, 40) + ')');
+                    if (s2.tur === 'ana' || s2.tur === 'siparis') {
+                        if (sonUrun && k === x.n - 1 && !plan.elle.length) return bitir(sip, no);
                         return beklet('Terminal siparişten çıktı; ' + kisalt(x.ad, 30) + ' sırasında');
                     }
-                    k = x.n;
+                    if (k + 1 < x.n) await bekle(ayar().aralikSn * 1000 - (Date.now() - t));
                 }
-                await bekle(ayar().aralikSn * 1000 - (Date.now() - t));
             }
+            if (!sonUrun) await bekle(ayar().aralikSn * 1000 - (Date.now() - t));
         }
         kayitEkle('Okutma bitti: ' + yapilan + '/' + toplam);
 
