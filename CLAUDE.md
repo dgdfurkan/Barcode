@@ -135,7 +135,7 @@ Rastgele süre yok (insan taklidi yapılmaz); süreler ekran yüklenmesi için s
 Siparişi Gördüm'e tek dokunuş: ekran 15 sn hiç değişmezse uygulama yeniden açılır, ancak sonra bir kez daha basılır
 (geç değişen ekranda ikinci dokunuş bir sonraki ekranın düğmesine düşüyordu). Sipariş ekranı banko yazısıyla ya da Siparişler'deki
 bankosuz siparişin ürünleri terminalde görünerek tanınır (`ekrandakiSiparis`); banko kabulü kodun ekrana gelmesi ya da ekranın değişmesiyle.
-Son ürünle terminal kendisi kapatırsa bitiş sayılır. Depocu durumu (Müsait/Meşgul/Mola) asla değiştirilmez, yalnız gösterilir.
+Son ürünle terminal kendisi kapatırsa bitiş sayılır. Aynı üründen 4'e kadar: ilki kontrol edilir, kalanlar 700 ms arayla peş peşe, sonda tek kontrol (`SERI_ADET`). Depocu durumu (Müsait/Meşgul/Mola) asla değiştirilmez, yalnız gösterilir.
 Tanı: son 16 ekran, eylemler, sayfa ve köprü kaydı hesaba yazılır (`asistan_ayar.terminalTani`); sorun olunca oradan okunur, depoya yazılmaz.
 Köprü 1.2.0 kablo takılıysa kabloyu seçer (ekran okuması daha hızlı), `/kayitlar` bugünkü kaydı verir.
 Sayfanın en üstünde ana anahtar: kapalıyken köprü, cihaz ve ayar kartları gizli, köprüye sorulmaz; kapatınca terminale giden her eylem

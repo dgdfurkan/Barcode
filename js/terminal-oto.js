@@ -50,6 +50,8 @@
     var HESAP_TANI = 'terminalTani';
     var GORDUM_SECENEK = [3, 5, 8, 10];
     var ARALIK_SECENEK = [2, 3, 5];
+    var SERI_ADET = 4;      // aynı üründen bu kadara kadar: peş peşe okutulur
+    var SERI_MS = 700;      // peş peşe okutmada iki okutma arası
     var TAZE_MS = 90 * 1000;
     var KILIT = 'jb-terminal-yonetici';
 
@@ -781,6 +783,33 @@
                     var sonBirim = j === plan.oto.length - 1 && k === x.n - 1;
                     if (sonBirim && !plan.elle.length) return bitir(sip, no);
                     return beklet('Terminal siparişten çıktı; ' + kisalt(x.ad, 30) + ' sırasında');
+                }
+                /* Aynı üründen 4'e kadar: ilki kabul edildiyse kalanlar peş peşe,
+                   sonunda tek ekran kontrolü. 5 ve üstü terminalin onay penceresiyle. */
+                if (x.n <= SERI_ADET && k + 1 < x.n) {
+                    var oncesiSeri = e2;
+                    for (var q = k + 1; q < x.n; q++) {
+                        if (await kesildiMi(sip.id)) return;
+                        await bekle(SERI_MS);
+                        var okq = await okutGonder(x.kod, x.ad);
+                        if (!okq || !okq.tamam) return beklet('Barkod gönderilemedi: ' + kisalt(x.ad, 40));
+                        var dq = defter();
+                        if (dq[sip.id]) { dq[sip.id].okunan[x.sira] = q + 1; defterYaz(dq); }
+                        yapilan++;
+                        durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · ' + kisalt(x.ad, 40));
+                    }
+                    var e6 = await ekranOku(400);
+                    var s6 = sinifla(e6);
+                    if (s6.tur === 'iptal') return iptalToparla(e6);
+                    if (s6.tur === 'giris' || s6.tur === 'kopru' || s6.tur === 'cihaz') return beklet('Okutma yarıda kaldı; siparişi elle tamamla');
+                    if (s6.tur === 'bes') return beklet('Terminal 5\'ten fazla onayı istedi, siparişte ' + x.n + ' adet var');
+                    var yeni6 = yeniMetin(oncesiSeri, e6);
+                    if (RE_HATA.test(sade(yeni6)) || yeniUyari(oncesiSeri, e6)) return beklet('Terminal kabul etmedi: ' + kisalt(x.ad, 30) + ' (' + kisalt(yeni6, 40) + ')');
+                    if (s6.tur === 'ana' || s6.tur === 'siparis') {
+                        if (j === plan.oto.length - 1 && !plan.elle.length) return bitir(sip, no);
+                        return beklet('Terminal siparişten çıktı; ' + kisalt(x.ad, 30) + ' sırasında');
+                    }
+                    k = x.n;
                 }
                 await bekle(ayar().aralikSn * 1000 - (Date.now() - t));
             }
