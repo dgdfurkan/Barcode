@@ -24,7 +24,8 @@ $port = 47123
 
 function Yaz([string]$m, [string]$renk = 'Gray') { Write-Host ('  ' + $m) -ForegroundColor $renk }
 
-function Ac([string]$zip, [string]$hedef) {
+# Ad 'Ac' olamaz: PowerShell'de Add-Content'in takma adı, işlevin önüne geçer
+function ArsivAc([string]$zip, [string]$hedef) {
     New-Item -ItemType Directory -Force -Path $hedef | Out-Null
     $tar = Get-Command tar.exe -ErrorAction SilentlyContinue
     if ($tar) { & $tar.Source -xf $zip -C $hedef; if ($LASTEXITCODE -eq 0) { return } }
@@ -66,11 +67,14 @@ try {
             if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $parca[0]) { throw 'İndirilen Node.js doğrulanamadı, tekrar dene.' }
             $gecici = Join-Path $kok 'node-gecici'
             Remove-Item $gecici -Recurse -Force -ErrorAction SilentlyContinue
-            Ac $zip $gecici
+            ArsivAc $zip $gecici
             Remove-Item (Join-Path $kok 'node') -Recurse -Force -ErrorAction SilentlyContinue
-            Move-Item (Get-ChildItem $gecici -Directory | Select-Object -First 1).FullName (Join-Path $kok 'node')
+            $ic = Get-ChildItem -LiteralPath $gecici -Directory | Select-Object -First 1
+            if (-not $ic) { throw 'Node.js arşivi açılamadı, tekrar dene.' }
+            Move-Item -LiteralPath $ic.FullName -Destination (Join-Path $kok 'node')
             Remove-Item $gecici -Recurse -Force -ErrorAction SilentlyContinue
             Remove-Item $zip -Force -ErrorAction SilentlyContinue
+            if (-not (Test-Path $node)) { throw 'Node.js kurulamadı, tekrar dene.' }
             Yaz 'Node.js hazır.' 'Green'
         }
     }
@@ -81,7 +85,7 @@ try {
         Yaz 'Android araçları indiriliyor (yalnız ilk sefer, yaklaşık 7 MB)...'
         $zip = Join-Path $env:TEMP 'jb-platform-tools.zip'
         Invoke-WebRequest -UseBasicParsing 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $zip
-        Ac $zip $kok
+        ArsivAc $zip $kok
         Remove-Item $zip -Force -ErrorAction SilentlyContinue
         if (-not (Test-Path $adb)) { throw 'Android araçları açılamadı.' }
         Yaz 'Android araçları hazır.' 'Green'
