@@ -51,6 +51,15 @@
                     ikon: '<path d="M2.5 7h11v8h-11zM13.5 10h4l3 3v2h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'
                 },
                 {
+                    kimlik: 'terminal',
+                    haklar: ['jetBarkodAsistan'],
+                    ad: 'Otomatik Terminal',
+                    ozet: 'Sipariş gelince el terminalinde Siparişi Gördüm, banko ve ürün barkodları bilgisayardan okutulur; sen yalnız toplarsın.',
+                    adres: '../terminal/',
+                    renk: 'mavi',
+                    ikon: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10 6h4M10.5 18h3M10 10h4v4h-4z"/>'
+                },
+                {
                     kimlik: 'asistan',
                     haklar: ['jetBarkodAsistan'],
                     ad: 'Jet Barkod Asistan',

@@ -74,3 +74,7 @@ brag-output*/
 
 # VPS API çalışma verisi (katalog önbelleği)
 vps-api/veri/
+
+# Terminal Köprüsü yerel dosyaları (cihaz adresi, işlem kaydı)
+/terminal-koprusu/kopru-ayar.json
+/terminal-koprusu/kayit/

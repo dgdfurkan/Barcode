@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <script src="../js/jb-diyalog.js?v=20260901b"></script>
+    <script src="../js/console-quiet.js?v=20260828i"></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1e293b">
+    <link rel="manifest" href="../manifest.json">
+    <title>Otomatik Terminal - Jet Barkod</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/logo.png?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/logo.png?v=2">
+    <link rel="stylesheet" href="../css/main.css?v=20260828i" />
+    <link rel="stylesheet" href="../css/tailwind.css?v=20260828i" />
+    <link rel="stylesheet" href="../css/tw-app.css?v=20260828i" />
+    <link rel="stylesheet" href="../css/jb-diyalog.css?v=20260901a" />
+    <link rel="stylesheet" href="../css/bildirim.css?v=20260901a" />
+    <link rel="stylesheet" href="../css/motion.css?v=20260907a" />
+    <link rel="stylesheet" href="../css/siparisler.css?v=20261217b" />
+    <link rel="stylesheet" href="../css/terminal-oto.css?v=20261219a" />
+    <script src="../js/auth-token.js?v=20261007a"></script>
+    <script src="../js/db-config.js?v=20260828i"></script>
+    <script src="../js/jb-db.js?v=20261014a"></script>
+    <script src="../js/auth.js?v=20260919a"></script>
+    <script src="../js/oturum-yeri.js?v=20260902a"></script>
+    <script src="../js/user-manager.js?v=20260919b"></script>
+    <script src="../js/premium-features.js?v=20260828i"></script>
+    <script src="../js/banko.js?v=20261219a"></script>
+    <script src="../js/terminal-oto.js?v=20261219a"></script>
+</head>
+<body class="min-h-screen sip-kok">
+    <header class="sip-ust">
+        <div class="sip-ust__ic">
+            <a class="sip-marka" href="../arama/" aria-label="Jet Barkod ana sayfa">
+                <span class="sip-marka__im"><img src="../assets/logo.png" alt=""></span>
+                <span><strong>Jet Barkod</strong><small>Otomatik Terminal</small></span>
+            </a>
+            <nav class="sip-ust__yol" aria-label="Ürün alanları">
+                <a href="../yardimcilar/"><svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg><span>Yardımcılar</span></a>
+                <span class="sip-hesap" id="headerUserName"></span>
+            </nav>
+        </div>
+    </header>
+
+    <main class="sip-sayfa trs">
+        <div id="trsGiris" class="sip-icerik" hidden>
+            <div class="sip-kapi">
+                <span><svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg></span>
+                <strong>Giriş yapman gerekiyor</strong>
+                <p>Otomatik Terminal depo hesabına bağlı çalışıyor.</p>
+                <a href="/" class="sip-kapi__dugme">Giriş yap</a>
+            </div>
+        </div>
+        <div id="trsKapali" class="sip-icerik" hidden>
+            <div class="sip-kapi">
+                <span><svg viewBox="0 0 20 20"><path d="M6.5 9V7a3.5 3.5 0 0 1 7 0v2M5 9h10v7.5H5z"/></svg></span>
+                <strong>Hesabında kapalı</strong>
+                <p>Otomatik Terminal, Jet Barkod Asistan hakkı açık hesaplarda kullanılabilir.</p>
+                <a href="../yardimcilar/" class="sip-kapi__dugme">Yardımcılar</a>
+            </div>
+        </div>
+
+        <div id="trsIcerik" class="sip-icerik" hidden>
+            <section class="trs-baslik">
+                <h1>Otomatik Terminal</h1>
+                <p>Sipariş gelince el terminalinde Siparişi Gördüm'e basılır, boş banko ve ürün barkodları bilgisayardan okutulur. Ürünleri sen toplarsın; durum telefondaki Siparişler sayfasının üstünde görünür.</p>
+            </section>
+
+            <div class="trs-liste">
+                <section class="trs-kart" aria-labelledby="trsKopruBaslik">
+                    <div class="trs-kart__ust">
+                        <h2 id="trsKopruBaslik">Terminal Köprüsü</h2>
+                        <span class="trs-rozet" id="trsKopruRozet"><i></i>Bakılıyor</span>
+                    </div>
+                    <p class="trs-not" id="trsKopruNot">Terminal ile bu bilgisayar arasındaki küçük program.</p>
+                    <div id="trsKopruKurulum" hidden>
+                        <ol class="trs-adimlar">
+                            <li>Köprüyü indir ve klasörü aç.</li>
+                            <li>Mac'te <code>mac-baslat.command</code>, Windows'ta <code>windows-baslat.bat</code> dosyasını çalıştır. Açılan pencere açık kalsın.</li>
+                            <li>Bilgisayarda Node.js yoksa nodejs.org'dan LTS sürümünü kur. Windows'ta Android platform-tools klasörünü köprünün yanına koy.</li>
+                            <li>Tarayıcı yerel ağ izni sorarsa İzin Ver'e bas.</li>
+                        </ol>
+                        <div class="trs-eylem">
+                            <a class="trs-dugme trs-dugme--ana" href="../eklentiler/Jet%20Barkod%20-%20Terminal%20K%C3%B6pr%C3%BCs%C3%BC.zip" download>
+                                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9l4 4 4-4M4 16h12"/></svg>Köprüyü İndir
+                            </a>
+                            <button type="button" class="trs-dugme" id="trsKopruDene">Tekrar Bak</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="trs-kart" aria-labelledby="trsCihazBaslik">
+                    <div class="trs-kart__ust">
+                        <h2 id="trsCihazBaslik">Cihaz</h2>
+                        <span class="trs-rozet" id="trsCihazRozet"><i></i>Bakılıyor</span>
+                    </div>
+                    <dl class="trs-tablo" id="trsCihazTablo" hidden></dl>
+                    <p class="trs-not" id="trsCihazNot"></p>
+                    <div class="trs-eylem" id="trsCihazEylem" hidden>
+                        <button type="button" class="trs-dugme" id="trsKablosuz">Kablosuza Geç</button>
+                        <input class="trs-girdi trs-girdi--genis" id="trsIp" type="text" inputmode="decimal" placeholder="Cihazın Wi-Fi adresi" aria-label="Cihazın Wi-Fi adresi" autocomplete="off">
+                        <button type="button" class="trs-dugme" id="trsBaglan">Wi-Fi ile Bağlan</button>
+                    </div>
+                </section>
+
+                <section class="trs-kart" aria-labelledby="trsOtoBaslik">
+                    <div class="trs-kart__ust">
+                        <h2 id="trsOtoBaslik">Otomatik Okutma</h2>
+                        <button type="button" class="trs-anahtar" id="trsAnahtar" role="switch" aria-checked="false" aria-label="Otomatik okutma"></button>
+                    </div>
+                    <p class="trs-not" id="trsOtoNot">Kapalıyken Siparişler sayfası eskisi gibi çalışır.</p>
+
+                    <div class="trs-satir">
+                        <div class="trs-satir__metin"><strong>Siparişi Gördüm Bekleme</strong><span>Sipariş gelince terminal bu kadar öter, sonra basılır.</span></div>
+                        <div class="trs-haplar" id="trsGordum" role="group" aria-label="Siparişi Gördüm bekleme süresi"></div>
+                    </div>
+                    <div class="trs-satir">
+                        <div class="trs-satir__metin"><strong>Okutma Aralığı</strong><span>Ürün barkodları arasındaki süre.</span></div>
+                        <div class="trs-haplar" id="trsAralik" role="group" aria-label="Okutma aralığı"></div>
+                    </div>
+                    <div class="trs-satir">
+                        <div class="trs-satir__metin"><strong>Banko Aralığı</strong><span id="trsBankoNot">Yalnız bu aralıktaki boş bankolar okutulur.</span></div>
+                        <div class="trs-aralik">
+                            <input class="trs-girdi" id="trsBankoAlt" type="number" min="1" max="120" inputmode="numeric" aria-label="İlk banko">
+                            <span>-</span>
+                            <input class="trs-girdi" id="trsBankoUst" type="number" min="1" max="120" inputmode="numeric" aria-label="Son banko">
+                            <button type="button" class="trs-dugme" id="trsBankoOnay">Onayla</button>
+                        </div>
+                    </div>
+                    <div class="trs-satir">
+                        <div class="trs-satir__metin"><strong>Onaylı Depocu</strong><span id="trsDepocu">İlk açılışta terminaldeki depocu kaydedilir; başkası giriş yaparsa durur.</span></div>
+                        <button type="button" class="trs-dugme" id="trsDepocuSifirla">Sıfırla</button>
+                    </div>
+                    <div class="trs-satir">
+                        <div class="trs-satir__metin"><strong>Durum</strong><span id="trsNabiz">Bu bilgisayarda Siparişler sayfası açık kalmalı.</span></div>
+                        <a class="trs-dugme" href="../siparisler/">Siparişler'i Aç</a>
+                    </div>
+                </section>
+
+                <section class="trs-kart" aria-labelledby="trsKayitBaslik">
+                    <div class="trs-kart__ust"><h2 id="trsKayitBaslik">Son İşlemler</h2></div>
+                    <ul class="trs-kayit" id="trsKayit"></ul>
+                    <p class="trs-bos" id="trsKayitBos">Henüz işlem yok.</p>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <script src="../js/terminal-sayfa.js?v=20261219a"></script>
+</body>
+</html>

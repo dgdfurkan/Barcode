@@ -125,6 +125,17 @@ başlığa ya da çarpının yanındaki oka basınca liste açılır, sayfa yeni
 sipariş kartı kapalı başlar, tıklayınca açılır; saatler düğmesinin üstüne gelince pencere hemen açılır (120 ms), çıkınca kapanır (150 ms),
 sola pencereye giden fareye geçiş üçgeni var; tıklayınca sabitlenir.
 
+**Otomatik Terminal** (`/terminal/`, Yardımcılar > Otomatik Terminal, hak `jetBarkodAsistan`): el terminali (SUNMI L2, Getir Terminal)
+adb ile bilgisayardan sürülür. Köprü `terminal-koprusu/kopru.js` (Node, bağımlılıksız, 127.0.0.1:47123, yalnız jetbarkod ve localhost:8899 kaynağı);
+beyin `js/terminal-oto.js` Siparişler sayfasında çalışır (Web Locks ile tek sekme, hesapta tek bilgisayar). Akış: sipariş öter, sabit bekleme
+sonrası Siparişi Gördüm, boş banko QR'ı (`JBBanko`), ürün barkodları sabit aralıkla (`com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED` yayını), 5+ penceresine Evet.
+Tartılı ürün (`u.birim`) ve barkodu kesin olmayan ürün okutulmaz: baştan uyarılır, sona kalır, depocu terminalden okutur. Tanınmayan ekran, hata metni,
+yeni "Tamam/Kapat" penceresi, iptal, oturum düşmesi ve başka depocu girişi durdurur; iptalde Tamam + uygulama iki kez yeniden açılır.
+Rastgele süre yok (insan taklidi yapılmaz); süreler ekran yüklenmesi için sabit ve ayarlı. Ayarlar bu bilgisayarda (`jb_terminal_oto`),
+telefona durum ve Durdur/Devam `asistan_ayar` (`terminalDurum`, `terminalKomut`) ile gider. Özellik kapalıysa Siparişler'de hiçbir şey görünmez.
+`kopru-ayar.json` (cihaz IP) ve `kayit/` commit edilmez. Köprü değişince `eklentiler/Jet Barkod - Terminal Köprüsü.zip` yeniden üretilir
+(tek üst klasör `Jet-Barkod-Terminal-Koprusu`, içinde kopru.js, iki başlatıcı, BENI-OKU.txt).
+
 **Franchise duyuruları → Telegram:** Asistan `arka-plan/duyuru.js` saatte bir duyuru listesini ve
 yeni duyurunun ürün stoğunu okur; `vps-api/duyuru/` ayrıştırır, kartı çizer, hesap başına bir kez yollar.
 Ayar Telegram Raporları > Duyurular (`ayar.duyuru`).

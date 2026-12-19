@@ -3962,5 +3962,14 @@
         basla();
     }
 
-    global.JBSiparisler = { tazele: tazele, durum: durum };
+    /* Otomatik Terminal (js/terminal-oto.js) aynı barkodu ve adedi kullanır:
+       telefonda görünen barkod terminale okutulan barkodla aynı kalsın */
+    global.JBSiparisler = {
+        tazele: tazele,
+        durum: durum,
+        barkod: barkodBul,
+        bant: bandaGore,
+        adet: urunAdet,
+        baslik: urunBasligi
+    };
 })(window);

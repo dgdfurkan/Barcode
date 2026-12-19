@@ -632,6 +632,7 @@
         gecmis: gecmis,
         gecmisSifirla: function () { gecmisYaz([]); },
         rastgele: rastgele,
+        kullanildi: kullanildi,
         oneriKumesi: oneriKumesi,
         doluYukle: doluYukle,
         doluMu: doluMu,

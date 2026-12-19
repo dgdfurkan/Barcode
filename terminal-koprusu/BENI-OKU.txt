@@ -1,0 +1,21 @@
+JET BARKOD TERMİNAL KÖPRÜSÜ
+
+El terminalini (Getir Terminal) bu bilgisayara bağlar. Jet Barkod'daki
+Yardımcılar > Otomatik Terminal sayfası köprüyle konuşur.
+
+GEREKENLER
+1. Node.js (LTS): https://nodejs.org
+2. adb (Android platform-tools). Mac'te Android Studio kuruluysa zaten var.
+   Yoksa Google'ın "SDK Platform-Tools" paketini indirip içindeki
+   platform-tools klasörünü bu klasörün içine koyun.
+3. Terminalde Geliştirici seçenekleri > USB hata ayıklama açık.
+
+BAŞLATMA
+- Mac: mac-baslat.command dosyasına çift tıklayın (ilk seferde sağ tık > Aç).
+- Windows: windows-baslat.bat dosyasına çift tıklayın.
+Açılan pencere açık kaldıkça köprü çalışır.
+
+GÜVENLİK
+Köprü yalnız bu bilgisayardan ve Jet Barkod sayfalarından gelen isteğe cevap
+verir. Parola ya da jeton görmez, saklamaz. İşlem kaydı "kayit" klasöründe,
+7 gün tutulur.
