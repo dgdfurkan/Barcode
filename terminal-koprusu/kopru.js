@@ -30,7 +30,7 @@ const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
 
-const SURUM = '1.0.0';
+const SURUM = '1.1.0';
 const PORT = Number(process.env.JB_KOPRU_PORT) || 47123;
 const UYGULAMA = 'com.getir.terminal';
 const TARAYICI_YAYINI = 'com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED';
@@ -218,9 +218,28 @@ async function wifiBaglan(ip) {
 
 let bilgiOnbellek = { zaman: 0, veri: null };
 
+/* Bilgisayarın yerel ağ adresi: sayfa terminal adresinin ilk üç parçasını
+   buradan doldurur, kullanıcı yalnız son sayıyı yazar. Ağ taranmaz. */
+function yerelAg() {
+    const sanal = /vethernet|virtualbox|vmware|vmnet|hyper-v|wsl|docker|loopback|bluetooth|utun|bridge|tailscale|zerotier|vpn/i;
+    const ozel = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
+    const adaylar = [];
+    const ag = os.networkInterfaces();
+    Object.keys(ag).forEach(function (ad) {
+        if (sanal.test(ad)) return;
+        (ag[ad] || []).forEach(function (a) {
+            const ipv4 = a.family === 'IPv4' || a.family === 4;
+            if (ipv4 && !a.internal && ozel.test(a.address)) adaylar.push({ ad: ad, ip: a.address });
+        });
+    });
+    if (!adaylar.length) return null;
+    const secilen = adaylar.find(function (x) { return /wi-?fi|wlan|kablosuz|wireless|ethernet|^en\d/i.test(x.ad); }) || adaylar[0];
+    return { ip: secilen.ip, onek: secilen.ip.split('.').slice(0, 3).join('.') + '.' };
+}
+
 async function durum() {
     const seri = await cihazSec();
-    const temel = { surum: SURUM, adb: ADB, cihaz: null, hata: sonCihazHatasi };
+    const temel = { surum: SURUM, adb: ADB, cihaz: null, hata: sonCihazHatasi, bilgisayar: yerelAg(), kayitliIp: ayarOku().ip || '' };
     if (!seri) return temel;
     if (bilgiOnbellek.veri && bilgiOnbellek.veri.seri === seri && Date.now() - bilgiOnbellek.zaman < 15000) {
         temel.cihaz = bilgiOnbellek.veri;

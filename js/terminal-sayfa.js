@@ -11,6 +11,7 @@
     var D = global.JBDiyalog;
     var durumSon = null;
     var bakiliyor = false;
+    var onek = '';
 
     function el(id) { return document.getElementById(id); }
 
@@ -65,15 +66,33 @@
             eylem.hidden = true;
             return;
         }
-        eylem.hidden = false;
         var c = d.cihaz;
+        onek = (d.bilgisayar && d.bilgisayar.onek) || '';
         if (!c) {
             rozet('trsCihazRozet', 'kotu', 'Bağlı değil');
             tablo.hidden = true;
-            not.textContent = (d.hata || 'Cihaz bağlı değil') + '. Terminalin Wi-Fi adresini aşağıya yaz ve bağlan. Adres terminalde Ayarlar > Telefon hakkında > Durum > IP adresi.';
-            el('trsKablosuz').disabled = true;
+            eylem.hidden = false;
+            el('trsKablosuz').hidden = true;
+            el('trsIpAlan').hidden = false;
+            el('trsBaglan').hidden = false;
+            var o = el('trsIpOnek'), g = el('trsIp');
+            o.hidden = !onek;
+            o.textContent = onek;
+            g.className = 'trs-girdi' + (onek ? '' : ' trs-girdi--genis');
+            g.placeholder = onek ? 'Son sayı' : 'Terminalin IP adresi';
+            var yer = 'Terminalde Ayarlar > Telefon hakkında > Durum > IP adresi.';
+            not.textContent = /izin/.test(d.hata || '')
+                ? d.hata + '.'
+                : onek
+                    ? yer + ' Adres ' + onek + '… diye başlar; yalnız sondaki sayıyı yaz.'
+                    : yer + ' Adresi aşağıya yaz.';
+            if (d.kayitliIp) not.textContent += ' Son bağlanılan ' + d.kayitliIp + '; terminal açık ve aynı Wi-Fi\'daysa kendiliğinden bağlanır.';
             return;
         }
+        eylem.hidden = c.baglanti === 'wifi';
+        el('trsKablosuz').hidden = false;
+        el('trsIpAlan').hidden = true;
+        el('trsBaglan').hidden = true;
         rozet('trsCihazRozet', 'iyi', c.baglanti === 'wifi' ? 'Wi-Fi ile bağlı' : 'Kabloyla bağlı');
         tablo.hidden = false;
         tablo.innerHTML =
@@ -85,8 +104,7 @@
         not.textContent = c.baglanti === 'wifi'
             ? 'Kabloyu çıkarabilirsin. Cihaz yeniden başlarsa bir kez kabloyla bağlayıp Kablosuza Geç.'
             : 'Kablo gevşekse Kablosuza Geç; sonra kabloyu çıkarabilirsin.';
-        el('trsKablosuz').disabled = c.baglanti === 'wifi';
-        if (c.ip && !el('trsIp').value) el('trsIp').value = c.ip;
+        el('trsKablosuz').disabled = false;
     }
 
     /* Windows tek dosyayla kurulur; Mac'te ZIP ve Node gerekir */
@@ -107,11 +125,18 @@
     }
 
     async function baglan() {
-        var ip = el('trsIp').value.trim();
-        if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { uyari('Cihazın Wi-Fi adresini yaz (örnek 192.168.1.20).'); return; }
+        var v = el('trsIp').value.trim().replace(/,/g, '.');
+        var ip = (onek && /^\d{1,3}$/.test(v)) ? onek + v : v;
+        if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
+            uyari(onek ? 'Terminaldeki IP adresinin yalnız son sayısını yaz.' : 'Terminalin IP adresini yaz (örnek 192.168.1.20).');
+            return;
+        }
+        el('trsBaglan').disabled = true;
         var r = await T.kopru('/baglan', { ip: ip }, 20000);
-        if (r && r.tamam) bildir('Wi-Fi ile bağlandı');
-        else uyari('Bağlanamadı: ' + ((r && r.hata) || 'köprü cevap vermedi'));
+        el('trsBaglan').disabled = false;
+        if (r && r.tamam) { bildir('Wi-Fi ile bağlandı: ' + ip); el('trsIp').value = ''; }
+        else uyari(ip + ' adresine bağlanılamadı. Terminal açık ve bu bilgisayarla aynı Wi-Fi\'da mı, adres doğru mu? Terminalde izin sorusu çıktıysa onayla.');
+        durumSon = null;
         kopruBak();
     }
 
@@ -255,6 +280,7 @@
         el('trsDepocuSifirla').addEventListener('click', depocuSifirla);
         el('trsKablosuz').addEventListener('click', kablosuz);
         el('trsBaglan').addEventListener('click', baglan);
+        el('trsIp').addEventListener('keydown', function (e) { if (e.key === 'Enter') baglan(); });
         el('trsKopruDene').addEventListener('click', kopruBak);
 
         global.addEventListener('storage', function (e) {

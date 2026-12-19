@@ -102,6 +102,8 @@
     font: inherit; font-size: 13px; font-variant-numeric: tabular-nums;
 }
 .trs-girdi--genis { width: 160px; }
+.trs-ip { display: inline-flex; align-items: center; gap: 4px; }
+.trs-ip__onek { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--yazi-orta); }
 
 /* Aç/kapa anahtarı: 44 px dokunma alanı, görünen ray 40×24 */
 .trs-anahtar {
