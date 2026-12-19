@@ -30,7 +30,7 @@ const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
 
-const SURUM = '1.1.0';
+const SURUM = '1.2.0';
 const PORT = Number(process.env.JB_KOPRU_PORT) || 47123;
 const UYGULAMA = 'com.getir.terminal';
 const TARAYICI_YAYINI = 'com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED';
@@ -60,6 +60,14 @@ function kaydet(metin) {
         fs.mkdirSync(KAYIT_KLASORU, { recursive: true });
         fs.appendFileSync(path.join(KAYIT_KLASORU, gun(d) + '.log'), satir + os.EOL);
     } catch (e) { /* kayıt yazılamasa da köprü çalışır */ }
+}
+
+/* Bugünkü kaydın son satırları: sayfa sorun anında hesaptaki tanıya ekler */
+function sonKayitlar() {
+    try {
+        const s = fs.readFileSync(path.join(KAYIT_KLASORU, gun(new Date()) + '.log'), 'utf8').split(/\r?\n/).filter(Boolean);
+        return s.slice(-200);
+    } catch (e) { return []; }
 }
 
 function eskiKayitlariSil() {
@@ -148,9 +156,13 @@ async function cihazSec() {
             : 'Cihaz bağlı değil';
         return null;
     }
+    /* Kablo varsa önce kablo: ekran okuması Wi-Fi'dan belirgin hızlı */
     const ip = ayarOku().ip;
+    const usb = hazir.find(function (x) { return !/:\d+$/.test(x.seri); });
     const wifi = ip ? hazir.find(function (x) { return x.seri === ip + ':5555'; }) : null;
-    seciliCihaz = (wifi || hazir[0]).seri;
+    const once = seciliCihaz;
+    seciliCihaz = (usb || wifi || hazir[0]).seri;
+    if (once && once !== seciliCihaz) kaydet('Bağlantı değişti: ' + (usb && seciliCihaz === usb.seri ? 'kablo' : 'Wi-Fi'));
     sonCihazHatasi = '';
     return seciliCihaz;
 }
@@ -175,9 +187,12 @@ function tirnak(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
 let baglaniyor = false;
 async function wifiNobet() {
     if (baglaniyor) return;
+    const c = await cihazlar();
+    // Kablo takıldıysa ya da çıktıysa seçim yenilenir
+    const usb = c.liste.find(function (x) { return x.durum === 'device' && !/:\d+$/.test(x.seri); });
+    if (usb ? seciliCihaz !== usb.seri : (seciliCihaz && !/:\d+$/.test(seciliCihaz))) await cihazSec();
     const ip = ayarOku().ip;
     if (!ip) return;
-    const c = await cihazlar();
     if (c.liste.some(function (x) { return x.seri === ip + ':5555' && x.durum === 'device'; })) return;
     baglaniyor = true;
     try {
@@ -402,6 +417,7 @@ const sunucu = http.createServer(async function (req, res) {
             await bekle(url.searchParams.get('once'));
             return cevap(res, 200, await ekran(), izinli);
         }
+        if (req.method === 'GET' && yol === '/kayitlar') return cevap(res, 200, { satirlar: sonKayitlar() }, izinli);
         if (req.method === 'GET' && yol === '/bekle') {
             await bekle(url.searchParams.get('ms'));
             return cevap(res, 200, { tamam: true }, izinli);

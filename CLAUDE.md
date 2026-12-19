@@ -132,6 +132,12 @@ sonrası Siparişi Gördüm, boş banko QR'ı (`JBBanko`), ürün barkodları sa
 Tartılı ürün (`u.birim`) ve barkodu kesin olmayan ürün okutulmaz: baştan uyarılır, sona kalır, depocu terminalden okutur. Tanınmayan ekran, hata metni,
 yeni "Tamam/Kapat" penceresi, iptal, oturum düşmesi ve başka depocu girişi durdurur; iptalde Tamam + uygulama iki kez yeniden açılır.
 Rastgele süre yok (insan taklidi yapılmaz); süreler ekran yüklenmesi için sabit ve ayarlı.
+Siparişi Gördüm'e tek dokunuş: ekran 15 sn hiç değişmezse uygulama yeniden açılır, ancak sonra bir kez daha basılır
+(geç değişen ekranda ikinci dokunuş bir sonraki ekranın düğmesine düşüyordu). Sipariş ekranı banko yazısıyla ya da Siparişler'deki
+bankosuz siparişin ürünleri terminalde görünerek tanınır (`ekrandakiSiparis`); banko kabulü kodun ekrana gelmesi ya da ekranın değişmesiyle.
+Son ürünle terminal kendisi kapatırsa bitiş sayılır. Depocu durumu (Müsait/Meşgul/Mola) asla değiştirilmez, yalnız gösterilir.
+Tanı: son 16 ekran, eylemler, sayfa ve köprü kaydı hesaba yazılır (`asistan_ayar.terminalTani`); sorun olunca oradan okunur, depoya yazılmaz.
+Köprü 1.2.0 kablo takılıysa kabloyu seçer (ekran okuması daha hızlı), `/kayitlar` bugünkü kaydı verir.
 Sayfanın en üstünde ana anahtar: kapalıyken köprü, cihaz ve ayar kartları gizli, köprüye sorulmaz; kapatınca terminale giden her eylem
 (`eylem()`) kesilir. Telefonda yalnız anahtar görünür, açık olanı kapatır (`terminalKomut` `kapat`, açılıştan eski komut sayılmaz: `acikZ`).
 Banko aralığı onaylanmadan hiçbir siparişe dokunulmaz. Ayarlar bu bilgisayarda (`jb_terminal_oto`),
