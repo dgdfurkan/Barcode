@@ -3955,7 +3955,7 @@
         async function pasteFromClipboardAndSearch() {
             try {
                 const text = await getClipboardRawForProductImport();
-                if (!text) return;
+                if (!text || urunDisiBaglantiMi(text)) return;
                 /* Düğmeye kullanıcı bastı; süzgeç yok. Süzgeç otomatik
                    yapıştırma içindi, bilerek yapılan işi engellemesi yanlıştı. */
                 await waitForProductCatalogIfNeededForParse(text);
@@ -6063,9 +6063,31 @@
             return parts.every(tokenOk);
         }
 
+        /* Getir ürün görseli mi (cdn.getir.com/product, cdn-image…/market/product,
+           ERP belgesi). Kişi fotoğrafı (cdn.getir.com/person/…) ve başka her
+           bağlantı ürün değil. */
+        function urunGorselBaglantisiMi(p) {
+            const G = window.GetirCdnPaste;
+            if (!G || typeof G.extractGetirCdnProductImageUrlsFromText !== 'function') return false;
+            return G.extractGetirCdnProductImageUrlsFromText(String(p || '')).length > 0 && urunGorseliMi(String(p || ''));
+        }
+
+        /* Panoda yalnız bağlantı var ve hiçbiri ürün görseli değilse bu ne ürün ne
+           barkod: kutuya yazılmaz, aranmaz. Ctrl+V, Yapıştır düğmesi ve otomatik
+           yapıştırma üçü de buna bakar. */
+        function urunDisiBaglantiMi(s) {
+            const t = String(s || '').trim();
+            if (!t || /<[^>]+>/.test(t)) return false;
+            const parcalar = t.split(/[\s,;]+/).filter(Boolean);
+            if (!parcalar.length || !parcalar.every((p) => /^https?:\/\//i.test(p))) return false;
+            return !parcalar.some(urunGorselBaglantisiMi);
+        }
+
         function isStandaloneProductImageUrl(s) {
             const t = (s || '').trim();
-            return /^https?:\/\/[^\s]+\.(jpg|jpeg|png|gif|webp|svg)/i.test(t);
+            if (!/^https?:\/\//i.test(t)) return false;
+            const parcalar = t.split(/[\s,;]+/).filter(Boolean);
+            return parcalar.length > 0 && parcalar.every(urunGorselBaglantisiMi);
         }
 
         function shouldImportClipboardToSearch(raw) {
@@ -7529,6 +7551,7 @@
          * kopyalanmış liste ikinci satırdan sonrasını kaybediyordu.
          */
         async function shouldAllowClipboardIntoSearch(raw) {
+            if (urunDisiBaglantiMi(raw)) return false;
             if (shouldImportClipboardToSearch(raw)) return true;
             if (!isPlausiblePlainProductNamePaste(raw)) return false;
             await Promise.race([
@@ -8513,6 +8536,7 @@
                 /* Ctrl+V kullanıcının kendi hareketi; ne yapıştırdığını biliyor.
                    Süzgeç burada da duruyordu ve altı ürünlük listeyi kutuya hiç
                    sokmuyordu. Kaldırıldı. */
+                if (urunDisiBaglantiMi(pastedText)) return;
                 await waitForProductCatalogIfNeededForParse(pastedText);
                 const parsedQuery = parseTableData(pastedText);
                 
