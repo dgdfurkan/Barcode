@@ -1365,14 +1365,20 @@
        (gün başından okuma için). Kişi adı okunmaz; ürün, saat, adet ve hareket kimliği döner. */
     var FIRIN_SATIS_SAYFA_MS = 2000;
     var firinSatisSuruyor = null;
+    var firinSatisAnahtar = '';
 
     function firinSatislari(idler, basMs) {
-        if (firinSatisSuruyor) return firinSatisSuruyor;
+        var urunler = (Array.isArray(idler) ? idler : []).map(function (i) { return String(i).toLowerCase(); })
+            .filter(function (i, n, a) { return /^[a-f0-9]{24}$/.test(i) && a.indexOf(i) === n; }).slice(0, 100);
+        // Süren sorgu başka ürünler içinse onun cevabı verilmez, bitince sıradaki sorulur
+        var anahtar = urunler.join(',') + '|' + (Number(basMs) || 0);
+        if (firinSatisSuruyor) {
+            if (firinSatisAnahtar === anahtar) return firinSatisSuruyor;
+            return firinSatisSuruyor.then(function () { return firinSatislari(idler, basMs); });
+        }
         var depo = depoKimligi();
         if (!depo) return Promise.resolve({ ok: false, sebep: 'depo' });
         if (!jetonVarMi() || !asilFetch) return Promise.resolve({ ok: false, sebep: 'oturum' });
-        var urunler = (Array.isArray(idler) ? idler : []).map(function (i) { return String(i).toLowerCase(); })
-            .filter(function (i, n, a) { return /^[a-f0-9]{24}$/.test(i) && a.indexOf(i) === n; }).slice(0, 100);
         if (!urunler.length) return Promise.resolve({ ok: true, pisirmeler: [], rezervler: [], toplamalar: [], son: 0 });
         var simdi = new Date();
         var gunBas = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate()).getTime();
@@ -1415,6 +1421,7 @@
                 return { ok: true, pisirmeler: pisirmeler, rezervler: rezervler, toplamalar: toplamalar, son: simdi.getTime() };
             });
         }
+        firinSatisAnahtar = anahtar;
         firinSatisSuruyor = devam(0)
             .catch(function (e) {
                 var m = String(e && e.message || e);

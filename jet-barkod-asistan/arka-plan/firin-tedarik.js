@@ -37,6 +37,9 @@ const FT_ALARM_GECE = 'jba-lalorraine-gece';
 const FT_BILINEN_GUN = 21;
 const FT_YENI_GUN = 3;
 const FT_STOK_MS = 60 * 1000;
+// Rafı 0 görünen (ACİL) liste dışı ürün varken pişirmenin hızlı görülmesi için
+const FT_STOK_ACIL_MS = 10 * 1000;
+const FT_HAREKET_BEKLE_MS = 10 * 1000;
 const FT_GETIR = 'https://franchise-api-gateway.getirapi.com';
 const FT_KIMLIK = /^[0-9a-f]{24}$/;
 const FT_PANEL = 'https://warehouse.getir.com/r/*';
@@ -48,6 +51,9 @@ let ftBilinen = null;
 let ftBilinenYazildi = 0;
 let ftTedarikSuruyor = null;
 let ftStok = { zaman: 0, anahtar: '', degerler: {} };
+let ftHareket = { zaman: 0, anahtar: '', veri: null };
+let ftAcilVar = false;
+const ftOmur = () => (ftAcilVar ? FT_STOK_ACIL_MS : FT_STOK_MS);
 
 async function ftBilinenOku() {
     if (ftBilinen) return ftBilinen;
@@ -146,7 +152,7 @@ async function ftRafStoklari(idler) {
     const temiz = [...new Set(idler.filter((x) => FT_KIMLIK.test(x)))].slice(0, 40);
     if (!temiz.length) return { ok: true, degerler: {} };
     const anahtar = temiz.slice().sort().join(',');
-    if (ftStok.anahtar === anahtar && Date.now() - ftStok.zaman < FT_STOK_MS) return { ok: true, degerler: ftStok.degerler };
+    if (ftStok.anahtar === anahtar && Date.now() - ftStok.zaman < ftOmur()) return { ok: true, degerler: ftStok.degerler };
     let bilgi = null;
     try { bilgi = (await chrome.storage.local.get('getir_api_info')).getir_api_info; } catch (e) { bilgi = null; }
     const jeton = bilgi && typeof bilgi.token === 'string' ? bilgi.token : '';
@@ -173,6 +179,52 @@ async function ftRafStoklari(idler) {
     }
     ftStok = { zaman: Date.now(), anahtar, degerler };
     return { ok: true, degerler };
+}
+
+/*
+ * Franchise oturumu yokken (bayi sekmesi Asistan kapalıyken açılmış, jeton
+ * süresi dolmuş) raf okunamıyor ve pişirilmiş ürün "rafta yok" sayılıyordu.
+ * Yedek: açık depo panelinin Ürün Hareketleri (sayfa köprüsü firinSatislari):
+ * bugünkü "Donuk > Toplama" (pişirme) ve Rezervasyon (satış) kayıtları.
+ * Panel oturumu her zaman var; pişirme birkaç saniyede kayda düşüyor.
+ */
+async function ftHareketler(idler, sekmeId) {
+    const temiz = [...new Set(idler.filter((x) => FT_KIMLIK.test(x)))].slice(0, 40);
+    if (!temiz.length) return null;
+    const anahtar = temiz.slice().sort().join(',');
+    if (ftHareket.anahtar === anahtar && ftHareket.veri && Date.now() - ftHareket.zaman < ftOmur()) return ftHareket.veri;
+    const hedefler = [];
+    if (sekmeId) hedefler.push(sekmeId);
+    try {
+        (await chrome.tabs.query({ url: FT_PANEL })).forEach((t) => {
+            if (t.status === 'complete' && !t.discarded && hedefler.indexOf(t.id) < 0) hedefler.push(t.id);
+        });
+    } catch (e) { /* sekme yok */ }
+    for (const id of hedefler.slice(0, 2)) {
+        let c = null;
+        try {
+            c = await Promise.race([
+                chrome.tabs.sendMessage(id, { type: 'JBA_FIRIN_HAREKET_SOR', urunler: temiz }),
+                new Promise((coz) => setTimeout(() => coz(null), FT_HAREKET_BEKLE_MS)),
+            ]);
+        } catch (e) { c = null; }
+        if (c && c.ok) {
+            ftHareket = { zaman: Date.now(), anahtar, veri: c };
+            return c;
+        }
+    }
+    return null;
+}
+
+/** Teslimattan sonra pişen − ilk pişirmeden sonra satılan; hiç pişmediyse raf 0 */
+function ftRafTahmini(h, id, kabul) {
+    if (!h) return null;
+    const pis = (h.pisirmeler || []).filter((x) => x && x.id === id && x.z >= (kabul || 0));
+    if (!pis.length) return { raf: 0, pisti: 0 };
+    const ilk = Math.min(...pis.map((x) => x.z));
+    const pisti = pis.reduce((t, x) => t + (Number(x.q) || 0), 0);
+    const satildi = (h.rezervler || []).filter((x) => x && x.id === id && x.z >= ilk).reduce((t, x) => t + (Number(x.q) || 0), 0);
+    return { raf: Math.max(0, pisti - satildi), pisti };
 }
 
 function ftDilim(saat) {
@@ -219,6 +271,7 @@ async function ftListeDisi(mevcut, sekmeId, bekle) {
     // Aynı adlı inaktif ürün (status 0) karışmasın: stok kaydı kimlikle okunur, inaktif ve
     // bu depoda olmayan kimlik elenir. Stok okunamadıysa eleme yapılamaz, hepsi kalır.
     const stok = await ftRafStoklari(kalemler.map((g) => g.id));
+    const hareket = stok.ok ? null : await ftHareketler(kalemler.map((g) => g.id), sekmeId);
     const gelen = {};
     kalemler.forEach((g) => {
         const s = stok.degerler[g.id];
@@ -241,7 +294,12 @@ async function ftListeDisi(mevcut, sekmeId, bekle) {
         const oneriler = bil && Array.isArray(bil.oneriler) ? bil.oneriler : [0, 0, 0, 0];
         const hedef = oneriler[suan] || Math.max(0, ...oneriler) || 2;
         const s = stok.degerler[g.id];
-        const r = s && typeof s.raf === 'number' ? s.raf : null;
+        let r = s && typeof s.raf === 'number' ? s.raf : null;
+        let tahmini = false;
+        if (r === null && hareket) {
+            const t = ftRafTahmini(hareket, g.id, g.kabul);
+            if (t) { r = t.raf; tahmini = true; }
+        }
         if (r !== null && r >= hedef) return;
         const pisir = Math.max(1, Math.min(g.alinan, hedef - (r || 0)));
         const gun = (ms) => new Date(ms).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
@@ -257,10 +315,11 @@ async function ftListeDisi(mevcut, sekmeId, bekle) {
             hafif: r !== null && r > 0,
             listeDisi: true,
             sebep: 'Pişirme önerisinde yok. ' + ftTarih(g.kabul) + ' mal kabulde ' + g.alinan + ' adet geldi, ' +
-                (r === null ? 'raf stoğu okunamadı.' : 'rafta ' + r + '.') + ' ' + tahmin,
+                (r === null ? 'raf stoğu okunamadı.' : 'rafta ' + r + (tahmini ? ' (depo panelinin pişirme ve satış kayıtlarından).' : '.')) + ' ' + tahmin,
             oneriler: oneriler.slice(0, 4),
         });
     });
+    ftAcilVar = satirlar.some((u) => u.seviye === 'danger');
     return satirlar;
 }
 

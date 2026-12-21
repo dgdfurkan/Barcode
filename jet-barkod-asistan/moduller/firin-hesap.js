@@ -429,9 +429,38 @@
       });
     }
 
+    /* Pişirme ve satış kayıtları (sayfa-koprusu.js firinSatislari): franchise
+       oturumu yokken liste dışı La Lorraine ürününün rafı buradan tahmin edilir */
+    var hareketNo = 0;
+    function hareketSor(urunler) {
+      return new Promise(function (coz) {
+        var no = 'h' + Date.now() + '-' + (++hareketNo);
+        var bitti = false;
+        function dinle(e) {
+          if (e.source !== global || e.origin !== global.location.origin) return;
+          var d = e.data;
+          if (!d || d.type !== 'JB_FIRIN_SATIS' || d.no !== no) return;
+          bitir(d.sonuc || { ok: false });
+        }
+        function bitir(v) {
+          if (bitti) return;
+          bitti = true;
+          global.removeEventListener('message', dinle);
+          coz(v);
+        }
+        global.addEventListener('message', dinle);
+        setTimeout(function () { bitir({ ok: false, sebep: 'zaman aşımı' }); }, 30000);
+        global.postMessage({ type: 'JB_FIRIN_SATIS_SOR', no: no, urunler: urunler, bas: 0 }, global.location.origin);
+      });
+    }
+
     /* Arka plan (firin-tedarik.js) hangi panel sekmesi açıksa ona sorar */
     try {
       chrome.runtime.onMessage.addListener(function (m, gonderen, cevapla) {
+        if (m && m.type === 'JBA_FIRIN_HAREKET_SOR') {
+          hareketSor(Array.isArray(m.urunler) ? m.urunler.slice(0, 40) : []).then(cevapla);
+          return true;
+        }
         if (!m || m.type !== 'JBA_TEDARIK_SOR') return false;
         tedarikSor(m.zorla === true).then(cevapla);
         return true;

@@ -109,7 +109,8 @@ raf pişirmeden önce boşsa tek adet her zaman serbest; fazla pişen sonraki di
 Ek pişirme yalnız öneri pişmiş ve raf boşken: tek adet, ACİL PİŞİR. Rafta ürün varken ek istenmez (eşik/ileri ayarı kalktı).
 Raftaki taze ürün (önceki dilimden kalan, ek dahil; fazla hariç, o kredide) dilimin önerisinden düşer (`rafta`): elde varsa "öneri eksik" yok,
 ömrü dolunca "1 Çıkar · 1 Pişir", sıra önce atık sonra pişirme. Hazırlıkta dilim başında rafta duran her ürün sayılır (raf doluyken önceden pişirilmez).
-Atığa çıkacaklar rafta sayılmaz (`taze`). Kartta çıkış mor, acil pişirme kırmızı, fazla sarı.
+Atığa çıkacaklar rafta sayılmaz (`taze`). Listeden düşüp tedarikle gelen La Lorraine ürününün rafı franchise /stocks'tan; bayi oturumu yoksa depo panelinin
+bugünkü pişirme (Donuk > Toplama) ve rezervasyon kayıtlarından tahmin edilir (`ftRafTahmini`, ACİL varken 10 sn'de bir, 1.0.19). Kartta çıkış mor, acil pişirme kırmızı, fazla sarı.
 Asistan > Fırın > Fırın Bildirimi'nde yeni yöntemde uyarı türü tikleri (`jbaFirinGizli.turler`, kapatılanlar); acil pişirme her zaman gelir. Her ürünün olay kaydı defterde (`k.ol`, `M.olaylar`);
 sipariş kartında "Pişirme ve Satış Saatleri" penceresi okur. Çıkış rengi mor.
 Fırın sesi (`arka-plan/firin-ses.js`) yeni yöntemde yalnız satış rafı 0'a düşürüp ACİL PİŞİR çıkınca öter (`u.yeni`, `acil`, raf 0); atık, çıkar + pişir, öneri, hazırlık ve fazla sessiz, atık sesi kaldırıldı (1.0.18).

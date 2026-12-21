@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.18",
+ "surum": "1.0.19",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -69,8 +69,8 @@
   },
   {
    "yol": "arka-plan/firin-tedarik.js",
-   "boy": 22390,
-   "sha": "d9593253c1142cbe21b59740c131b3b33eada89bd202bed9758893ffd96da080"
+   "boy": 25274,
+   "sha": "15bd8c34910a389b0d6eeab10601be01f4df0e1261d3bafa3491e688d1ff510c"
   },
   {
    "yol": "arka-plan/franchise-jeton.js",
@@ -170,7 +170,7 @@
   {
    "yol": "manifest.json",
    "boy": 3354,
-   "sha": "d792cc96ee00a17bff3e56ec39a124dcbf1a1d714aec9c9efeebff12a59ac4c6"
+   "sha": "a59c91cf65858f369efe6fcffae0a36ea90119a72a6d24883894c17a362066dd"
   },
   {
    "yol": "moduller/depo-jeton.js",
@@ -184,8 +184,8 @@
   },
   {
    "yol": "moduller/firin-hesap.js",
-   "boy": 20507,
-   "sha": "ab8194424f0cfeeaca5ec125013d3ea37de2c15db592e0b7edcf957624748161"
+   "boy": 21750,
+   "sha": "442d4361a1287dfd097db4bcc09c4629f757cf275f0365ff18d22e80315dd228"
   },
   {
    "yol": "moduller/firin-pisirme.js",
@@ -274,8 +274,8 @@
   },
   {
    "yol": "sayfa-koprusu.js",
-   "boy": 90950,
-   "sha": "45e6ad0949b8248dfb7ea14d5167d05b682e87d34b088f5dd2276cc39db6a537"
+   "boy": 91343,
+   "sha": "ba3ddfb86494147c4d2e810f881f63e2c37f098399fedace9712efee3e376c70"
   },
   {
    "yol": "site-koprusu.js",
