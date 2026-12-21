@@ -263,6 +263,27 @@
         return -1;
     }
 
+    /*
+     * Kişi satırı ürün sayılmaz. Depo panelinin sipariş penceresinde toplayıcı ve
+     * kurye bilgisi de bir tablo satırında duruyor (ilk hücrede fotoğraf, ikincide
+     * ad). Pencere bütün kopyalanınca bu satır ürün diye okunuyor, Ürün Arama da
+     * kişinin adını ve cdn.getir.com/person/... fotoğrafını ürün diye arıyordu.
+     */
+    var RE_KISI_GORSELI = /\/(?:person|persons|courier|couriers|picker|pickers|avatar|avatars)\//i;
+
+    function urunGorseliMi(img) {
+        if (!img) return false;
+        var src = typeof img === 'string' ? img : ((img.getAttribute && img.getAttribute('src')) || img.src || '');
+        if (RE_KISI_GORSELI.test(String(src))) return false;
+        if (typeof img !== 'string' && img.closest && img.closest('.ant-avatar')) return false;
+        return true;
+    }
+
+    function kisiSatiriMi(tr) {
+        if (!tr || !tr.closest) return false;
+        return !!(tr.closest('.ant-descriptions') || (tr.classList && tr.classList.contains('ant-descriptions-row')));
+    }
+
     /**
      * Getir HTML'den satır sırasıyla { name, imageUrl, adet } listesi.
      * Adet yalnız başlığında "Adet" sütunu olan tablodan okunur. Bu başlık Asistan'ın
@@ -283,10 +304,11 @@
             var gorulen = new Map();
             Array.from(doc.querySelectorAll('tr')).forEach(function (tr) {
                 if (tr.closest('thead')) return;
+                if (kisiSatiriMi(tr)) return;
                 var cells = tr.querySelectorAll('td');
                 if (cells.length < 2) return;
                 var img = cells[0].querySelector('img');
-                if (!img) return;
+                if (!img || !urunGorseliMi(img)) return;
                 var name = cleanUiNoiseFromProductName((cells[1].textContent || '').trim());
                 if (!name || name.replace(/\s/g, '').length < 2) return;
                 if (/^[\d\s]+$/u.test(name)) return;
@@ -449,6 +471,8 @@
         cleanUiNoiseFromProductName: cleanUiNoiseFromProductName,
         isGetirStyleProductHtml: isGetirStyleProductHtml,
         extractGetirRowsFromHtml: extractGetirRowsFromHtml,
+        urunGorseliMi: urunGorseliMi,
+        kisiSatiriMi: kisiSatiriMi,
         findProductByNameForGetirPaste: findProductByNameForGetirPaste,
         resolveProductsFromGetirHtml: resolveProductsFromGetirHtml,
         resolveProductsFromGetirHtmlDetailed: resolveProductsFromGetirHtmlDetailed,

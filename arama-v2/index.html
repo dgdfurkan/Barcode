@@ -38,7 +38,7 @@
          indirmiyordu, yalnızca boşuna el sıkışma yapıyordu. Yazı tipi
          sistemden geliyor. -->
     <script src="../veri/temp_products.js?v=20261217a"></script>
-    <script src="../js/getir-cdn-paste.js?v=20261205b"></script>
+    <script src="../js/getir-cdn-paste.js?v=20261221a"></script>
     <script src="../js/barcode-inspector.js?v=20260828i"></script>
     <script src="../js/asistan-koprusu.js?v=20261206a"></script>
     <script src="../js/eklenti-rehberi.js?v=20261014a"></script>
@@ -6203,13 +6203,29 @@
          * Getir ürün satırları: thead hariç, ilk hücrede img + ikinci hücrede ürün adı.
          * Sadece tbody tr aramak tek başına <tr> yapıştırmalarında satırı kaçırabiliyordu.
          */
+        /* Toplayıcı/kurye satırı ve kişi fotoğrafı ürün değil (js/getir-cdn-paste.js) */
+        function urunGorseliMi(img) {
+            const G = window.GetirCdnPaste;
+            if (G && typeof G.urunGorseliMi === 'function') return G.urunGorseliMi(img);
+            const src = typeof img === 'string' ? img : ((img && img.getAttribute && img.getAttribute('src')) || '');
+            return !!img && !/\/(?:person|persons|courier|couriers|picker|pickers|avatar|avatars)\//i.test(src);
+        }
+
+        function kisiSatiriMi(tr) {
+            const G = window.GetirCdnPaste;
+            if (G && typeof G.kisiSatiriMi === 'function') return G.kisiSatiriMi(tr);
+            return !!(tr && tr.closest && tr.closest('.ant-descriptions'));
+        }
+
         function collectGetirDataRowsFromDoc(doc) {
             if (!doc) return [];
             return Array.from(doc.querySelectorAll('tr')).filter(tr => {
                 if (tr.closest('thead')) return false;
+                if (kisiSatiriMi(tr)) return false;
                 const cells = tr.querySelectorAll('td');
                 if (cells.length < 2) return false;
-                if (!cells[0].querySelector('img')) return false;
+                const img = cells[0].querySelector('img');
+                if (!img || !urunGorseliMi(img)) return false;
                 const name = cleanUiNoiseFromProductName((cells[1].textContent || '').trim());
                 if (!name || name.replace(/\s/g, '').length < 2) return false;
                 if (/^[\d\s]+$/u.test(name)) return false;
@@ -6570,6 +6586,7 @@
                 // If no images found in table rows, try to get all img tags
                 if (imageUrls.length === 0) {
                     imgTags.forEach(img => {
+                        if (!urunGorseliMi(img) || (img.closest('tr') && kisiSatiriMi(img.closest('tr')))) return;
                         if (img.src && img.src.trim()) {
                             const imageUrl = img.src.trim();
                             // Filter out data URIs and invalid URLs
