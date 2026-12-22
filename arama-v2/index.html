@@ -5892,7 +5892,9 @@
                parçaya nasıl aranacağı yazılıyor ve dizinin yanında taşınıyor.
                  0 = alt dizge (eski davranış, harfli kelimeler)
                  1 = kelime başında, devamında rakam yok (rakam içerenler)
-                 2 = tam kelime (tek harfler) */
+                 2 = tam kelime (tek harfler)
+                 3 = kelime başında, devamı serbest (elle yazılan aramanın
+                     son sayısı: "nutella 75" 750 g'ı da bulur, sonOnEk) */
             /* Sıra önemli. containsAllTokens ilk tutmayan parçada duruyor, o
                yüzden en ayırt edici parça başa alınıyor. Uzun kelime nadir,
                "1" ya da "l" gibi tek karakter neredeyse her üründe var.
@@ -5922,6 +5924,7 @@
                 const yer = metin.indexOf(token, nereden);
                 if (yer === -1) return false;
                 if (yer === 0 || metin.charCodeAt(yer - 1) === 32) {
+                    if (mod === 3) return true;
                     const son = yer + boy;
                     if (son === metin.length) return true;
                     const kod = metin.charCodeAt(son);
@@ -7238,7 +7241,27 @@
             /* Terim başına yapılacak işler ürün döngüsünün dışında bir kez
                hesaplanıyor. Önceden her ürün için tekrarlanıyordu. */
             const kirpikTerimler = searchTerms.map((t) => String(t).replace(/\s+/g, ''));
-            const terimTokenlari = searchTerms.map((t) => tokenizeQuery(String(t).toLowerCase()));
+            /* Elle yazılan aramada son parça sayıysa ön ek sayılır: gramajı
+               tam hatırlamayan "nutella 75" yazınca 750 g da gelir. Yalnız tek
+               terimli, yapıştırılmamış aramada; yapıştırılan Getir listesinde
+               "1 L" yine "1,5 L"yi yakalamaz. Tam tutan gramaj önde. */
+            const sonOnEk = (tokens, ham) => {
+                if (isTableData || searchTerms.length !== 1) return null;
+                const parcalar = normalizeText(ham).split(' ');
+                const son = parcalar[parcalar.length - 1];
+                if (parcalar.length < 2 || !/^\d{1,5}$/.test(son)) return null;
+                const sira = tokens.indexOf(son);
+                if (sira === -1) return null;
+                const kopya = tokens.slice();
+                kopya.modlar = (tokens.modlar || tokens.map(tokenModu)).slice();
+                kopya.modlar[sira] = 3;
+                kopya.onEk = son;
+                return kopya;
+            };
+            const terimTokenlari = searchTerms.map((t) => {
+                const tokens = tokenizeQuery(String(t).toLowerCase());
+                return sonOnEk(tokens, String(t)) || tokens;
+            });
 
             for (let i = 0; i < filteredProducts.length && (activeResults.length + outOfStockResults.length) < maxResults; i++) {
                 const product = filteredProducts[i];
@@ -7499,6 +7522,14 @@
             }
             
             // Search history removed as per requirements (will be added later if needed)
+
+            const onEk = terimTokenlari.length === 1 && terimTokenlari[0] && terimTokenlari[0].onEk;
+            if (onEk) {
+                const tamMi = (p) => (tokenMetindeVar(normalizeText(p.name || ''), onEk, 1) ? 0 : 1);
+                const sirala = (l) => l.map((p, i) => [tamMi(p), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+                activeResults.splice(0, activeResults.length, ...sirala(activeResults));
+                outOfStockResults.splice(0, outOfStockResults.length, ...sirala(outOfStockResults));
+            }
             
             if (isTableData && searchTerms.length === 1 && activeResults.length === 0 && outOfStockResults.length === 0) {
                 const hasImgFeatSingle = typeof checkPremiumFeature === 'function' && checkPremiumFeature('bulkCopy');
