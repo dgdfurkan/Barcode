@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.19",
+ "surum": "1.0.20",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -134,8 +134,8 @@
   },
   {
    "yol": "arka-plan/sayim-hazirligi.js",
-   "boy": 39730,
-   "sha": "153c7b81e575c1df38db6594632fa91c0ca85bc536e14fee8d94edc32a554eb5"
+   "boy": 42051,
+   "sha": "84576032912b9ab1dc7433f2b47ec1718bc9364046888cefa5d7a5890795beea"
   },
   {
    "yol": "arka-plan/siparis-kopru.js",
@@ -170,7 +170,7 @@
   {
    "yol": "manifest.json",
    "boy": 3354,
-   "sha": "a59c91cf65858f369efe6fcffae0a36ea90119a72a6d24883894c17a362066dd"
+   "sha": "7634a0dd292efe22972869a3f7524b0db745e33981b8f3d5d2b4aac0e644edcf"
   },
   {
    "yol": "moduller/depo-jeton.js",
@@ -229,8 +229,8 @@
   },
   {
    "yol": "moduller/sayim-hazirligi.js",
-   "boy": 92074,
-   "sha": "3aa011734969cdeec04134b1206a1b521f5367fb8199e6df2c8a2cbcfbf4f6fe"
+   "boy": 94286,
+   "sha": "17ed1e4f0a9f611705b64c8b007e3ab91f552ae86c741ff49dee75a8b4a943c3"
   },
   {
    "yol": "moduller/sayim-kopyalama.js",

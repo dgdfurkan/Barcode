@@ -225,6 +225,56 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
     ['requestHeaders']
 );
 
+/* TEK YETKİ ARKA PLAN
+   Franchise sayfasındaki içerik betiği (moduller/sayim-hazirligi.js) da
+   `getir_api_info`ya yazıyor. Elinde önceki oturumun jetonu kalmışsa (süresi
+   dolmuş olsa bile) onu taze jetonun üstüne yazıyordu. Arka plan aynı başlığı
+   bir daha görünce "zaten bende" deyip yazmadığı için eski jeton kalıcı
+   oluyordu: kurye uyarısı "franchise oturumu geçersiz" deyip duruyor, bayi
+   sekmesini yenilemek de düzeltmiyordu. Artık geçerli ve daha yeni verilmiş
+   jeton kazanıyor; arka planın elindeki daha iyiyse hemen geri yazılıyor. */
+function jetonGovdesiBg(jeton) {
+    try {
+        const p = String(jeton || '').replace(/^Bearer\s+/i, '').split('.')[1];
+        const b = p.replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4)));
+    } catch (e) { return null; }
+}
+
+function jetonKullanilirMiBg(g) {
+    if (!g || !g.exp || g.exp * 1000 < Date.now() + 60000) return false;
+    return !(g.iat && (g.exp - g.iat) * 1000 > JETON_UST_OMUR_MS);
+}
+
+/** a jetonu b'nin yerine geçmeli mi: a kullanılır ve b ya kullanılmaz ya da daha eski */
+function jetonDahaIyiBg(a, b) {
+    const ga = jetonGovdesiBg(a);
+    if (!jetonKullanilirMiBg(ga)) return false;
+    const gb = jetonGovdesiBg(b);
+    if (!jetonKullanilirMiBg(gb)) return true;
+    return (ga.iat || 0) > (gb.iat || 0);
+}
+
+chrome.storage.onChanged.addListener((d, alan) => {
+    if (alan !== 'local' || !d.getir_api_info) return;
+    const benim = backgroundTokenState.token;
+    if (!benim) return;
+    const yeni = d.getir_api_info.newValue || null;
+    const yeniJeton = yeni && typeof yeni.token === 'string' ? yeni.token : '';
+    if (yeniJeton.replace(/^Bearer\s+/i, '') === benim.replace(/^Bearer\s+/i, '')) return;
+    if (!jetonDahaIyiBg(benim, yeniJeton)) return;
+    chrome.storage.local.set({
+        getir_api_info: Object.assign({}, yeni || {}, {
+            token: benim,
+            tokenExpiry: backgroundTokenState.tokenExpiry,
+            warehouseId: backgroundTokenState.warehouseId || (yeni && yeni.warehouseId) || null,
+            timestamp: Date.now(),
+            baseUrl: 'https://franchise-api-gateway.getirapi.com',
+            stockEndpoint: 'https://franchise-api-gateway.getirapi.com/stocks'
+        })
+    });
+});
+
 /* Depo kimliği artık istek ADRESİNDEN okunuyor (/warehouses/<id>/...),
    yanıt gövdesinden değil.
 

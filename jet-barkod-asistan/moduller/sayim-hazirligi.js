@@ -175,6 +175,33 @@
             }
 
             // Token'ın geçerli olup olmadığını kontrol et
+            /* getir_api_info'nun asıl sahibi arka plan (sayfanın gönderdiği
+               başlığı görüyor). Bu betiğin elindeki kopya eski kalabiliyor:
+               önceki oturumun jetonu ya da süresi dolmuş jeton. Onu taze
+               jetonun üstüne yazınca kurye uyarısı, fırın ve gece raporu
+               "oturum geçersiz" kalıyordu. Yalnız geçerli, kısa ömürlü ve
+               depodakinden yeni (ya da aynı) verilmiş jeton yazılıyor. */
+            function jetonGovdesi(jeton) {
+                try {
+                    const p = String(jeton || '').replace(/^Bearer\s+/i, '').split('.')[1];
+                    const b = p.replace(/-/g, '+').replace(/_/g, '/');
+                    return JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4)));
+                } catch (e) { return null; }
+            }
+
+            function jetonKullanilirMi(g) {
+                if (!g || !g.exp || g.exp * 1000 < Date.now() + 60000) return false;
+                return !(g.iat && g.exp - g.iat > 48 * 3600);
+            }
+
+            function jetonYazilabilirMi(yeni, mevcut) {
+                const y = jetonGovdesi(yeni);
+                if (!jetonKullanilirMi(y)) return false;
+                const m = jetonGovdesi(mevcut);
+                if (!jetonKullanilirMi(m)) return true;
+                return (y.iat || 0) >= (m.iat || 0);
+            }
+
             function isTokenValid() {
                 if (!apiEndpoints.token || !apiEndpoints.tokenExpiry) return false;
                 const now = Date.now();
@@ -525,7 +552,18 @@
                     }, 'api_info_saved');
                 }
         
-                // chrome.storage'a kaydet (tüm sayfalardan erişilebilir)
+                // chrome.storage'a kaydet: yalnız depodakinden eski değilse (jetonYazilabilirMi)
+                chrome.storage.local.get(['getir_api_info'], (eski) => {
+                const mevcut = eski && eski.getir_api_info;
+                const mevcutJeton = mevcut && typeof mevcut.token === 'string' ? mevcut.token : '';
+                if (!jetonYazilabilirMi(apiInfo.token, mevcutJeton)) {
+                    // Depodaki daha yeni: bu betik de onu kullansın
+                    if (mevcutJeton && jetonKullanilirMi(jetonGovdesi(mevcutJeton))) {
+                        apiEndpoints.token = /^Bearer /.test(mevcutJeton) ? mevcutJeton : 'Bearer ' + mevcutJeton;
+                        apiEndpoints.tokenExpiry = mevcut.tokenExpiry || getTokenExpiry(apiEndpoints.token.substring(7).trim());
+                    }
+                    return;
+                }
                 chrome.storage.local.set({ 'getir_api_info': apiInfo }, () => {
                     if (chrome.runtime.lastError) {
                         logDebounce.log('⚠️ chrome.storage kayıt hatası:', chrome.runtime.lastError, 'chrome_storage_error');
@@ -537,6 +575,7 @@
                             tokenExpiry: apiInfo.tokenExpiry ? new Date(apiInfo.tokenExpiry).toLocaleString('tr-TR') : 'N/A'
                         }, 'chrome_storage_saved');
                     }
+                });
                 });
         
                 // Değişiklik varsa Supabase'e kaydet
