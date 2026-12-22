@@ -203,11 +203,14 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
                         
                         // chrome.storage'a da kaydet (hemen erişilebilir olsun)
                         chrome.storage.local.set({
+                            // Tanı için (asistan-tani.js): bu Asistan bayi panelini en son ne zaman gördü
+                            jbaFranchiseYakalama: { z: Date.now(), exp: tokenExpiry || null },
                             'getir_api_info': {
                                 token: authHeader.value,
                                 tokenExpiry: tokenExpiry,
                                 warehouseId: warehouseId,
                                 timestamp: Date.now(),
+                                kaynak: 'bayi',
                                 baseUrl: 'https://franchise-api-gateway.getirapi.com',
                                 stockEndpoint: 'https://franchise-api-gateway.getirapi.com/stocks'
                             }
@@ -266,6 +269,7 @@ chrome.storage.onChanged.addListener((d, alan) => {
     chrome.storage.local.set({
         getir_api_info: Object.assign({}, yeni || {}, {
             token: benim,
+            kaynak: 'bayi',
             tokenExpiry: backgroundTokenState.tokenExpiry,
             warehouseId: backgroundTokenState.warehouseId || (yeni && yeni.warehouseId) || null,
             timestamp: Date.now(),

@@ -78,3 +78,96 @@ function fjPlanla() {
 chrome.storage.onChanged.addListener((degisen, alan) => {
     if (alan === 'local' && degisen.getir_api_info) fjPlanla();
 });
+
+/* ============================================================================
+ * HESAPTAN GERİ ALMA
+ *
+ * Jeton yalnız bayi panelini gören Asistan'da yakalanıyor. Kurye uyarısını,
+ * fırını çizen Asistan başka bir kopyaysa (başka Chrome profili, ikinci
+ * kurulum, başka bilgisayar) onun elindeki jeton 24 saat sonra bitiyor ve
+ * "franchise oturumu süresi doldu" uyarısı her gün geri geliyordu; bayi
+ * sekmesini yenilemek de onu düzeltmiyordu. Hesapta ise o sırada taze jeton
+ * duruyordu (yukarıdaki aktarıcı yazıyor).
+ *
+ * Yerel jeton yoksa ya da 10 dakikadan az kaldıysa hesaptaki jeton okunur;
+ * geçerli ve yereldekinden yeniyse yerele yazılır. Getir'e istek yok, yalnız
+ * kendi sunucumuz: dakikada en fazla bir kez (zorla: 15 sn).
+ * ============================================================================ */
+const FJ_KOK = 'https://api.flowcobalt.com';
+const FJ_ALARM = 'jba-franchise-yedek';
+const FJ_HESAP_DURUM = 'jbaFranchiseHesap';
+const FJ_UST_OMUR_S = 48 * 3600;
+let fjSonOkuma = 0;
+let fjOkumaSozu = null;
+
+function fjGovde(jeton) {
+    try {
+        const p = String(jeton || '').replace(/^Bearer\s+/i, '').split('.')[1];
+        const b = p.replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4)));
+    } catch (e) { return null; }
+}
+
+/** Kullanılabilir jeton: süresi en az `payMs` var, yenileme jetonu değil */
+function fjKullanilir(g, payMs) {
+    if (!g || !g.exp || g.exp * 1000 < Date.now() + (payMs || 60000)) return false;
+    return !(g.iat && g.exp - g.iat > FJ_UST_OMUR_S);
+}
+
+async function fjHesaptanAl(zorla) {
+    if (fjOkumaSozu) return fjOkumaSozu;
+    fjOkumaSozu = (async () => {
+        let yerel = null;
+        try { yerel = (await chrome.storage.local.get('getir_api_info')).getir_api_info || null; } catch (e) { yerel = null; }
+        const gy = fjGovde(yerel && yerel.token);
+        if (!zorla && fjKullanilir(gy, 10 * 60 * 1000)) return false;
+        if (Date.now() - fjSonOkuma < (zorla ? 15000 : 60000)) return false;
+        fjSonOkuma = Date.now();
+        const al = globalThis.jbaYetkiAl;
+        if (typeof al !== 'function') return false;
+        const y = await al(false);
+        if (!y || !y.token || !y.username) return false;
+        let b = null;
+        try {
+            const r = await fetch(FJ_KOK + '/rest/v1/users?select=api:counting_data->_api_info&username=eq.' + encodeURIComponent(y.username), {
+                headers: { Accept: 'application/json', Authorization: 'Bearer ' + y.token }
+            });
+            if (!r.ok) throw new Error('hesap ' + r.status);
+            const j = await r.json();
+            b = Array.isArray(j) && j[0] ? j[0].api : null;
+            if (typeof b === 'string') b = JSON.parse(b);
+        } catch (e) {
+            await chrome.storage.local.set({ [FJ_HESAP_DURUM]: { z: Date.now(), sonuc: 'okunamadı' } }).catch(() => {});
+            return false;
+        }
+        const gh = fjGovde(b && b.token);
+        const iyi = fjKullanilir(gh) && (!fjKullanilir(gy) || (gh.iat || 0) > (gy.iat || 0));
+        await chrome.storage.local.set({ [FJ_HESAP_DURUM]: {
+            z: Date.now(),
+            sonuc: iyi ? 'alındı' : fjKullanilir(gh) ? 'yerel daha yeni' : 'hesaptaki de eski',
+            iat: gh && gh.iat || null, exp: gh && gh.exp || null
+        } }).catch(() => {});
+        if (!iyi) return false;
+        const jeton = /^Bearer /.test(b.token) ? b.token : 'Bearer ' + b.token;
+        // Aktarıcı aynı jetonu hesaba geri yollamasın
+        await chrome.storage.local.set({ [FJ_SON]: { token: jeton, zaman: Date.now() } }).catch(() => {});
+        await chrome.storage.local.set({ getir_api_info: Object.assign({}, yerel || {}, {
+            token: jeton,
+            tokenExpiry: gh.exp * 1000,
+            warehouseId: (yerel && yerel.warehouseId) || (typeof b.warehouseId === 'string' ? b.warehouseId : null),
+            timestamp: Date.now(),
+            kaynak: 'hesap',
+            baseUrl: 'https://franchise-api-gateway.getirapi.com',
+            stockEndpoint: 'https://franchise-api-gateway.getirapi.com/stocks'
+        }) });
+        return true;
+    })().catch(() => false).finally(() => { fjOkumaSozu = null; });
+    return fjOkumaSozu;
+}
+
+/* Kurye uyarısı ve fırın jeton bitmiş ya da 401 aldıysa çağırır (zorla) */
+globalThis.jbaFranchiseTazele = fjHesaptanAl;
+
+chrome.alarms.create(FJ_ALARM, { periodInMinutes: 1 });
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === FJ_ALARM) fjHesaptanAl(false); });
+fjHesaptanAl(false);

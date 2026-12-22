@@ -148,23 +148,44 @@ async function ftDepo(bilgi) {
  * olabiliyor (biri inaktif, status 0); karar kimlikle verilir.
  * @returns {Promise<{ok:boolean, degerler:Object}>}
  */
+function ftJwtBitis(jeton) {
+    try {
+        const p = String(jeton).replace(/^Bearer\s+/i, '').split('.')[1];
+        const b = p.replace(/-/g, '+').replace(/_/g, '/');
+        const y = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4)));
+        return Number.isFinite(y.exp) ? y.exp * 1000 : 0;
+    } catch (e) { return 0; }
+}
+
 async function ftRafStoklari(idler) {
     const temiz = [...new Set(idler.filter((x) => FT_KIMLIK.test(x)))].slice(0, 40);
     if (!temiz.length) return { ok: true, degerler: {} };
     const anahtar = temiz.slice().sort().join(',');
     if (ftStok.anahtar === anahtar && Date.now() - ftStok.zaman < ftOmur()) return { ok: true, degerler: ftStok.degerler };
-    let bilgi = null;
-    try { bilgi = (await chrome.storage.local.get('getir_api_info')).getir_api_info; } catch (e) { bilgi = null; }
-    const jeton = bilgi && typeof bilgi.token === 'string' ? bilgi.token : '';
+    const tazele = globalThis.jbaFranchiseTazele;
+    const oku = async () => { try { return (await chrome.storage.local.get('getir_api_info')).getir_api_info || null; } catch (e) { return null; } };
+    let bilgi = await oku();
+    let jeton = bilgi && typeof bilgi.token === 'string' ? bilgi.token : '';
+    // Yerel jeton yok ya da bitti: hesaptaki en yeni jeton (kurye-nobet.js ile aynı yol)
+    if ((!jeton || ftJwtBitis(jeton) < Date.now() + 30000) && typeof tazele === 'function' && await tazele(true)) {
+        bilgi = await oku();
+        jeton = bilgi && typeof bilgi.token === 'string' ? bilgi.token : '';
+    }
     const depo = await ftDepo(bilgi);
     if (!jeton || !depo) return { ok: false, degerler: {} };
     const degerler = {};
     try {
-        const r = await fetch(FT_GETIR + '/stocks?offset=0&limit=' + temiz.length, {
+        const iste = (j) => fetch(FT_GETIR + '/stocks?offset=0&limit=' + temiz.length, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: /^Bearer /.test(jeton) ? jeton : 'Bearer ' + jeton },
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: /^Bearer /.test(j) ? j : 'Bearer ' + j },
             body: JSON.stringify({ productIds: temiz, warehouseIds: [depo] }),
         });
+        let r = await iste(jeton);
+        // Reddedildi: hesapta daha yeni jeton varsa bir kez onunla
+        if ((r.status === 401 || r.status === 403) && typeof tazele === 'function' && await tazele(true)) {
+            const yeni = await oku();
+            if (yeni && typeof yeni.token === 'string' && yeni.token !== jeton) r = await iste(yeni.token);
+        }
         if (!r.ok) return { ok: false, degerler: {} };
         const j = await r.json();
         ((j && j.data) || []).forEach((x) => {

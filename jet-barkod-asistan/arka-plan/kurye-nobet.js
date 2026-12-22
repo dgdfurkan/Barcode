@@ -125,12 +125,21 @@ async function knPanoSekmeleri() {
 }
 
 /** Franchise jetonu ve izlenecek depo (açık panel sekmesinin adresinden) */
+async function knJetonOku() {
+    try { return (await chrome.storage.local.get('getir_api_info')).getir_api_info || null; } catch (e) { return null; }
+}
+
 async function knOturum(sekmeler) {
-    let bilgi = null;
-    try { bilgi = (await chrome.storage.local.get('getir_api_info')).getir_api_info; } catch (e) { bilgi = null; }
-    const jeton = bilgi && typeof bilgi.token === 'string' ? bilgi.token : '';
-    if (!jeton) return { hata: 'Franchise oturumu yok: franchise-v2.getir.com bir kez açılmalı.' };
-    if (knJwtBitis(jeton) < Date.now() + 30000) return { hata: 'Franchise oturumu süresi doldu: franchise-v2.getir.com sekmesini yenile.' };
+    let bilgi = await knJetonOku();
+    let jeton = bilgi && typeof bilgi.token === 'string' ? bilgi.token : '';
+    // Yerel jeton yok ya da bitti: hesaptaki en yeni jeton (bayi panelini hangi Asistan gördüyse)
+    if ((!jeton || knJwtBitis(jeton) < Date.now() + 30000) && typeof globalThis.jbaFranchiseTazele === 'function' &&
+        await globalThis.jbaFranchiseTazele(true)) {
+        bilgi = await knJetonOku();
+        jeton = bilgi && typeof bilgi.token === 'string' ? bilgi.token : '';
+    }
+    if (!jeton) return { hata: 'Bayi oturumu yok: bayi panelini Jet Barkod Asistan açıkken bir kez aç.' };
+    if (knJwtBitis(jeton) < Date.now() + 30000) return { hata: 'Bayi oturumunun süresi doldu: bayi panelini Jet Barkod Asistan açıkken yenile.' };
     let depo = null;
     for (const t of sekmeler || []) {
         const m = /\/r\/([0-9a-f]{24})\//.exec(t.url || '');
@@ -429,8 +438,11 @@ async function knKontrol(zorla) {
         await knSes(mesaj);
         await knDurumYaz({ planlanan: knSon.planlanan, aktif: knSon.aktif, eksik: knSon.eksik, sayi: knSon.sayi, uzunMola: mesaj.mola.length });
     } catch (e) {
+        // Getir jetonu reddetti: hesapta daha yenisi varsa bir sonraki nabızda onunla denenir
+        if (e && e.kod === 'oturum' && typeof globalThis.jbaFranchiseTazele === 'function' &&
+            await globalThis.jbaFranchiseTazele(true)) knSonKontrol = 0;
         if (no === knCalismaNo) {
-            await knHata(e && e.kod === 'oturum' ? 'Franchise oturumu geçersiz: franchise-v2.getir.com sekmesini yenile.' : 'Kurye bilgisi okunamadı (' + String(e && e.message || e).slice(0, 40) + ').', sekmeler);
+            await knHata(e && e.kod === 'oturum' ? 'Bayi oturumu geçersiz: bayi panelini Jet Barkod Asistan açıkken yenile.' : 'Kurye bilgisi okunamadı (' + String(e && e.message || e).slice(0, 40) + ').', sekmeler);
         }
     } finally {
         if (no === knCalismaNo) knCalisiyor = false;

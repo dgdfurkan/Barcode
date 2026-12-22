@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.20",
+ "surum": "1.0.21",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -31,6 +31,11 @@
    "yol": "arayuz/ses.js",
    "boy": 643,
    "sha": "f5fbd70a4e1d2c62967aa6099d9036a8a6631dcd441eae947fc4bd7f2db74ce6"
+  },
+  {
+   "yol": "arka-plan/asistan-tani.js",
+   "boy": 4673,
+   "sha": "d9a8fddc8fd93652328b7a10702f5c5999f94fa78204611841effe76c634dbe7"
   },
   {
    "yol": "arka-plan/ayar-yedek.js",
@@ -69,13 +74,13 @@
   },
   {
    "yol": "arka-plan/firin-tedarik.js",
-   "boy": 25274,
-   "sha": "15bd8c34910a389b0d6eeab10601be01f4df0e1261d3bafa3491e688d1ff510c"
+   "boy": 26381,
+   "sha": "a8360080c98dce57f26ad86cbb774b352949ad917f867c11a06f8a854dea355b"
   },
   {
    "yol": "arka-plan/franchise-jeton.js",
-   "boy": 3126,
-   "sha": "dfb4b397c0c662dd36e002c54fdbf6488e337a9e0de9af74345ae7d398c3a7cc"
+   "boy": 7706,
+   "sha": "1fe6596760cbb9f9778a2f583c8653271f4520c9e2708948d6ea6e0e4d0bc184"
   },
   {
    "yol": "arka-plan/gece-raporu.js",
@@ -109,8 +114,8 @@
   },
   {
    "yol": "arka-plan/kurye-nobet.js",
-   "boy": 28594,
-   "sha": "f3a47a32187999f6b327d5817b974abe0bb76d133c8bb43a6361986fb6ad9424"
+   "boy": 29318,
+   "sha": "5348d1bdfee3261b158da171817de1bccd5427ef3df4a3861bedfd2e4774517c"
   },
   {
    "yol": "arka-plan/pano-nobet.js",
@@ -134,8 +139,8 @@
   },
   {
    "yol": "arka-plan/sayim-hazirligi.js",
-   "boy": 42051,
-   "sha": "84576032912b9ab1dc7433f2b47ec1718bc9364046888cefa5d7a5890795beea"
+   "boy": 42333,
+   "sha": "ef77880b638b30cf4ac70ada37916d884295eaeb48f0f9cd238e0576cd46f913"
   },
   {
    "yol": "arka-plan/siparis-kopru.js",
@@ -164,13 +169,13 @@
   },
   {
    "yol": "arka-plan.js",
-   "boy": 5145,
-   "sha": "bd01a80740aa37f7ffcec8321a7d86e26d8c638fc326e69e650b0defcf1a6895"
+   "boy": 5183,
+   "sha": "b550890692f2b581a38d70fc07422ff89ac0431d64e8dec018473e93f54cac03"
   },
   {
    "yol": "manifest.json",
    "boy": 3354,
-   "sha": "7634a0dd292efe22972869a3f7524b0db745e33981b8f3d5d2b4aac0e644edcf"
+   "sha": "dd55686508093e88b29675aff162ff8850a0dd0f3df18885b344239b6b15e5ab"
   },
   {
    "yol": "moduller/depo-jeton.js",

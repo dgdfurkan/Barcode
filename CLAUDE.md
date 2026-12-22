@@ -154,6 +154,11 @@ ve adb'yi (dl.google.com) `%LOCALAPPDATA%\JetBarkodKopru`'ya indirir, kopru.js'i
 yeni duyurunun ürün stoğunu okur; `vps-api/duyuru/` ayrıştırır, kartı çizer, hesap başına bir kez yollar.
 Ayar Telegram Raporları > Duyurular (`ayar.duyuru`).
 
+**Franchise (bayi) jetonu:** `getir_api_info`'nun sahibi arka plan (bayi isteğinin başlığı, `arka-plan/sayim-hazirligi.js`);
+geçerli, ≤48 sa ve daha yeni verilmiş jeton kazanır. Yerel jeton bitince hesaptaki en yeni jeton alınır (`franchise-jeton.js`
+`jbaFranchiseTazele`, dakikada bir; kurye ve fırın 401'de de sorar): jetonu yakalayan ile kurye kartını çizen Asistan farklı kopya olabiliyor.
+Her Asistan kopyası tanısını `asistan_ayar.asistanTani-<cihaz>`'a yazar (sürüm, jeton iat/exp ve kaynağı, kurye/fırın durumu; jeton yok).
+
 **Eklenti tanıtım ve kurulum sihirbazı:** `js/eklenti-rehberi.js` + `css/eklenti-rehberi.css`.
 Ekran görüntüsü değil, satır içi SVG sahneler. Adımlar tek ızgara gözünde üst üste durur,
 panel boyu hiçbir genişlikte oynamaz. Bu kuralı bozma.

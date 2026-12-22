@@ -30,6 +30,7 @@ import './arka-plan/performans.js';
 import './arka-plan/kendini-guncelle.js';
 import './arka-plan/etiket.js';
 import './arka-plan/duyuru.js';
+import './arka-plan/asistan-tani.js';
 
 /**
  * Güncelleme sonrası açık panel sekmelerini tazele.
