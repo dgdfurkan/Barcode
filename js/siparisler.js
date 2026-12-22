@@ -2060,6 +2060,7 @@
 
         canliliksGoster();
         kapananSayiTazele();
+        topluPaketSayiTazele();
 
         detayiCiz();
     }
@@ -2107,6 +2108,66 @@
         bildir(yeni
             ? (kimlik.bankoVar ? kimlik.deger + ' paketlendi' : 'Sipariş paketlendi')
             : 'Paket geri alındı');
+    }
+
+    /* Hepsini Paketle: başkası poşetleyip tiklemediyse Hazırlandı ve
+       Yolda'daki paketlenmemiş siparişler tek dokunuşla paketlendi olur.
+       Hazırlanıyor'a dokunulmaz. Geri almak için kartta tek tek Paketle. */
+    var _topluPaketSuruyor = false;
+
+    function topluPaketAdaylari() {
+        if (durum.yukleniyor) return [];
+        return (durum.siparisler || []).filter(function (s) {
+            var b = bandaGore(s);
+            return (b === 'hazir' || b === 'yolda') && !paketliMi(s);
+        });
+    }
+
+    function topluPaketSayiTazele() {
+        var d = el('topluPaketSayi'), dugme = el('topluPaketle');
+        if (!d || !dugme) return;
+        var n = topluPaketAdaylari().length;
+        d.hidden = n === 0;
+        d.textContent = String(n);
+        dugme.setAttribute('aria-disabled', n && !_topluPaketSuruyor ? 'false' : 'true');
+        dugme.setAttribute('aria-label', n ? 'Hepsini paketle, ' + n + ' sipariş' : 'Paketlenecek sipariş yok');
+    }
+
+    async function topluPaketle() {
+        if (_topluPaketSuruyor) return;
+        var d = db();
+        var liste = topluPaketAdaylari();
+        if (!liste.length) { bildir('Paketlenecek sipariş yok'); return; }
+        if (!d) return;
+        _topluPaketSuruyor = true;
+        var zaman = new Date().toISOString();
+        var simdi = Date.now();
+        liste.forEach(function (s) {
+            s.paketlendi_at = zaman;
+            _paketBekleyen.set(s.id, { deger: zaman, zaman: simdi });
+        });
+        ciz();
+        var kimlikler = liste.map(function (s) { return s.id; });
+        var sonuc;
+        try {
+            /* `updated_at` yazılmıyor: o damga depo panelinin nabzı */
+            sonuc = await d.from('orders').update({ paketlendi_at: zaman }).in('id', kimlikler);
+        } catch (e) {
+            sonuc = { error: { message: String((e && e.message) || e) } };
+        }
+        kimlikler.forEach(function (k) { _paketBekleyen.delete(k); });
+        _topluPaketSuruyor = false;
+        if (sonuc && sonuc.error) {
+            liste.forEach(function (s) { if (s.paketlendi_at === zaman) s.paketlendi_at = null; });
+            ciz();
+            var metin = String(sonuc.error.code || '') + ' ' + String(sonuc.error.message || '');
+            bildir(/paketlendi_at|42703|PGRST204/.test(metin)
+                ? 'Paket için sunucu güncellemesi bekleniyor'
+                : 'Paket bilgisi kaydedilemedi');
+            return;
+        }
+        ciz();
+        bildir(liste.length + ' sipariş paketlendi');
     }
 
     function tarihSaat(deger) {
@@ -3519,6 +3580,8 @@
 
         /* Yenile: çekim sürdükçe ikon döner, bitince durur (en az bir tur,
            yoksa hızlı yanıtta göz hareketi yakalayamıyor). */
+        el('topluPaketle').addEventListener('click', topluPaketle);
+
         el('siparisYenile').addEventListener('click', function () {
             var d = el('siparisYenile');
             if (d.classList.contains('donuyor')) return;

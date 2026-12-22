@@ -2200,6 +2200,8 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
 .sip-arac:active svg { transform: scale(0.92); }
 .sip-arac:focus-visible { outline: 2px solid var(--mavi); outline-offset: -2px; border-radius: 12px; }
 .sip-arac--ikon { width: 44px; padding: 0; }
+.sip-arac[aria-disabled="true"],
+.sip-arac[aria-disabled="true"]:hover { background: transparent; color: var(--soluk); cursor: default; }
 .sip-arac__sayi {
     min-width: 20px; height: 20px;
     padding: 0 6px;
