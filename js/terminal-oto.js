@@ -73,6 +73,8 @@
     var SERI_ADET = 4;      // aynı üründen bu kadara kadar: hepsi peş peşe okutulur
     var GRUP_ADET = 8;      // tek ekran kontrolüyle peş peşe giden okutma sayısı (en çok)
     var TAZE_MS = 90 * 1000;
+    var LISTE_BAYAT_MS = 120 * 1000;   // bundan eski listeyle banko seçilmez
+    var LISTE_YENILE_MS = 45 * 1000;   // sipariş beklerken liste bu aralıkla yenilenir (sekme arkada da olsa)
     var KILIT = 'jb-terminal-yonetici';
     var BANKO_MS = 'jb_terminal_banko_ms';   // Gördüm'den bankoya bekleme, cihazın hızına göre öğrenilir
 
@@ -457,6 +459,9 @@
         hesapImza: '', hesapZaman: 0,
         sonTur: '',
         depocuDurum: '', durumZaman: 0, mesgulUyari: false,
+        surdur: false,       // Devam'a basıldı: açık siparişe kaldığı yerden dönülür
+        gecici: 0, geciciSay: 0, // bağlantı yüzünden durdu: kendiliğinden yeniden denenir
+        listeZaman: 0,
         ekAralik: 0          // okutma terminale geçmediyse aralık bu kadar açılır
     };
 
@@ -496,6 +501,7 @@
         } else if (v.k === 'devam' && (B.duraklat || B.bekleme)) {
             B.duraklat = false;
             B.bekleme = '';
+            B.surdur = true;
             kayitEkle('Devam ediliyor');
         } else if (v.k === 'kapat' && ayar().acik && v.z > (ayar().acikZ || '')) {
             // Telefondan ya da başka bilgisayardan ana anahtar kapatıldı
@@ -552,13 +558,16 @@
 
     function kisalt(s, n) { s = String(s || ''); n = n || 70; return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 
-    /** O sipariş için dur: ses, sebep, terminal ana ekrana dönünce biter */
-    function beklet(sebep) {
+    /* O sipariş için dur: ses, sebep, terminal ana ekrana dönünce biter.
+       gecici: sebep bağlantı; sipariş ekranı açık durdukça kendiliğinden
+       yeniden denenir (dongu), yinelenirken ses çalmaz. */
+    function beklet(sebep, gecici) {
         B.siparis = null;
         if (!ayar().acik) return false;   // kapatıldı: ses ve kayıt yok
         B.bekleme = sebep;
+        B.gecici = gecici ? Date.now() : 0;
         durumAyarla('durdu', 'Durdu', sebep);
-        ses('hata');
+        if (!gecici || !B.geciciSay) ses('hata');
         var son = B.sonEkran && B.sonEkran.ogeler ? metinler(B.sonEkran).slice(0, 25).join(' | ') : '';
         kayitEkle('Durdu: ' + sebep + (son ? ' · ekran: ' + kisalt(son, 180) : ''), 'hata');
         taniGonder(true);
@@ -586,12 +595,14 @@
         var K = global.JBBanko;
         if (!K) { beklet('Banko modülü yüklenmedi'); return null; }
         if (!ayar().bankoOnay) { beklet('Banko aralığı onaylanmadı (Yardımcılar > Otomatik Terminal)'); return null; }
-        var S = global.JBSiparisler;
-        if (!S || !S.durum || !S.durum.sonYenileme || Date.now() - S.durum.sonYenileme > 120000) {
-            beklet('Sipariş listesi güncel değil; banko seçilmedi');
-            return null;
+        /* Siparişler sekmesi arkadayken liste kendini yenilemiyor. Bayatsa
+           durulmaz: yenilenir, cevap beklenir (en çok 12 sn). */
+        for (var z = Date.now(), y = 0; listeYasi() > LISTE_BAYAT_MS; y++) {
+            if (Date.now() - z > 12000) { beklet('Sipariş listesi yenilenemedi; internet gelince sürer', true); return null; }
+            if (y % 10 === 0) listeTazele();
+            await bekle(300);
         }
-        try { await K.doluYukle(true); } catch (e) { beklet('Dolu bankolar okunamadı'); return null; }
+        try { await K.doluYukle(true); } catch (e) { beklet('Dolu bankolar okunamadı; yeniden denenecek', true); return null; }
         // Siparişler sayfasının bildiği bankolar da dolu sayılır
         var dolu = {};
         siparisVerisi().forEach(function (s) {
@@ -610,7 +621,13 @@
         return null;
     }
 
+    function listeYasi() {
+        var S = global.JBSiparisler, z = S && S.durum && S.durum.sonYenileme;
+        return z ? Date.now() - z : Infinity;
+    }
+
     function listeTazele() {
+        B.listeZaman = Date.now();
         var S = global.JBSiparisler;
         if (S && S.tazele) { try { S.tazele(true); } catch (e) { /* sessiz */ } }
     }
@@ -652,7 +669,7 @@
                 if (s2.tur === 'ana' || s2.tur === 'siparis') { beklet('Sipariş eşleşmeden terminal siparişten çıktı'); return null; }
             }
         }
-        beklet('Sipariş, Siparişler\'de görünmedi; ürünleri elle okut');
+        beklet('Sipariş, Siparişler\'de görünmedi; gelince sürer', true);
         return null;
     }
 
@@ -830,7 +847,8 @@
        okunmadan arkasından gönderilir. 15 sn hiç değişmeyen ekranda uygulama
        yeniden açılır ve ancak o zaman bir kez daha dokunulur.
        @returns {{e, no}} ya da null (duruldu ya da gereği yapıldı) */
-    async function gordumBanko(e, s, bankoSoz) {
+    /* gorulmus: sipariş ekranı zaten açık (kaldığı yerden devam), yalnız banko okutulur */
+    async function gordumBanko(e, s, bankoSoz, gorulmus) {
         var once = e, no = null, dokZ = 0, okutZ = 0, kor = true, gonderim = 0, acildi = false, anaSay = 0, bankoDeg = 0, uyariSay = 0;
         var bas = Date.now();
         var bankoGonder = async function () {
@@ -851,7 +869,13 @@
             await dok;
             return true;
         };
-        if (!(await gordum(e, s.hedef))) {
+        if (gorulmus) {
+            no = await bankoSoz;
+            if (!no || B.duraklat || !ayar().acik) return null;
+            dokZ = Date.now(); kor = false;
+            durumAyarla('geldi', 'Banko okutuluyor', 'Banko ' + no);
+            await bankoGonder();
+        } else if (!(await gordum(e, s.hedef))) {
             if (B.duraklat && ayar().acik) beklet('Durduruldu; siparişi elle tamamla');
             return null;
         }
@@ -993,8 +1017,32 @@
         if (!g) return;
         e = g.e;
         var no = g.no;
-        durumAyarla('geldi', 'Banko ' + no, 'Sipariş eşleştiriliyor');
         kayitEkle('Siparişi Gördüm ve banko ' + no + ' tamam');
+        return siparisOkut(e, no, false);
+    }
+
+    function siparisEkraniMi(e) { return ogeler(e).some(function (o) { return /^T710[034]_/.test(o.d || ''); }); }
+
+    /* Yarıda kalmış sipariş: Devam'a basılınca ya da bağlantı dönünce sipariş
+       ekranı hâlâ açıksa. Banko yoksa okutulur; ürünlerde söz terminalin
+       Okutulacak listesinindir, orada kalanlar okutulur. */
+    async function siparisSurdur(e) {
+        B.surdur = false; B.gecici = 0; B.bekleme = '';
+        kayitEkle('Siparişe kaldığı yerden devam ediliyor');
+        durumAyarla('geldi', 'Kaldığı yerden devam', '');
+        listeTazele();
+        var no = ekranBankosu(e);
+        if (!no) {
+            var g = await gordumBanko(e, sinifla(e), bankoSec(), true);
+            if (!g) return;
+            e = g.e; no = g.no;
+            kayitEkle('Banko ' + no + ' tamam');
+        }
+        return siparisOkut(e, no, true);
+    }
+
+    async function siparisOkut(e, no, yarim) {
+        durumAyarla('geldi', 'Banko ' + no, 'Sipariş eşleştiriliyor');
 
         var sip = await siparisBul(e, no);
         if (!sip) return;
@@ -1034,7 +1082,13 @@
             if (dq[sip.id]) { dq[sip.id].okunan[y.sira] = (dq[sip.id].okunan[y.sira] || 0) + n; defterYaz(dq); }
         };
         var okunan0 = (defter()[sip.id] || { okunan: {} }).okunan;
-        plan.oto.forEach(function (y) { yapilan += Math.min(y.n, okunan0[y.sira] || 0); });
+        var sy0 = sayac(e);
+        if (yarim) {
+            // Kasaya giren varsa ilk geçiş atlanır, terminalin listesinde kalanlar okutulur
+            okunan0 = {};
+            if (sy0 && sy0.kasa > 0) plan.oto.concat(plan.ara).forEach(function (y) { okunan0[y.sira] = y.n; });
+            yapilan = Math.min(toplam, sy0 ? sy0.kasa : 0);
+        } else plan.oto.forEach(function (y) { yapilan += Math.min(y.n, okunan0[y.sira] || 0); });
         var aralik = ayar().urunSn * 1000;
         var sayacVar = !!sayac(B.sonEkran);
         var hepsiGitti = false;     // bütün otomatik ürünler en az bir kez okutuldu
@@ -1305,8 +1359,9 @@
             return true;
         };
 
-        hepsiGitti = !plan.oto.length;
-        if (!await okutTur(grupla(plan.oto, okunan0, aralik < 2000))) return;
+        var ilkGruplar = grupla(plan.oto, okunan0, aralik < 2000);
+        hepsiGitti = !ilkGruplar.length;
+        if (!await okutTur(ilkGruplar)) return;
 
         /* Barkodu hâlâ aranan ürün: raf etiketi cevabı beklenir (eşleşmeden 15 sn,
            en az 5 sn daha). Getir "yok" dediyse beklenmez. */
@@ -1497,14 +1552,21 @@
                 if (s.tur === 'ana' || s.tur === 'siparis') {
                     kayitEkle('Terminal ana ekranda; otomatik devam');
                     B.bekleme = '';
+                } else if (B.gecici && Date.now() - B.gecici > 5000 && B.geciciSay < 20 && siparisEkraniMi(e)) {
+                    B.geciciSay++;
+                    await siparisSurdur(e);
+                    continue;
                 } else {
                     durumAyarla('durdu', 'Durdu', B.bekleme);
                     continue;
                 }
             }
             if (s.tur === 'iptal') { await iptalToparla(e); continue; }
+            if (s.tur === 'siparis' || s.tur === 'ana') { B.surdur = false; B.gecici = 0; B.geciciSay = 0; }
+            else if (B.surdur && siparisEkraniMi(e)) { await siparisSurdur(e); continue; }
             if (s.tur === 'siparis') { await siparisIsle(); continue; }
             if (s.tur === 'ana') {
+                if (listeYasi() > LISTE_YENILE_MS && Date.now() - B.listeZaman > 15000) listeTazele();
                 if (!depocuKontrol(e)) continue;
                 var dn = durumIzle(e);
                 if (B.tur !== 'tamam' || Date.now() - B.hesapZaman > 30000) durumAyarla('hazir', 'Sipariş bekleniyor', dn || (sesAcikMi() ? '' : 'Ses için bu sayfaya bir kez tıkla'));
@@ -1586,7 +1648,7 @@
         var k = ev.currentTarget.getAttribute('data-k');
         if (B.calisiyor) {
             if (k === 'durdur') { B.duraklat = true; kayitEkle('Durduruldu (bu bilgisayar)'); }
-            else { B.duraklat = false; B.bekleme = ''; kayitEkle('Devam ediliyor (bu bilgisayar)'); }
+            else { B.duraklat = false; B.bekleme = ''; B.surdur = true; kayitEkle('Devam ediliyor (bu bilgisayar)'); }
             durumAyarla(k === 'durdur' ? 'duraklatildi' : 'hazir', k === 'durdur' ? 'Duraklatıldı' : 'Sipariş bekleniyor', '');
         }
         komutGonder(k);

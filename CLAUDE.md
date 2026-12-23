@@ -135,6 +135,7 @@ yeni "Tamam/Kapat" penceresi, iptal, oturum düşmesi ve başka depocu girişi d
 Rastgele süre yok (insan taklidi yapılmaz); süreler ekran yüklenmesi için sabit ve ayarlı.
 Gördüm ve banko (`gordumBanko`): sipariş görülünce hemen dokunulur (`gordumBek`, varsayılan 0), banko ekran okunmadan 1,6 sn sonra gönderilir, ikisi tek okumayla doğrulanır (`T7104_Header_Case` ya da sayaç).
 Boşa düşerse aynı banko yeniden gider, bekleme bu bilgisayarda uzar (`jb_terminal_banko_ms`). Sipariş eşleşmesi bankodan sonra, ekran okunmadan liste tazelenerek (`siparisBul`).
+Liste bayatsa (Siparişler sekmesi arkadayken kendini yenilemiyor) durulmaz, yenilenip beklenir; boşta da 45 sn'de bir yenilenir. Bağlantı yüzünden duran sipariş kendiliğinden, "Devam"a basılan sipariş hemen kaldığı yerden sürer (`siparisSurdur`: banko yoksa okutur, terminalin Okutulacak listesinde kalanları tamamlar).
 Siparişi Gördüm'e tek dokunuş: ekran 15 sn hiç değişmezse uygulama yeniden açılır, ancak sonra bir kez daha basılır
 (geç değişen ekranda ikinci dokunuş bir sonraki ekranın düğmesine düşüyordu). Sipariş ekranı banko yazısıyla ya da Siparişler'deki
 bankosuz sipariş önce terminaldeki kısa koddan (`order_id` son 4 hane), yoksa terminalde görünen ürün sayısından tanınır (`ekrandakiSiparis`;

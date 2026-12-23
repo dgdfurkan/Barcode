@@ -225,6 +225,8 @@
             return true;
         });
         if (l.length) iste(l);
+        // Sekme arkadayken zamanlayıcılar geç çalışıyor: beklemeden yola çıkar
+        if (bekleyen.size && !cevapBekleyen.size) { clearTimeout(zamanlayici); yolla(); }
     }
 
     /** Cevapsız kalan satırları vakti gelince yeniden sorar. */
