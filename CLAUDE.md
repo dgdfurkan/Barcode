@@ -251,6 +251,8 @@ Arayüze dokunan her işte üçü sırayla kullanılır:
   başka siteden gelen tarayıcı isteğini 503'le kesiyor. Jeton 15 dk yaşıyor, panel yalnız istek attıkça yenileniyor;
   depo paneli açık bilgisayar şart. Mal Kabul form doldurma Asistan 0.60.0 (`arka-plan/talep-formu.js`); GÖNDER'e asla basılmaz.
 - `vps-api/urun-ara.js` (`/api/depo-panel` `urun`: raf etiketi araması sunucudan, Asistan'ı cevap vermeyen cihaz ve telefon için) VPS'e gönderilecek; SQL yok. Gönderilene kadar sayfa yalnız Asistan'la arar. Seçim kuralları `sayfa-koprusu.js` `urunSec` ile aynı kalmalı.
+- API sunucusu (Apache) JSON'u sıkıştırmadan yolluyor: Sayım'ın 212 KB'lık `counting_data`'sı 1-2 sn sürüyor, açılışı tek başına belirliyor.
+  `mod_deflate` + `application/json` ve `application/vnd.pgrst.object+json` açılacak (komut kullanıcıya verildi, 24 Ara 2026; doğrulama: yanıtta `content-encoding: gzip`).
 - Anlık red/iptal kuyruğu bellekte: servis tam o 2 dk içinde yeniden başlarsa o redler gitmez.
 - `sw.js` (kök) sürümlü dosyaları telefonda saklıyor. Bir sorun olursa dosyanın başındaki "KAPATMAK
   GEREKİRSE" bloğu yayınlanır.
