@@ -168,6 +168,9 @@
        dolu yüzey için koyu ton. --yesil bu iki yerde 4.5 eşiğini
        geçmiyordu. */
     --yesil-koyu:#047857;
+    /* Renkli Adet: 2 mavi, 3 ve 4 bunlar, 5 lacivert, 6 ve üstü kırmızı */
+    --adet-3:    #fbbf24;
+    --adet-4:    #be185d;
 
     --golge-s: 0 1px 2px rgba(16,24,40,0.04);
     --golge-o: 0 6px 20px rgba(16,24,40,0.06);
@@ -1086,6 +1089,64 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 }
 .sip-urun--alindi .sip-adet::before { color: var(--yesil-koyu); }
 .sip-urun--alindi .sip-adet u { color: var(--yesil-koyu); }
+
+/* RENKLİ ADET (Ayarlar > Efektler, varsayılan açık)
+   "×2" ile "×1" soluk kutuda birbirine benziyordu, depocu tek adet alıyordu.
+   Her adedin rengi ayrı, altında adet kadar nokta var (6 ve üstünde çizgi):
+   renk körü bir gözde de sayı okunuyor. Listede kutunun ölçüsü aynı kalıyor.
+   Noktalar arka plan katmanı; ::after tikleme balonunun. */
+.sip-urun__kose { display: none; }
+.sip-renkli-adet .sip-adet--coklu {
+    --nk: radial-gradient(circle, currentColor 1.8px, transparent 2.3px);
+    --az: var(--kirmizi); --ay: #fff;
+    padding-bottom: 8px;
+    border-color: transparent;
+    background-color: var(--az); color: var(--ay);
+    font-size: 18px; line-height: 20px;
+    background-repeat: no-repeat;
+    background-size: 28px 4px, 5px 5px, 5px 5px;
+    background-position: center bottom 6px, calc(50% - 14px) calc(100% - 5.5px), calc(50% + 14px) calc(100% - 5.5px);
+    background-image: linear-gradient(currentColor, currentColor), var(--nk), var(--nk);
+}
+.sip-renkli-adet .sip-adet--coklu::before { color: inherit; opacity: 0.85; }
+.sip-renkli-adet .sip-adet--coklu:is([data-adet="2"], [data-adet="3"], [data-adet="4"], [data-adet="5"]) { background-size: 5px 5px; background-image: var(--nk), var(--nk), var(--nk), var(--nk), var(--nk); }
+.sip-renkli-adet .sip-adet--coklu[data-adet="2"] {
+    --az: var(--mavi); background-image: var(--nk), var(--nk);
+    background-position: calc(50% - 3.5px) calc(100% - 5.5px), calc(50% + 3.5px) calc(100% - 5.5px);
+}
+.sip-renkli-adet .sip-adet--coklu[data-adet="3"] {
+    --az: var(--adet-3); --ay: var(--lacivert); background-image: var(--nk), var(--nk), var(--nk);
+    background-position: calc(50% - 7px) calc(100% - 5.5px), 50% calc(100% - 5.5px), calc(50% + 7px) calc(100% - 5.5px);
+}
+.sip-renkli-adet .sip-adet--coklu[data-adet="4"] {
+    --az: var(--adet-4); background-image: var(--nk), var(--nk), var(--nk), var(--nk);
+    background-position: calc(50% - 10.5px) calc(100% - 5.5px), calc(50% - 3.5px) calc(100% - 5.5px), calc(50% + 3.5px) calc(100% - 5.5px), calc(50% + 10.5px) calc(100% - 5.5px);
+}
+.sip-renkli-adet .sip-adet--coklu[data-adet="5"] {
+    --az: var(--lacivert);
+    background-position: calc(50% - 14px) calc(100% - 5.5px), calc(50% - 7px) calc(100% - 5.5px), 50% calc(100% - 5.5px), calc(50% + 7px) calc(100% - 5.5px), calc(50% + 14px) calc(100% - 5.5px);
+}
+.sip-renkli-adet .sip-urun--alindi .sip-adet--coklu.sip-adet--coklu.sip-adet--coklu { --az: var(--yesil-50); --ay: var(--yesil-koyu); border-color: var(--yesil-cizgi); }
+/* Dar ızgaralar: üçlüde rakam küçülür, dörtlüde nokta sığmaz */
+.sip-renkli-adet .sip-urunler--uclu .sip-adet--coklu { font-size: 15px; line-height: 18px; }
+.sip-renkli-adet .sip-urunler--dortlu .sip-adet--coklu.sip-adet--coklu.sip-adet--coklu { padding-bottom: 0; font-size: 12px; background-image: none; }
+/* Fotoğrafın sağ alt köşesi: küçük, ürünü örtmesin */
+.sip-renkli-adet .sip-urun__kose {
+    position: absolute; right: 0; bottom: 0;
+    min-width: 22px; height: 16px; padding: 0 4px;
+    display: block;
+    border-radius: 6px 0 0 0;
+    background: var(--kirmizi); color: #fff;
+    font-family: var(--baslik-font);
+    font-size: 11px; font-weight: 800; line-height: 16px; text-align: center;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+.sip-renkli-adet .sip-urun__kose[data-adet="2"] { background: var(--mavi); }
+.sip-renkli-adet .sip-urun__kose[data-adet="3"] { background: var(--adet-3); color: var(--lacivert); }
+.sip-renkli-adet .sip-urun__kose[data-adet="4"] { background: var(--adet-4); }
+.sip-renkli-adet .sip-urun__kose[data-adet="5"] { background: var(--lacivert); }
+.sip-renkli-adet .sip-urun--alindi .sip-urun__kose { display: none; }
 
 /* TİKLEME UYARISI
    Depocu hızlı çalışırken "×2" yazısını kaçırıp tek adet alıyordu.

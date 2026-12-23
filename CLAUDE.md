@@ -86,6 +86,9 @@ ADR de güncellenir, yoksa bir sonraki oturum eski kararla çalışır.
 `counting.html` (v1), `counting_v2.html` (v2), `low_stock_products.html`, `shelf_missing.html`,
 `dispatch_agenda.html`, `landing-scroll.html`. Kök dizinde `index.html` ve `admin.html`.
 
+**Renkli Adet** (Siparişler > Ayarlar > Efektler, varsayılan açık, `jb_siparis_ayar.renkliAdet`): 2 mavi, 3 sarı, 4 bordo, 5 lacivert,
+6+ kırmızı, altında adet kadar nokta (6+ çizgi), fotoğrafın köşesinde küçük sayı. Yalnız gövde sınıfı (`sip-renkli-adet`); kapalıyken eski görünüm. Kutu ölçüsü değişmez.
+
 **Veri katmanı:** `js/jb-db.js` yerel PostgREST istemcisi. **Supabase kütüphanesi kaldırıldı**, geri getirme.
 `js/db-config.js`, `js/vps-api-config.js`.
 

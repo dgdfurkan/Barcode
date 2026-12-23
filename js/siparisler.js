@@ -75,6 +75,7 @@
         /* Paketlileri Gizle düğmesi. Kalıcı değil: sayfa yenilenince her
            şey yine görünür, "sipariş kayboldu" sanılmasın. */
         paketliGizli: false,
+        renkliAdet: true,
         /* Çoklu adet efekti, cihaza özel. mod: tam (kenar ışığı + sayı),
            sayi (yalnız sayı), kapali. guc: kenar ışığının sertliği 0-100. */
         efekt: { mod: 'tam', guc: 60, titresim: true }
@@ -1456,6 +1457,7 @@
                   (yedek ? ' data-yedek="' + kacir(yedek) + '"' : '') +
                   ' onerror="JBUrunGorselHata(this)">' +
                   (bilgi.durum === 'getir' ? '<span class="sip-urun__yeni">Yeni</span>' : '') +
+                  (!u.birim && urunAdet(u) > 1 ? '<span class="sip-urun__kose" data-adet="' + kacir(adetYaz(u.adet)) + '" aria-hidden="true">×' + adetYaz(u.adet) + '</span>' : '') +
               '</button>'
             : '<span class="sip-urun__gorsel sip-urun__gorsel--bos"></span>';
 
@@ -3151,8 +3153,16 @@
         }
     }
 
+    /* Renkli Adet: her adet ayrı renkte, sayı ürün fotoğrafında da yazar.
+       Yalnız gövde sınıfı değişiyor, liste yeniden çizilmiyor. Kapalıyken
+       eski görünüm. Ayar hiç yapılmamışsa açık. */
+    function adetGorunumUygula() {
+        document.body.classList.toggle('sip-renkli-adet', durum.renkliAdet !== false);
+    }
+
     function efektAyarCiz() {
         var e = durum.efekt;
+        el('ayarRenkliAdet').checked = durum.renkliAdet !== false;
         document.querySelectorAll('#ayarEfektMod input[name="efektMod"]').forEach(function (r) {
             r.checked = r.value === e.mod;
         });
@@ -3849,6 +3859,11 @@
             efektYaz({ guc: Number(e.target.value) || 0 });
             efektDene();
         });
+        el('ayarRenkliAdet').addEventListener('change', function (e) {
+            durum.renkliAdet = !!e.target.checked;
+            ayarYaz({ renkliAdet: durum.renkliAdet });
+            adetGorunumUygula();
+        });
         el('ayarTitresim').addEventListener('change', function (e) {
             efektYaz({ titresim: !!e.target.checked });
         });
@@ -4046,6 +4061,8 @@
         var ayar = ayarOku();
         if (['liste', 'ikili', 'uclu', 'dortlu'].indexOf(ayar.detayGorunum) !== -1) durum.detayGorunum = ayar.detayGorunum;
         durum.odak = ayar.odak === true;
+        durum.renkliAdet = ayar.renkliAdet !== false;
+        adetGorunumUygula();
         odakDugmesiniYaz();
         durum.seritSira = Object.assign({}, SERIT_VARSAYILAN);
         if (ayar.seritSira && typeof ayar.seritSira === 'object') {
