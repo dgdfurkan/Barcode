@@ -261,6 +261,24 @@
         return { urun: null, yol: 'yok', kesin: false, cakisma: false };
     }
 
+    /**
+     * Satır kesin bağlanamadıysa olabilecek katalog ürünleri, en olasıdan
+     * başlayarak: ad ve görseli birlikte tutan, adı tutan, yalnız görseli tutan
+     * (ölçüsü çelişmeyen, adı benzeyen). Otomatik Terminal bunları sırayla dener;
+     * terminal siparişte olmayan barkodu kendisi geri çevirir.
+     */
+    function adaylar(satir, d) {
+        if (!satir || !d) return [];
+        var G = gorselAdaylari(d, satir.gorsel);
+        var ad = satir.ad ? (d.byAd.get(sade(satir.ad)) || []) : [];
+        var kisa = satir.ad && !/\(/.test(String(satir.ad)) ? (d.byKisa.get(kisaAd(satir.ad)) || []) : [];
+        var adli = ad.concat(kisa);
+        var l = adli.filter(function (p) { return G.indexOf(p) !== -1; }).concat(adli, G.filter(function (p) {
+            return !satir.ad || (!olcuCakisir(satir.ad, p.name) && benzerlik(satir.ad, p.name) >= GORSEL_ESIK);
+        }));
+        return l.filter(function (p, i) { return l.indexOf(p) === i; });
+    }
+
     /** Raf etiketi aramasının ve önbelleğin anahtarı: görsel + ad. */
     function satirAnahtari(satir) {
         return gorselAnahtari(satir && satir.gorsel) + '|' + sade(satir && satir.ad);
@@ -274,6 +292,7 @@
         benzerlik: benzerlik,
         dizin: dizin,
         eslestir: eslestir,
+        adaylar: adaylar,
         satirAnahtari: satirAnahtari,
         _esik: function (v) { if (typeof v === 'number') GORSEL_ESIK = v; return GORSEL_ESIK; }
     };

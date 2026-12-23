@@ -18,8 +18,8 @@ const GU_ANAHTAR = 'jbaGetirUrun';
 const GU_VAR_MS = 30 * 24 * 60 * 60 * 1000;
 const GU_YOK_MS = 2 * 60 * 60 * 1000;
 const GU_EN_COK = 1500;
-// Seçim kuralı genişledi (1.0.11): eski "bulunamadı" kayıtları yeniden sorulur
-const GU_SURUM = 2;
+// Seçim kuralı genişledi (1.0.22, sonraki sayfalar): eski "bulunamadı" kayıtları yeniden sorulur
+const GU_SURUM = 3;
 
 let guKuyruk = Promise.resolve();
 
@@ -92,6 +92,13 @@ async function guAra(m) {
         yazildi = true;
     });
     if (yazildi) await guYaz(harita);
+    // Tanı (arka-plan/asistan-tani.js): son soru ne oldu; ürün adı yazılmaz
+    try {
+        await chrome.storage.local.set({ jbaGetirUrunDurum: {
+            z: Date.now(), soru: sorulacak.length, cevap: gelen.filter((r) => r && r.urun !== undefined).length,
+            bulunan: gelen.filter((r) => r && r.urun).length, sebep: c.ok ? '' : String(c.sebep || 'panel')
+        } });
+    } catch (e) { /* sessiz */ }
     if (!c.ok && !gelen.length) return { ok: false, sebep: c.sebep || 'panel', sonuclar };
     return { ok: true, sonuclar };
 }

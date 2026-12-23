@@ -15,9 +15,16 @@
  * cevap gelmeden zaman aşımına düşüyordu).
  *
  * Cevap alınamayan satır (depo paneli kapalı, oturum yok, zaman aşımı)
- * kendiliğinden yeniden sorulur: 1, 2, 4 dk, sonra 5 dakikada bir. Sayfaya
- * dönülünce (odak) beklemeden sorulur. Eskiden "Tekrar denenecek" yazıp hiç
- * denemiyordu; satır sayfa yenilenene kadar barkodsuz kalıyordu.
+ * kendiliğinden yeniden sorulur: 4, 8, 15, 30 sn, 1, 2 dk, sonra 5 dakikada
+ * bir. İlk tekrar eskiden 1 dakikaydı; sipariş o arada bitiyor, ürün "elle
+ * okut" diye kalıyordu. Sayfaya dönülünce (odak) beklemeden sorulur.
+ * Otomatik Terminal `acele` ile sırasını beklemeden sordurur.
+ *
+ * İKİNCİ YOL: SUNUCU
+ * Bu cihazda Asistan yoksa, cevap vermezse (6 sn) ya da bulamadan dönerse
+ * aynı soru Jet Barkod sunucusundan sorulur (depoPaneli.istek('urun'),
+ * vps-api/urun-ara.js): hesaptaki depo paneli oturumuyla, telefondan da.
+ * Sunucu bu işlemi henüz bilmiyorsa yarım saat denenmez.
  *
  * Katalogdaki ürünün barkodu yoksa ya da Getir'de fazladan barkodu varsa
  * raf etiketinin barkodları ürüne eklenir (kart kopyası; katalog değişmez).
@@ -51,10 +58,12 @@
     var YOK_MS = 2 * 60 * 60 * 1000;
     var EN_COK = 800;
     var PAKET = 12;
-    var YENIDEN_MS = 60 * 1000;
-    var YENIDEN_EN_COK = 5 * 60 * 1000;
+    var YENIDEN_MS = [4000, 8000, 15000, 30000, 60000, 120000, 300000];
+    var ACELE_ARA_MS = 2500;      // acele: aynı satırın iki sorusu arası
+    var ACELE_YOK_MS = 60 * 1000; // "bulunamadı" acelede bu kadar sonra yeniden sorulur
+    var SUNUCU_BEKLE_MS = 6000;   // Asistan bu sürede cevap vermezse sunucuya da sorulur
     var ODAK_ARA_MS = 5000;
-    var SURUM = 2;                // bundan eski "bulunamadı" kayıtları geçersiz
+    var SURUM = 3;                // bundan eski "bulunamadı" kayıtları geçersiz
     var ASISTAN_EN_AZ = [0, 61, 0];
     var HESAP_ANAHTAR = 'getirUrunOgren';   // asistan_ayar.anahtar
     var HESAP_SINIR = 40000;                 // bayt; satır 64 KB (pg_column_size, jsonb başlıkları payı)
@@ -64,7 +73,8 @@
     var bekleyen = new Map();     // anahtar → satır (yola çıkacak)
     var ucusta = new Set();       // anahtar
     var sonDeneme = new Map();    // anahtar → zaman (başarısız deneme)
-    var cevapBekleyen = new Map(); // no → { anahtarlar, zaman }
+    var cevapBekleyen = new Map(); // no → { anahtarlar, paket, sonuc, asistan, sunucu, zaman, yedek }
+    var sunucuYok = 0;            // sunucu ürün aramayı bilmiyor: bu ana kadar sorulmaz
     var zamanlayici = null;
     var no = 0;
     var dinleyiciler = [];
@@ -189,12 +199,32 @@
 
     function bekleme(k) {
         var n = denemeSayisi.get(k) || 1;
-        return Math.min(YENIDEN_EN_COK, YENIDEN_MS * Math.pow(2, n - 1));
+        return YENIDEN_MS[Math.min(n, YENIDEN_MS.length) - 1];
     }
 
     function zamaniGeldi(k, simdi) {
         var son = sonDeneme.get(k);
         return !son || simdi - son >= bekleme(k);
+    }
+
+    /** Sırasını beklemeden sorar: Otomatik Terminal sipariş okuturken barkodu bekliyor. */
+    function acele(satirlar) {
+        var simdi = Date.now();
+        var l = (Array.isArray(satirlar) ? satirlar : [satirlar]).filter(function (s) {
+            if (!s || !s.ad) return false;
+            var k = E.satirAnahtari(s);
+            if (bekleyen.has(k) || ucusta.has(k)) return false;
+            var g = bul(s);
+            if (g) return false;
+            if (g === null) {
+                if (simdi - (harita[k].t || 0) < ACELE_YOK_MS) return false;
+                delete harita[k];
+            }
+            if (simdi - (sonDeneme.get(k) || 0) < ACELE_ARA_MS) return false;
+            sonDeneme.delete(k);
+            return true;
+        });
+        if (l.length) iste(l);
     }
 
     /** Cevapsız kalan satırları vakti gelince yeniden sorar. */
@@ -230,7 +260,7 @@
         if (cevapBekleyen.size) return;
         var a = asistanDurumu();
         if (a === 'bekle') { zamanlayici = setTimeout(yolla, 600); return; }
-        if (a !== 'var') {
+        if (a !== 'var' && !sunucuVarMi()) {
             var reddedilen = Array.from(bekleyen.keys());
             var t = Date.now();
             // Asistan yok ya da eski: selam gelince (dinle) yeniden sorulur, arada 5 dk
@@ -244,13 +274,63 @@
         var n = 'gu' + Date.now() + '-' + (++no);
         cevapBekleyen.set(n, {
             anahtarlar: paket.map(function (s) { return s.anahtar; }),
-            zaman: setTimeout(function () { bitti(n, { ok: false, sebep: 'asistan', sonuclar: [] }); }, 15000 + paket.length * 4000)
+            paket: paket, sonuc: {}, sebep: '',
+            asistan: 'bekliyor', sunucu: '',
+            zaman: setTimeout(function () { kismi(n, 'asistan', { ok: false, sebep: 'asistan' }); }, 15000 + paket.length * 5500),
+            yedek: setTimeout(function () { sunucuyaSor(n); }, SUNUCU_BEKLE_MS + (paket.length - 1) * 1500)
         });
+        if (a !== 'var') { kismi(n, 'asistan', { ok: false, sebep: 'asistan' }); return; }
         try {
             global.postMessage({ type: 'JB_GETIR_URUN_ARA', no: n, satirlar: paket }, location.origin);
         } catch (e) {
-            bitti(n, { ok: false, sebep: 'asistan', sonuclar: [] });
+            kismi(n, 'asistan', { ok: false, sebep: 'asistan' });
         }
+    }
+
+    function sunucuVarMi() {
+        return !!(global.depoPaneli && typeof global.depoPaneli.istek === 'function' && kullanici() && Date.now() > sunucuYok);
+    }
+
+    /* Bir kaynaktan (asistan | sunucu) gelen cevap. Bütün satırlar cevaplanınca
+       ya da iki kaynak da bitince paket kapanır. */
+    function kismi(n, kaynak, m) {
+        var b = cevapBekleyen.get(n);
+        if (!b || b[kaynak] === 'bitti') return;
+        (Array.isArray(m.sonuclar) ? m.sonuclar : []).forEach(function (r) {
+            if (r && r.anahtar && r.urun !== undefined && !(b.sonuc[r.anahtar] && b.sonuc[r.anahtar].urun)) b.sonuc[r.anahtar] = r;
+        });
+        b[kaynak] = 'bitti';
+        if (!m.ok && (!b.sebep || b.sebep === 'asistan')) b.sebep = String(m.sebep || 'asistan');
+        var eksik = b.anahtarlar.some(function (k) { return !b.sonuc[k]; });
+        if (eksik && kaynak === 'asistan' && !b.sunucu && sunucuyaSor(n)) return;
+        if (eksik && (b.asistan === 'bekliyor' || b.sunucu === 'bekliyor')) return;
+        bitti(n, { ok: !eksik, sebep: b.sebep, sonuclar: Object.keys(b.sonuc).map(function (k) { return b.sonuc[k]; }) });
+    }
+
+    /** Cevapsız satırları Jet Barkod sunucusundan sorar. Sorulamıyorsa false. */
+    function sunucuyaSor(n) {
+        var b = cevapBekleyen.get(n);
+        if (!b || b.sunucu || !sunucuVarMi()) return false;
+        b.sunucu = 'bekliyor';
+        (async function () {
+            var l = [], sebep_ = '';
+            for (var i = 0; i < b.paket.length; i++) {
+                var s = b.paket[i];
+                if (cevapBekleyen.get(n) !== b) return;
+                if (b.sonuc[s.anahtar]) continue;
+                try {
+                    var v = await global.depoPaneli.istek('urun', { ad: s.ad, gorsel: s.gorsel });
+                    l.push({ anahtar: s.anahtar, urun: (v && v.urun) || null });
+                } catch (e) {
+                    sebep_ = e && e.kod === 'oturum' ? 'oturum' : 'sunucu';
+                    if (e && (e.kod === 'kurulum' || e.ayrinti === 'gecersiz')) sunucuYok = Date.now() + 30 * 60 * 1000;
+                    if (e && e.kod !== 'panel') break;
+                    if (sunucuYok > Date.now()) break;
+                }
+            }
+            kismi(n, 'sunucu', { ok: !sebep_, sebep: sebep_, sonuclar: l });
+        })();
+        return true;
     }
 
     function bitti(n, m) {
@@ -258,6 +338,7 @@
         if (!b) return;
         cevapBekleyen.delete(n);
         clearTimeout(b.zaman);
+        clearTimeout(b.yedek);
         var simdi = Date.now();
         var gelen = {};
         (Array.isArray(m.sonuclar) ? m.sonuclar : []).forEach(function (r) {
@@ -289,7 +370,7 @@
         if (e.source !== global || e.origin !== location.origin) return;
         var d = e.data;
         if (!d || d.type !== 'JB_GETIR_URUN_SONUC' || typeof d.no !== 'string') return;
-        bitti(d.no, d);
+        kismi(d.no, 'asistan', d);
     });
 
     // Başka sekme (Siparişler ↔ Ürün Arama) sonuç yazdıysa burada da görünsün
@@ -512,6 +593,7 @@
         soruluyor: soruluyor,
         bul: bul,
         iste: iste,
+        acele: acele,
         durumu: durumu,
         durumMetni: durumMetni,
         geciciUrun: geciciUrun,

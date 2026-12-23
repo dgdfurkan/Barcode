@@ -130,7 +130,7 @@ sola pencereye giden fareye geçiş üçgeni var; tıklayınca sabitlenir.
 adb ile bilgisayardan sürülür. Köprü `terminal-koprusu/kopru.js` (Node, bağımlılıksız, 127.0.0.1:47123, yalnız jetbarkod ve localhost:8899 kaynağı);
 beyin `js/terminal-oto.js` Siparişler sayfasında çalışır (Web Locks ile tek sekme, hesapta tek bilgisayar). Akış: sipariş öter, sabit bekleme
 sonrası Siparişi Gördüm, boş banko QR'ı (`JBBanko`), ürün barkodları sabit aralıkla (`com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED` yayını), 5+ penceresine Evet.
-Tartılı ürün (`u.birim`) ve barkodu kesin olmayan ürün okutulmaz: baştan uyarılır, sona kalır, depocu terminalden okutur. Tanınmayan ekran, hata metni,
+Tartılı ürün (`u.birim`) okutulmaz: baştan uyarılır, sona kalır, depocu terminalden okutur. Barkodu hazır olmayan ürün (`plan.ara`) diğerleri okutulurken raf etiketinden aranır (`JBGetirUrun.acele`), bulununca okutulur; bulunamazsa adıyla katalogdaki olası barkodlar (`JBSiparisler.adaylar`) denenir, "terminalden okut" ancak sonra çıkar ve o sırada da aranır. Tanınmayan ekran, hata metni,
 yeni "Tamam/Kapat" penceresi, iptal, oturum düşmesi ve başka depocu girişi durdurur; iptalde Tamam + uygulama iki kez yeniden açılır.
 Rastgele süre yok (insan taklidi yapılmaz); süreler ekran yüklenmesi için sabit ve ayarlı.
 Gördüm ve banko (`gordumBanko`): sipariş görülünce hemen dokunulur (`gordumBek`, varsayılan 0), banko ekran okunmadan 1,6 sn sonra gönderilir, ikisi tek okumayla doğrulanır (`T7104_Header_Case` ya da sayaç).
@@ -142,7 +142,7 @@ bankosuz sipariş önce terminaldeki kısa koddan (`order_id` son 4 hane), yoksa
 Son ürünle terminal kendisi kapatırsa bitiş sayılır. Hız: ekran okuması (uiautomator) ~2,5 sn, her yayın ~1,4 sn (Android 7). Ürünler 8'e kadar gruplar halinde 0,5 sn arayla gider (`urunSn`, `GRUP_ADET`), grup sonunda tek ekran okunur;
 sonda terminalin "Okutulacak (n)" listesiyle uzlaşılır: listede kalan ürün yeniden, sonra sıradaki barkoduyla okutulur; hiçbiri geçmezse sipariş durmaz, ürün tartılı gibi sona kalır.
 Bilgi penceresi (Tamam) kendiliğinden kapatılır; soru soran, eksik/iptal geçen pencereye dokunulmaz, sipariş ekranı dönünce sürer. "Eksik Ürün Bildir" (T7109, x 248-472) Gördüm ile aynı yerde: asla basılmaz, geniş düğmeye sol ucundan dokunulur (`hedefNokta`).
-Bir üründen 5 ve üstü tek başına. Ana ekran kontrolü hata sözcüğünden önce gelir. Depocu durumu (Müsait/Meşgul/Mola) asla değiştirilmez, yalnız gösterilir.
+Bir üründen 5 ve üstü en sonda, tek başına: terminal "Ürün adedi girin" penceresi açar (`T7110_ProductQuantityDialog`, adet dolu gelir, klavye pencereyi yukarı kaydırır); sayı siparişle aynıysa Tamam'ın yeri iki okumada sabitlenince basılır (`adetOnay`, 3 deneme). Ana ekran kontrolü hata sözcüğünden önce gelir. Depocu durumu (Müsait/Meşgul/Mola) asla değiştirilmez, yalnız gösterilir.
 Tanı: son 16 ekran, eylemler, sayfa ve köprü kaydı hesaba yazılır (`asistan_ayar.terminalTani`); sorun olunca oradan okunur, depoya yazılmaz.
 Köprü kablo takılıysa kabloyu seçer, `/kayitlar` bugünkü kaydı verir. 1.3.0: barkod yayınları üst üste binebilir, `/durum` kablonun neden kullanılmadığını söyler (`kablo`, `usbGuc`).
 Sayfanın en üstünde ana anahtar: kapalıyken köprü, cihaz ve ayar kartları gizli, köprüye sorulmaz; kapatınca terminale giden her eylem
@@ -230,6 +230,7 @@ Arayüze dokunan her işte üçü sırayla kullanılır:
 - Ürün Hareketi ve Mal Kabul Talepleri depo paneli jetonuyla çalışıyor (`/api/depo-panel`): Getir'in depo ağ geçidi
   başka siteden gelen tarayıcı isteğini 503'le kesiyor. Jeton 15 dk yaşıyor, panel yalnız istek attıkça yenileniyor;
   depo paneli açık bilgisayar şart. Mal Kabul form doldurma Asistan 0.60.0 (`arka-plan/talep-formu.js`); GÖNDER'e asla basılmaz.
+- `vps-api/urun-ara.js` (`/api/depo-panel` `urun`: raf etiketi araması sunucudan, Asistan'ı cevap vermeyen cihaz ve telefon için) VPS'e gönderilecek; SQL yok. Gönderilene kadar sayfa yalnız Asistan'la arar. Seçim kuralları `sayfa-koprusu.js` `urunSec` ile aynı kalmalı.
 - Anlık red/iptal kuyruğu bellekte: servis tam o 2 dk içinde yeniden başlarsa o redler gitmez.
 - `sw.js` (kök) sürümlü dosyaları telefonda saklıyor. Bir sorun olursa dosyanın başındaki "KAPATMAK
   GEREKİRSE" bloğu yayınlanır.

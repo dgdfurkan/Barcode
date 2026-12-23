@@ -4089,12 +4089,27 @@
         basla();
     }
 
+    /** Kesin bağlanamayan satırın olabilecek barkodları (Otomatik Terminal sırayla dener). */
+    function barkodAdaylari(u) {
+        katalogHazirla();
+        var E = global.JBUrunEslestir;
+        var l = barkodBul(u).barkodlar.slice(0, 2);
+        if (E && E.adaylar && eslestirDizin) {
+            E.adaylar({ ad: u.ad, gorsel: u.gorsel }, eslestirDizin).forEach(function (p) {
+                var k = katalogBarkodlari(p)[0];
+                if (k && l.indexOf(k) === -1) l.push(k);
+            });
+        }
+        return l;
+    }
+
     /* Otomatik Terminal (js/terminal-oto.js) aynı barkodu ve adedi kullanır:
        telefonda görünen barkod terminale okutulan barkodla aynı kalsın */
     global.JBSiparisler = {
         tazele: tazele,
         durum: durum,
         barkod: barkodBul,
+        adaylar: barkodAdaylari,
         bant: bandaGore,
         adet: urunAdet,
         baslik: urunBasligi

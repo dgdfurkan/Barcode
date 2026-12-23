@@ -964,7 +964,36 @@
         return { urun: sirali[0], barkodlar: hepsi };
     }
 
+    /** Panel listesinden satırın ürünü. `tam`: listenin tamamı elde mi. */
+    function urunSec(l, ad, gorsel, tam) {
+        var gk = gorselAnahtari(gorsel);
+        var sa = sadeAd(ad);
+        // Sipariş adı kısa gelebilir ("Kivi Paket", panelde "Kivi Paket (500 g)")
+        var kisa = /\(/.test(String(ad)) ? '' : sa;
+        var ikisi = [], gorselle = [], adla = [], kisayla = [];
+        l.forEach(function (u) {
+            if (!u) return;
+            var g = gk && picAnahtarlari(u.picURL).indexOf(gk) !== -1;
+            var n = sa && sadeAd(urunAdi(u)) === sa;
+            if (g && n) ikisi.push(u); else if (g) gorselle.push(u); else if (n) adla.push(u);
+            else if (kisa && sadeAd(urunAdi(u).replace(/\([^()]*\)/g, ' ')) === kisa) kisayla.push(u);
+        });
+        // Görsel ve ad birlikte; yoksa yalnız görsel (panel adı kısa
+        // yazabiliyor); o da yoksa yalnız ad; o da yoksa parantezsiz ad.
+        // Aynı görsel ve aynı adla iki kayıt (biri pasif) tek ürün sayılır,
+        // barkodları birleşir. Farklı adlı iki aday kararsız: bulunamadı.
+        // Parantezsiz ad yalnız liste sonuna kadar okunduysa güvenilir.
+        return tekUrun(ikisi) || tekUrun(gorselle) || (adla.length === 1 ? tekUrun(adla) : null) ||
+            (kisayla.length === 1 && tam ? tekUrun(kisayla) : null);
+    }
+
+    /* İlk 10 sonuçta yoksa liste kaydırılmış gibi sonraki sayfalar da okunur
+       (en çok 3): "Coca-Cola" gibi kısa adda doğru boy ilk sayfada olmayabiliyor. */
     function urunAraTek(ad, gorsel) {
+        return urunAraSayfa(ad, gorsel, 0, []);
+    }
+
+    function urunAraSayfa(ad, gorsel, ofset, onceki) {
         var kelime = String(ad || '').replace(/\s+/g, ' ').trim().slice(0, 120);
         if (kelime.length < 2) return Promise.resolve({ ok: true, urun: null });
         var bekle = Math.max(0, urunAraSon + URUN_ARA_ARA_MS - Date.now());
@@ -981,32 +1010,17 @@
                 keyword: kelime,
                 language: 'tr'
             };
-            return asilFetch(TEMEL + '/v3/products/filter?offset=0&limit=10', {
+            return asilFetch(TEMEL + '/v3/products/filter?offset=' + ofset + '&limit=10', {
                 method: 'POST', headers: b2, body: JSON.stringify(govde), credentials: 'include'
             }).then(function (r) {
                 if (r.status === 401 || r.status === 403) return { ok: false, sebep: 'oturum' };
                 if (!r.ok) return { ok: false, sebep: 'http ' + r.status };
                 return r.json().then(function (j) {
                     var l = (j && j.data && Array.isArray(j.data.products)) ? j.data.products : [];
-                    var gk = gorselAnahtari(gorsel);
-                    var sa = sadeAd(ad);
-                    // Sipariş adı kısa gelebilir ("Kivi Paket", panelde "Kivi Paket (500 g)")
-                    var kisa = /\(/.test(String(ad)) ? '' : sa;
-                    var ikisi = [], gorselle = [], adla = [], kisayla = [];
-                    l.forEach(function (u) {
-                        if (!u) return;
-                        var g = gk && picAnahtarlari(u.picURL).indexOf(gk) !== -1;
-                        var n = sa && sadeAd(urunAdi(u)) === sa;
-                        if (g && n) ikisi.push(u); else if (g) gorselle.push(u); else if (n) adla.push(u);
-                        else if (kisa && sadeAd(urunAdi(u).replace(/\([^()]*\)/g, ' ')) === kisa) kisayla.push(u);
-                    });
-                    // Görsel ve ad birlikte; yoksa yalnız görsel (panel adı kısa
-                    // yazabiliyor); o da yoksa yalnız ad; o da yoksa parantezsiz ad.
-                    // Aynı görsel ve aynı adla iki kayıt (biri pasif) tek ürün sayılır,
-                    // barkodları birleşir. Farklı adlı iki aday kararsız: bulunamadı.
-                    // Parantezsiz ad yalnız liste dolmadıysa (10'dan az sonuç) güvenilir.
-                    var sec = tekUrun(ikisi) || tekUrun(gorselle) || (adla.length === 1 ? tekUrun(adla) : null) ||
-                        (kisayla.length === 1 && l.length < 10 ? tekUrun(kisayla) : null);
+                    var hepsi = onceki.concat(l);
+                    var tam = l.length < 10;
+                    var sec = urunSec(hepsi, ad, gorsel, tam);
+                    if (!sec && !tam && ofset < 20) return urunAraSayfa(ad, gorsel, ofset + 10, hepsi);
                     if (!sec) return { ok: true, urun: null };
                     var b = sec.barkodlar;
                     sec = sec.urun;

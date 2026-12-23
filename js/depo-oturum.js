@@ -8,7 +8,7 @@
  * jetonuyla ve panelin başlıklarıyla sorar (vps-api/depo-jeton.js). Depo
  * paneli bir bilgisayarda açık durdukça jeton tazedir; telefon da çalışır.
  *
- * Yalnız üç işlem: hareket, paletler, palet. Gövdeyi sunucu kurar.
+ * Yalnız belli işlemler: hareket, paletler, palet, malkabul, urun. Gövdeyi sunucu kurar.
  *
  * window.depoPaneli.istek(islem, veri) → cevabın `veri`si
  *   hata.kod: 'oturum' (jeton yok ya da eski) · 'kurulum' (sunucu güncel değil) · 'panel' · 'ag'
@@ -32,7 +32,9 @@
         var j = await r.json().catch(function () { return null; });
         if (r.ok && j && j.ok) return j.veri;
         var k = j && j.error;
-        throw hata(k === 'oturum' ? 'oturum' : k === 'ag' ? 'ag' : 'panel');
+        var h = hata(k === 'oturum' ? 'oturum' : k === 'ag' ? 'ag' : 'panel');
+        h.ayrinti = String(k || '');
+        throw h;
     }
 
     global.depoPaneli = { istek: istek };

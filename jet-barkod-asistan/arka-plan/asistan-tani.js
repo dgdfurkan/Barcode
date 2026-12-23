@@ -46,7 +46,7 @@ async function atSekme(url) {
 }
 
 async function atTopla() {
-    const r = await chrome.storage.local.get(['getir_api_info', 'jbaFranchiseYakalama', 'jbaFranchiseHesap', 'jbaKuryeDurum', 'jbaFirinDurum', 'jbaFirinGizli']);
+    const r = await chrome.storage.local.get(['getir_api_info', 'jbaFranchiseYakalama', 'jbaFranchiseHesap', 'jbaKuryeDurum', 'jbaFirinDurum', 'jbaFirinGizli', 'jbaGetirUrunDurum']);
     const bilgi = r.getir_api_info || null;
     const g = atGovde(bilgi && bilgi.token);
     const kurye = r.jbaKuryeDurum || null;
@@ -58,6 +58,7 @@ async function atTopla() {
         hesap: r.jbaFranchiseHesap || null,
         kurye: kurye ? { z: kurye.zaman || null, hata: kurye.hata || null, eksik: kurye.eksik == null ? null : kurye.eksik, aktif: kurye.aktif == null ? null : kurye.aktif } : null,
         firin: r.jbaFirinDurum || null,
+        urunAra: r.jbaGetirUrunDurum || null,
         firinGizli: (r.jbaFirinGizli && Array.isArray(r.jbaFirinGizli.turler)) ? r.jbaFirinGizli.turler : [],
         sekme: {
             pano: await atSekme('https://warehouse.getir.com/*'),

@@ -35,6 +35,11 @@
  * gruplar gidince terminalin Okutulacak listesine bakılır: listede kalan ürün
  * geçmemiştir. Yalnız o yeniden okutulur, olmazsa sıradaki barkodu denenir.
  * Hiçbir barkodu geçmeyen ürün siparişi durdurmaz, tartılı gibi sona kalır.
+ * Barkodu hazır olmayan ürün diğerleri okutulurken raf etiketinden aranır
+ * (JBGetirUrun.acele), bulununca okutulur; bulunamazsa adıyla katalogda
+ * bulunan barkodlar denenir. "Terminalden okut" ancak hepsi tükenince çıkar,
+ * o sırada da aranır. 5 ve üstü istenen ürün en sona kalır: terminal adet
+ * penceresi (T7110) açar, sayı tutuyorsa yeri sabitlenince Tamam'a basılır.
  *
  * EKSİK ÜRÜN BİLDİR
  * Terminalde bu düğme ekranın ortasında, Siparişi Gördüm'ün olduğu yükseklikte
@@ -269,6 +274,23 @@
 
     function eksikDugmesi(o) { return /^T7109_/.test(o.d || '') || /eksik urun|urun(u)? bildir/.test(sade(o.t)); }
 
+    /* "Ürün adedi girin" penceresi: 5 ve üstü istenen ürün okutulunca açılır,
+       adet kutusu siparişteki adetle dolu gelir, altında İptal ve Tamam. Az
+       sonra klavye açılır ve pencere yukarı kayar. */
+    function adetPenceresi(e) {
+        var kutu = ogeler(e).find(function (o) { return /^T7110_ProductQuantityDialog/.test(o.d || ''); });
+        if (!kutu && !metinler(e).some(function (m) { return /^urun adedi girin/.test(m); })) return null;
+        var tamam = ogeler(e).find(function (o) { return sade(o.t) === 'tamam'; });
+        var deger = null, ad = '';
+        ogeler(e).forEach(function (o) {
+            var t = sade(o.t);
+            if (!t) return;
+            if (/^\d+([.,]0+)?$/.test(t) && (!kutu || kutuIcinde(o, kutu))) deger = parseFloat(t.replace(',', '.'));
+            else if (!ad && !/^(urun adedi girin|iptal$|tamam$|\d)/.test(t)) ad = t;
+        });
+        return { tamam: tamam || null, deger: deger, ad: ad };
+    }
+
     function sinifla(e) {
         if (!e) return { tur: 'kopru' };
         if (!e.tamam) return { tur: 'cihaz', hata: e.hata || '' };
@@ -283,6 +305,7 @@
         if (gordum) return { tur: 'siparis', hedef: gordum };
         var evet = ogeBul(e, /^evet$/);
         if (evet && var_(RE_BES)) return { tur: 'bes', hedef: evet };
+        if (adetPenceresi(e)) return { tur: 'adet' };
         if (var_(RE_BANKO) && var_(/okut|tara/) && !var_(/bnk\.\d/)) return { tur: 'banko' };
         if (ana) return { tur: 'ana' };
         return { tur: 'diger' };
@@ -518,8 +541,10 @@
         return kopru(yol, govde, sure);
     }
 
-    async function dokunOge(e, o, neden) {
-        var n = hedefNokta(e, o);
+    /* ortasina: düğmenin tam ortası (pencere düğmesi; tıklanabilir kutusu dökümde yok) */
+    async function dokunOge(e, o, neden, ortasina) {
+        var n = ortasina ? { x: Math.round((o.s[0] + o.s[2]) / 2), y: Math.round((o.s[1] + o.s[3]) / 2) } : hedefNokta(e, o);
+        if (ortasina && ogeler(e).some(eksikDugmesi)) n = null;
         if (!n) { kayitEkle('Dokunulmadı: "' + neden + '" Eksik Ürün Bildir\'in üstüne geliyor', 'uyari'); return null; }
         taniOlay({ o: 'dokun', n: neden, x: n.x, y: n.y });
         return eylem('/dokun', { x: n.x, y: n.y, neden: neden }, 15000);
@@ -637,23 +662,68 @@
         return (b && b.katalogAdi) || u.tamAd || u.ad || 'Ürün';
     }
 
-    function planKur(sip) {
+    /* Satırın okutulabilir barkodları: yalnız Getir kaydıyla ya da ad + görselle
+       bağlanan ürün. Tahmin (yalnız ad ya da yalnız görsel) burada sayılmaz. */
+    function guvenliBarkod(u) {
+        var S = global.JBSiparisler, b = null;
+        try { b = S && S.barkod ? S.barkod(u) : null; } catch (e) { b = null; }
+        var guvenli = b && b.barkodlar && b.barkodlar.length && (b.kesinlik === 'kesin' || b.kesinlik === 'guvenli');
+        return { b: b, kodlar: guvenli ? b.barkodlar.slice(0, 5).map(String) : null };
+    }
+
+    function urunKaydi(u, g) {
         var S = global.JBSiparisler;
-        var oto = [], elle = [];
+        var ad = urunAdi(u, g.b);
+        return {
+            sira: u.sira, u: u, ad: ad,
+            n: S && S.adet ? S.adet(u) : Math.max(1, Math.round(Number(u.adet) || 1)),
+            kod: g.kodlar ? g.kodlar[0] : '', kodlar: g.kodlar || [],
+            adlar: [ad, u.tamAd, u.ad].filter(Boolean).map(sade)
+        };
+    }
+
+    /* oto: barkodu hazır. ara: barkodu raf etiketinden aranıyor, bulununca
+       okutulur. elle: tartılı ürün. 5 ve üstü istenen ürün sona kalır: adet
+       penceresi ve klavye açılıyor, diğerlerini bekletmesin. */
+    function planKur(sip) {
+        var oto = [], ara = [], elle = [];
         (sip.urunler || []).forEach(function (u) {
-            var n = S && S.adet ? S.adet(u) : Math.max(1, Math.round(Number(u.adet) || 1));
-            var b = null;
-            try { b = S && S.barkod ? S.barkod(u) : null; } catch (e) { b = null; }
-            var ad = urunAdi(u, b);
-            if (u.birim) { elle.push({ ad: ad, n: n, tartili: true }); return; }
-            /* Yalnız Getir kaydıyla ya da ad + görselle bağlanan ürün; tahmin
-               (yalnız ad ya da yalnız görsel) okutulmaz, tartılı gibi sona kalır */
-            var guvenli = b && b.barkodlar && b.barkodlar.length &&
-                (b.kesinlik === 'kesin' || b.kesinlik === 'guvenli');
-            if (!guvenli) { elle.push({ ad: ad, n: n, tartili: false }); return; }
-            oto.push({ sira: u.sira, ad: ad, n: n, kod: String(b.barkodlar[0]), kodlar: b.barkodlar.slice(0, 5).map(String), adlar: [ad, u.tamAd, u.ad].filter(Boolean).map(sade) });
+            var g = guvenliBarkod(u), x = urunKaydi(u, g);
+            if (u.birim) { x.tartili = true; elle.push(x); return; }
+            (g.kodlar ? oto : ara).push(x);
         });
-        return { oto: oto, elle: elle };
+        oto = oto.filter(function (x) { return x.n <= SERI_ADET; }).concat(oto.filter(function (x) { return x.n > SERI_ADET; }));
+        return { oto: oto, ara: ara, elle: elle };
+    }
+
+    /** Aranan ürünün satırı ve barkodu taze mi: başka cihaz ya da raf etiketi bulmuş olabilir. */
+    function barkodAra(sipId, x) {
+        var sp = siparisVerisi().find(function (y) { return y.id === sipId; });
+        var u = (sp && (sp.urunler || []).find(function (y) { return y.sira === x.sira; })) || x.u;
+        var g = guvenliBarkod(u);
+        if (g.kodlar) return urunKaydi(u, g);
+        x.u = u;
+        var GU = global.JBGetirUrun;
+        try { if (GU && GU.acele) GU.acele({ ad: u.ad, gorsel: u.gorsel }); } catch (e) { /* sessiz */ }
+        return null;
+    }
+
+    function aramaDurumu(x) {
+        try { return global.JBGetirUrun.durumu({ ad: x.u.ad, gorsel: x.u.gorsel }); } catch (e) { return 'yok'; }
+    }
+
+    /* Raf etiketi cevap veremediyse adıyla ya da görseliyle katalogda bulunan
+       olası barkodlar. Siparişteki başka ürünün barkodu asla girmez; geri
+       kalanı terminal denetler: siparişte olmayan barkodu kabul etmez. */
+    function olasiKodlar(sip, x) {
+        var S = global.JBSiparisler, l = [];
+        try { l = S && S.adaylar ? S.adaylar(x.u) : []; } catch (e) { l = []; }
+        var baska = {};
+        (sip.urunler || []).forEach(function (u) {
+            if (u.sira === x.sira) return;
+            try { S.barkod(u).barkodlar.forEach(function (k) { baska[String(k)] = 1; }); } catch (e) { /* sessiz */ }
+        });
+        return l.map(String).filter(function (k) { return !baska[k]; }).slice(0, 5);
     }
 
     /** Okutma sırasında: Durdur, kapatma ya da Siparişler'de iptal */
@@ -930,6 +1000,7 @@
         if (!sip) return;
         B.siparis = sip.id;
         var plan = planKur(sip);
+        var eslesme = Date.now();
         var d = defter();
         if (!d[sip.id]) d[sip.id] = { z: Date.now(), banko: no, okunan: {} };
         defterYaz(d);
@@ -937,20 +1008,26 @@
         var toplam = plan.oto.reduce(function (t, x) { return t + x.n; }, 0);
         var yapilan = 0;
         kayitEkle('Sipariş eşleşti: ' + plan.oto.length + ' ürün okutulacak' +
+            (plan.ara.length ? ', ' + plan.ara.length + ' ürünün barkodu aranıyor' : '') +
             (plan.elle.length ? ', ' + plan.elle.length + ' ürün elle' : ''));
-        /* Tartılı (Erpiliç gibi) ya da barkodu kesin olmayan ürün: baştan
-           haber ver, diğerleri okutulurken depocu onu getirsin; sona kalır */
-        var sonda = plan.elle.length
-            ? kisalt(plan.elle[0].ad, 22) + (plan.elle.length > 1 ? ' +' + (plan.elle.length - 1) : '')
-            : '';
-        var ilerleme = function () {
-            return 'Okutuluyor ' + yapilan + '/' + toplam + (sonda ? ' · ' + sonda + ' sonda' : '');
+        var sonda = function () {
+            var l = plan.elle.length ? plan.elle : plan.ara;
+            if (!l.length) return '';
+            return ' · ' + kisalt(l[0].ad, 22) + (l.length > 1 ? ' +' + (l.length - 1) : '') + (l === plan.elle ? ' sonda' : ' aranıyor');
         };
-        if (sonda) {
+        var ilerleme = function () { return 'Okutuluyor ' + yapilan + '/' + toplam + sonda(); };
+        /* Tartılı ürün (Erpiliç gibi): baştan haber ver, diğerleri okutulurken
+           depocu onu getirsin; sona kalır */
+        if (plan.elle.length) {
             ses('uyari');
-            durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · ' + (plan.elle[0].tartili ? 'tartılı ürünü sen okut' : 'bu ürünü sen okut'));
-            kayitEkle(plan.elle.map(function (y) { return y.ad + (y.tartili ? ' (tartılı)' : ''); }).join(', ') + ': sona kaldı, terminalden okutulacak', 'uyari');
+            durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · tartılı ürünü sen okut');
+            kayitEkle(plan.elle.map(function (y) { return y.ad + ' (tartılı)'; }).join(', ') + ': sona kaldı, terminalden okutulacak', 'uyari');
         }
+        var AS = global.JetBarkodAsistan && global.JetBarkodAsistan.durum;
+        plan.ara.forEach(function (x) {
+            taniOlay({ o: 'barkodsuz', n: kisalt(x.ad, 40) + ' | ' + aramaDurumu(x) + ' | asistan ' + (AS && AS.kurulu ? AS.surum : 'yok') });
+            barkodAra(sip.id, x);
+        });
 
         var isaretle = function (y, n) {
             var dq = defter();
@@ -959,7 +1036,6 @@
         var okunan0 = (defter()[sip.id] || { okunan: {} }).okunan;
         plan.oto.forEach(function (y) { yapilan += Math.min(y.n, okunan0[y.sira] || 0); });
         var aralik = ayar().urunSn * 1000;
-        var gruplar = grupla(plan.oto, okunan0, aralik < 2000);
         var sayacVar = !!sayac(B.sonEkran);
         var hepsiGitti = false;     // bütün otomatik ürünler en az bir kez okutuldu
 
@@ -997,6 +1073,7 @@
                     return null;
                 }
                 if (s.tur === 'bes') return { e: e, s: s, bes: true, hata: hata };
+                if (s.tur === 'adet') return { e: e, s: s, adet: true, hata: hata };
                 var yeni = yeniMetin(once, e), pencere = yeniUyari(once, e);
                 if (pencere || RE_HATA.test(sade(yeni))) {
                     hata = true;
@@ -1018,14 +1095,52 @@
             }
         };
 
+        /* Adet penceresi: kutudaki sayı siparişteki adetse Tamam. Klavye geç
+           açılıp pencereyi kaydırıyor; Tamam'ın yeri 1 sn arayla iki okumada
+           aynı kalmadan dokunulmaz, yoksa dokunuş klavyedeki bir rakama düşer.
+           Kapanmazsa üç kez denenir, olmazsa pencere kapanana kadar beklenir. */
+        var adetOnay = async function (r, x, once) {
+            var e = r.e, basildi = 0, uyarildi = false, bas = Date.now();
+            for (;;) {
+                var w = adetPenceresi(e);
+                if (!w) return bak(once, 100);
+                var y = satirUrunu(plan.oto, w.ad) || x;
+                var dogru = !!y && w.deger !== null && (w.deger === y.n || w.deger === y.beklenen);
+                await bekle(1000);
+                if (await kesildiMi(sip.id)) return null;
+                var e2 = await ekranSaglam(0), w2 = adetPenceresi(e2);
+                var sabit = w2 && w.tamam && w2.tamam && w2.deger === w.deger && w2.tamam.s.join() === w.tamam.s.join();
+                e = e2;
+                if (!sabit) continue;
+                if (dogru && basildi < 3) {
+                    basildi++;
+                    await dokunOge(e2, w2.tamam, 'Adet ' + w2.deger + ': Tamam', true);
+                    e = await ekranSaglam(400);
+                    if (!adetPenceresi(e)) kayitEkle(y.ad + ': adet onaylandı (' + w2.deger + ' adet)');
+                    continue;
+                }
+                if (!uyarildi) {
+                    uyarildi = true;
+                    ses('uyari');
+                    kayitEkle('Adet penceresi: ' + (dogru ? 'Tamam geçmedi' : 'terminalde ' + w.deger + ', siparişte ' + (y ? y.n : '?')), 'uyari');
+                }
+                if (Date.now() - bas > 180000) { beklet('Terminalde adet penceresi açık kaldı'); return null; }
+                durumAyarla('bekliyor', 'Terminalde adet penceresi açık', dogru ? 'Tamam\'a sen bas, kendiliğinden sürer' : 'Adede bak, kendiliğinden sürer');
+            }
+        };
+
         /* "5'ten fazla ürün aldım" sorusu: yalnız siparişte 5 ve üstü istenen üründe */
         var besOnay = async function (r, x, once) {
-            if (!x || x.n <= SERI_ADET) { beklet('Terminal 5\'ten fazla onayı istedi; adede bak'); return null; }
-            await dokunOge(r.e, r.s.hedef, '5\'ten fazla: Evet');
-            kayitEkle(x.ad + ': 5\'ten fazla onaylandı (' + x.n + ' adet)');
-            var r2 = await bak(once, 300);
-            if (r2 && r2.bes) { beklet('5\'ten fazla onayı geçmedi'); return null; }
-            return r2;
+            for (var k = 0; r && k < 4; k++) {
+                if (r.adet) { r = await adetOnay(r, x, once); continue; }
+                if (!r.bes) break;
+                if (!x || x.n <= SERI_ADET) { beklet('Terminal 5\'ten fazla onayı istedi; adede bak'); return null; }
+                if (k > 2) { beklet('5\'ten fazla onayı geçmedi'); return null; }
+                await dokunOge(r.e, r.s.hedef, '5\'ten fazla: Evet');
+                kayitEkle(x.ad + ': 5\'ten fazla onaylandı (' + x.n + ' adet)');
+                r = await bak(once, 300);
+            }
+            return r;
         };
 
         /* Bir üründen 5 ve üstü: terminal "5'ten fazla" sorarsa Evet, adedi
@@ -1036,7 +1151,7 @@
                 await gonder([{ x: x, kod: kod }], not);
                 var r = await bak(once, 150);
                 if (!r) return null;
-                if (r.bes) {
+                if (r.bes || r.adet) {
                     if (!not) { yapilan += adet - (k + 1); isaretle(x, adet - (k + 1)); }
                     return besOnay(r, x, once);
                 }
@@ -1046,10 +1161,33 @@
             return r;
         };
 
-        var son = { e: B.sonEkran, hata: false }, uyarili = [];
-        hepsiGitti = !gruplar.length;
-        for (var j = 0; j < gruplar.length; j++) {
-            if (await kesildiMi(sip.id)) return;
+        /* Barkodu bulunan aranan ürün okutulacaklara geçer */
+        var bulunanlar = function () {
+            var yeni = [];
+            plan.ara = plan.ara.filter(function (x) {
+                var y = barkodAra(sip.id, x);
+                if (!y) return true;
+                yeni.push(y); plan.oto.push(y); toplam += y.n;
+                kayitEkle(kisalt(y.ad, 50) + ': barkodu bulundu');
+                taniOlay({ o: 'barkod-bulundu', n: kisalt(y.ad, 40) + ' ' + ((Date.now() - eslesme) / 1000).toFixed(1) + ' sn' });
+                return false;
+            });
+            return yeni;
+        };
+
+        /* Verilen grupları okutur, sonra terminalin listesiyle uzlaşır.
+           false: sipariş bitti ya da duruldu (gereği yapıldı) */
+        var son = { e: B.sonEkran, hata: false };
+        var okutTur = async function (gruplar) {
+        var uyarili = [];
+        for (var j = 0; j < gruplar.length || plan.ara.length; j++) {
+            // Barkodu yeni bulunan ürün, 5 ve üstü istenen (en sondaki) üründen önce gider
+            if (plan.ara.length) grupla(bulunanlar(), okunan0, true).forEach(function (y) {
+                var yer = gruplar.findIndex(function (g, i) { return i >= j && g.cok; });
+                gruplar.splice(yer === -1 || y.cok ? gruplar.length : yer, 0, y);
+            });
+            if (j >= gruplar.length) break;
+            if (await kesildiMi(sip.id)) return false;
             var t = Date.now(), once2 = B.sonEkran, cok = gruplar[j].cok;
             if (j === gruplar.length - 1 && !cok) hepsiGitti = true;
             if (cok) {
@@ -1057,11 +1195,11 @@
                 son = await cokOkut(cok, cok.kod, cok.n - (okunan0[cok.sira] || 0), '');
             } else {
                 var gitti = await gonder(gruplar[j].liste.map(function (y) { return { x: y, kod: y.kod }; }), '');
-                if (!gitti && !sayacVar && !B.duraklat && ayar().acik) return beklet('Barkod gönderilemedi: ' + kisalt(gruplar[j].liste[0].ad, 40));
+                if (!gitti && !sayacVar && !B.duraklat && ayar().acik) { beklet('Barkod gönderilemedi: ' + kisalt(gruplar[j].liste[0].ad, 40)); return false; }
                 son = await bak(once2, 150);
-                if (son && son.bes) son = await besOnay(son, null, once2);
+                if (son && (son.bes || son.adet)) son = await besOnay(son, null, once2);
             }
-            if (!son) return;
+            if (!son) return false;
             if (son.hata) uyarili.push(cok ? [cok] : gruplar[j].liste);
             if (j < gruplar.length - 1) await bekle(aralik - (Date.now() - t));
         }
@@ -1079,8 +1217,10 @@
             if (!sy || sy.kalan <= 0) break;
             var satirlar = kalanSatirlar(son.e);
             var gorunen = satirlar.reduce(function (n, k) { return n + k.n; }, 0);
-            var kalanlar = [];
+            var kalanlar = [], bekleyen = plan.ara.concat(plan.elle);
             satirlar.forEach(function (k) {
+                // Aranan ya da elle okutulacak ürün: adı benzeyen başka ürün sanılmasın
+                if (bekleyen.some(function (y) { return y.adlar.indexOf(k.ad) !== -1; })) return;
                 var x = satirUrunu(plan.oto, k.ad);
                 if (x && !x.birakildi) kalanlar.push({ x: x, n: gorunen === sy.kalan ? k.n : 1, satir: k.n });
             });
@@ -1088,7 +1228,8 @@
             if (sy.kalan !== sonKalan) {
                 sonKalan = sy.kalan;
                 son = await bak(son.e, 300);
-                if (!son) return;
+                if (son && (son.bes || son.adet)) son = await besOnay(son, null, son.e);
+                if (!son) return false;
                 continue;
             }
 
@@ -1127,6 +1268,7 @@
             var not = 'Yeniden okutuluyor · ' + sy.kalan + ' kaldı';
             secilen.forEach(function (k) {
                 k.x.denendi = { satir: k.satir, kalan: sy.kalan };
+                k.x.beklenen = k.satir;
                 kayitEkle('Geçmedi, yeniden: ' + kisalt(k.x.ad, 40) + (k.x.dizi[k.x.sira2] !== k.x.kod ? ' (' + (k.x.sira2 + 1) + '. barkod)' : ''), 'uyari');
             });
             taniOlay({ o: 'yeniden', n: secilen.length + '/' + sy.kalan + ' supheli:' + (temiz.length ? 0 : 1) + ' aralik:' + (aralik + B.ekAralik) });
@@ -1138,9 +1280,9 @@
                 secilen.forEach(function (k) { for (var i3 = 0; i3 < k.n; i3++) l3.push({ x: k.x, kod: k.x.dizi[k.x.sira2] }); });
                 await gonder(l3, not);
                 son = await bak(once3, 150);
-                if (son && son.bes) son = await besOnay(son, secilen.length === 1 ? secilen[0].x : null, once3);
+                if (son && (son.bes || son.adet)) son = await besOnay(son, secilen.length === 1 ? secilen[0].x : null, once3);
             }
-            if (!son) return;
+            if (!son) return false;
             if (son.hata && secilen.length > 1) {
                 uyarili.push(secilen.map(function (k) { return k.x; }));
                 secilen.forEach(function (k) { k.x.denendi = null; });
@@ -1148,31 +1290,107 @@
             sonKalan = null;    // yeni okutma: sayaç yeniden otursun
         }
 
+        return true;
+        };
+
+        /* Beklerken sen okutmuş olabilirsin: ekrana yeniden bakılır. false:
+           sipariş bitti ya da duruldu. x terminalin listesinden düştüyse x.bitti */
+        var tazeBak = async function (l) {
+            son = await bak(B.sonEkran, 0);
+            if (son && (son.bes || son.adet)) son = await besOnay(son, null, son.e);
+            if (!son) return false;
+            var sy = sayac(son.e), sl = kalanSatirlar(son.e);
+            var tam = !!sy && sl.reduce(function (n, k) { return n + k.n; }, 0) === sy.kalan;
+            l.forEach(function (x) { x.bitti = tam && !sl.some(function (k) { return satirUrunu([x], k.ad) === x; }); });
+            return true;
+        };
+
+        hepsiGitti = !plan.oto.length;
+        if (!await okutTur(grupla(plan.oto, okunan0, aralik < 2000))) return;
+
+        /* Barkodu hâlâ aranan ürün: raf etiketi cevabı beklenir (eşleşmeden 15 sn,
+           en az 5 sn daha). Getir "yok" dediyse beklenmez. */
+        var sinir = Math.max(eslesme + 15000, Date.now() + 5000), listeZ = 0;
+        while (plan.ara.length && Date.now() < sinir) {
+            if (await kesildiMi(sip.id)) return;
+            var yeniler = bulunanlar();
+            if (yeniler.length) {
+                if (!await tazeBak(yeniler)) return;
+                yeniler = yeniler.filter(function (x) { return !x.bitti; });
+                if (!await okutTur(grupla(yeniler, okunan0, true))) return;
+                continue;
+            }
+            if (plan.ara.every(function (x) { return aramaDurumu(x) === 'bulunamadi'; })) break;
+            durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · raf etiketinden barkod aranıyor');
+            if (Date.now() - listeZ > 3000) { listeZ = Date.now(); listeTazele(); }
+            await bekle(600);
+        }
+
+        /* Raf etiketi bulamadı: adıyla katalogda bulunan barkodlar sırayla denenir */
+        var denenecek = plan.ara;
+        plan.ara = [];
+        for (var q1 = 0; q1 < denenecek.length; q1++) {
+            var x1 = denenecek[q1], olasi = olasiKodlar(sip, x1);
+            taniOlay({ o: 'barkod-yok', n: kisalt(x1.ad, 40) + ' | ' + aramaDurumu(x1) + ' | olası ' + olasi.length });
+            if (!olasi.length) { plan.elle.push(x1); continue; }
+            if (!await tazeBak([x1])) return;
+            if (x1.bitti) continue;
+            x1.kod = olasi[0]; x1.kodlar = olasi;
+            if (olasi.length > 1) x1.dizi = olasi;
+            plan.oto.push(x1); toplam += x1.n;
+            kayitEkle(kisalt(x1.ad, 50) + ': adından bulunan ' + olasi.length + ' barkod deneniyor');
+            var diger = denenecek.slice(q1 + 1);
+            plan.ara = [];
+            plan.elle = plan.elle.concat(diger);        // sırası gelmeyen, benzer ad sanılmasın
+            var surdu = await okutTur(grupla([x1], okunan0, false));
+            plan.elle = plan.elle.filter(function (y) { return diger.indexOf(y) === -1; });
+            if (!surdu) return;
+        }
+
         plan.oto.forEach(function (x) {
             if (!x.birakildi) return;
-            plan.elle.push({ ad: x.ad, n: x.n, tartili: false });
+            plan.elle.push(x);
             kayitEkle(x.ad + ': hiçbir barkodu geçmedi, sona kaldı', 'uyari');
         });
         kayitEkle('Okutma bitti: ' + yapilan + '/' + toplam);
 
         if (plan.elle.length) {
-            var ilk = plan.elle[0];
-            var metin = kisalt(ilk.ad, 34) + (plan.elle.length > 1 ? ' +' + (plan.elle.length - 1) : '') + ' bekliyor';
-            durumAyarla('bekliyor', metin, (ilk.tartili ? 'Tartılı: ' : '') + 'terminalden okut · Banko ' + no);
             ses('uyari');
-            kayitEkle('Diğer ürünler bitti; ' + metin, 'uyari');
+            kayitEkle('Diğer ürünler bitti; ' + plan.elle.map(function (y) { return kisalt(y.ad, 40); }).join(', ') + ' bekliyor', 'uyari');
             var hatirlat = Date.now();
-            for (;;) {
+            while (plan.elle.length) {
+                var ilk = plan.elle[0];
+                durumAyarla('bekliyor', kisalt(ilk.ad, 34) + (plan.elle.length > 1 ? ' +' + (plan.elle.length - 1) : '') + ' bekliyor',
+                    (ilk.tartili ? 'Tartılı: ' : '') + 'terminalden okut · Banko ' + no);
                 await komutOku();
                 if (B.duraklat || !ayar().acik) return;
                 var e4 = await ekranOku(1500);
                 var s4 = sinifla(e4);
-                if (s4.tur === 'ana' || s4.tur === 'siparis') break;
+                if (s4.tur === 'ana' || s4.tur === 'siparis') return bitir(sip, no);
                 if (s4.tur === 'iptal') return iptalToparla(e4);
                 if (s4.tur === 'giris') return beklet('Terminalde oturum düştü');
                 if (Date.now() - hatirlat > 120000) { ses('uyari'); hatirlat = Date.now(); }
+                /* Barkodu sonradan bulunan ürün, terminalin listesinde hâlâ
+                   duruyorsa (sen okutmadıysan) kendiliğinden okutulur */
+                if (!sayac(e4) || adetPenceresi(e4)) continue;
+                var satirlar4 = kalanSatirlar(e4), gelen = null;
+                plan.elle.some(function (x) {
+                    if (x.tartili || x.birakildi) return false;
+                    var satir = satirlar4.find(function (k) { return x.adlar.indexOf(k.ad) !== -1; });
+                    var y = satir && barkodAra(sip.id, x);
+                    if (!y) return false;
+                    y.n = Math.min(y.n, satir.n);
+                    gelen = { eski: x, yeni: y };
+                    return true;
+                });
+                if (!gelen) continue;
+                kayitEkle(kisalt(gelen.yeni.ad, 50) + ': barkodu bulundu');
+                plan.elle = plan.elle.filter(function (x) { return x !== gelen.eski; });
+                plan.oto.push(gelen.yeni); toplam += gelen.yeni.n;
+                son = { e: e4, hata: false };
+                if (!await okutTur(grupla([gelen.yeni], {}, false))) return;
+                if (gelen.yeni.birakildi) plan.elle.push(gelen.yeni);
             }
-            return bitir(sip, no);
         }
 
         // Hepsi okundu: terminal kendisi kapatmazsa Tamamla

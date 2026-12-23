@@ -17,8 +17,8 @@
  * POST /api/depo-panel  { islem, veri }
  *   Depo paneli ağ geçidi başka sitelerden gelen tarayıcı isteğini 503'le
  *   kesiyor; bu yüzden soru buradan, hesaptaki jetonla ve panelin
- *   başlıklarıyla sorulur. Genel vekil DEĞİL: yalnız üç işlem, gövdeyi
- *   sunucu kurar.
+ *   başlıklarıyla sorulur. Genel vekil DEĞİL: yalnız aşağıdaki işlemler,
+ *   gövdeyi sunucu kurar.
  *     hareket  POST /stock-movement-logs/filter (yalnız transfer ve satış açıklaması)
  *     paletler POST /warehouse/<depo>/inbound/transfer
  *     palet    GET  /warehouse/<depo>/inbound/transfer/<id>
@@ -26,6 +26,8 @@
  *              Mal Kabul Talepleri). veri: { gun: 'YYYY-AA-GG' } (İstanbul günü, son 8 gün).
  *              Yalnız farklı gelen ürünler döner (sipariş, alınan, hasarlı), adı ve
  *              barkodu Jet Barkod kataloğundan. Panelin kendi iki isteği; yeni uç yok.
+ *     urun     sipariş satırının Getir kaydı: ad + görselden kimlik ve barkodlar
+ *              (urun-ara.js). veri: { ad, gorsel }
  *   Cevaptan yalnız ürün kimliği, zaman, adet ve durum döner; kişi adı dönmez.
  *   Kullanıcı başına istekler arası en az 350 ms, dakikada 60.
  *   Jeton yok ya da süresi geçmişse 409 { error: 'oturum' }.
@@ -49,6 +51,7 @@ const PANEL = 'https://warehouse-panel-api-gateway.getirapi.com';
 const ACIKLAMALAR = ['IncomingTransferAcceptance-IncreaseStock', 'PickingBasketDeliver'];
 const GUN_MS = 86400000;
 const { katalogAl } = require('./katalog');
+const urunAra = require('./urun-ara');
 
 /* Mal kabul: transfer türleri (panelin "Tür" alanı) ve detayı okunacak durumlar */
 const TRANSFER_TUR = { 102: 'Taze Gıda', 103: 'Soğuk Gıda' };
@@ -344,6 +347,13 @@ function kur(app, { pool, verifyToken, bearerOf }) {
             }
             const depo = String(b.depo).toLowerCase();
             if (islem === 'malkabul') return await malKabul(req, res, c.username, b.token, depo);
+            if (islem === 'urun') {
+                const s = await sirala(c.username, () => urunAra.ara(req.body && req.body.veri, (i) => panelSor(b.token, i)));
+                if (s.hata === 'oturum') return res.status(409).json({ ok: false, error: 'oturum' });
+                if (s.hata === 'gecersiz') return res.status(400).json({ ok: false, error: 'urun_adi' });
+                if (s.hata) return res.status(502).json({ ok: false, error: 'panel', durum: s.durum });
+                return res.json({ ok: true, veri: { urun: s.urun } });
+            }
             const is = istekKur(islem, req.body && req.body.veri, depo);
             if (!is) return res.status(400).json({ ok: false, error: 'gecersiz' });
 

@@ -128,7 +128,7 @@
                 coz(v);
             }
             global.addEventListener('message', dinle);
-            setTimeout(function () { bitir({ ok: false, sebep: 'zaman aşımı' }); }, 8000 + satirlar.length * 2500);
+            setTimeout(function () { bitir({ ok: false, sebep: 'zaman aşımı' }); }, 10000 + satirlar.length * 5000);
             global.postMessage({ type: 'JB_GETIR_URUN_SOR', no: no, satirlar: satirlar }, location.origin);
         });
     }
