@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+    <link rel="preconnect" href="https://api.flowcobalt.com" crossorigin>
+    <script src="../js/hizli-gecis.js?v=20261224a"></script>
     <script src="../js/jb-diyalog.js?v=20260901b"></script>
     <script src="../js/console-quiet.js?v=20260828i"></script>
     <meta charset="UTF-8" />
@@ -24,7 +26,7 @@
     <link rel="stylesheet" href="../css/settings-panel.css?v=20260831a" />
     <link rel="stylesheet" href="../css/barcode-inspector.css?v=20260828i" />
     <link rel="stylesheet" href="../css/eklenti-rehberi.css?v=20260829a" />
-    <link rel="stylesheet" href="../css/app-boot.css?v=20260828i" />
+    <link rel="stylesheet" href="../css/app-boot.css?v=20261224a" />
     <link rel="stylesheet" href="../css/tw-app.css?v=20260828i" />
     <script src="../js/vendor/JsBarcode.all.min.js?v=20260828i"></script>
     <script src="../js/auth-token.js?v=20261007a"></script>
@@ -36,10 +38,7 @@
     <script src="../js/urun-stok.js?v=20261203a"></script>
     <!-- QR Code Library - Using QRCode.js (more reliable) -->
     <script src="../js/vendor/qrcode.min.js?v=20260828i"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <script src="../veri/temp_products.js?v=20261217a"></script>
-    <script src="../veri/gorsel-gecmisi.js?v=20261217a"></script>
+    <script src="../veri/gorsel-gecmisi.js?v=20261224a"></script>
     <script src="../js/getir-urun-eslestir.js?v=20261223a"></script>
     <script src="../js/getir-cdn-paste.js?v=20261221a"></script>
     <script src="../js/barcode-inspector.js?v=20260828i"></script>
@@ -50,7 +49,7 @@
     <script src="../js/auth.js?v=20260919a"></script>
     <script src="../js/oturum-yeri.js?v=20260902a"></script>
     <script src="../js/skeleton-ui.js?v=20260828i"></script>
-    <script src="../js/app-boot.js?v=20261013a"></script>
+    <script src="../js/app-boot.js?v=20261224a"></script>
     <script src="../js/guest-access.js?v=20260831a"></script>
     <script src="../js/image-lightbox.js?v=20260828i"></script>
     <script src="../js/urun-foto.js?v=20261205b" defer></script>
@@ -3076,6 +3075,8 @@
         </div>
     </footer>
 
+    <!-- Katalog en büyük dosya: sayfa iskeleti çizildikten sonra, onu kullanan betiklerden önce -->
+    <script src="../veri/temp_products.js?v=20261224a"></script>
     <script>
         // Global variables
         let products = [];
@@ -11558,7 +11559,7 @@
                 
                 // Update temp_products.js
                 const jsContent = `const PRODUCTS_DATA = ${JSON.stringify(data)};`;
-                await fetch('../veri/temp_products.js?v=20261217a', {
+                await fetch('../veri/temp_products.js?v=20261224a', {
                     method: 'PUT',
                     body: jsContent,
                     headers: { 'Content-Type': 'application/javascript' }
@@ -12342,11 +12343,13 @@
             }
             
             // Fonksiyonun yüklenmesini bekle ve countdown'ı başlat
+            let sayacDenemesi = 0;
             const tryUpdateCountdown = () => {
                 if (window.updateTrialCountdownHeader) {
                     window.updateTrialCountdownHeader(trialEndDate);
                 } else {
-                    setTimeout(tryUpdateCountdown, 100);
+                    // İlk deneme beklemez: sayaç geç yerleşince üst çubuk oynuyordu
+                    setTimeout(tryUpdateCountdown, sayacDenemesi++ ? 100 : 0);
                 }
             };
             tryUpdateCountdown();

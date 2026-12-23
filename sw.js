@@ -10,10 +10,14 @@
  * sürüm değişince adres de değişiyor. Bu yüzden sürümlü dosya güvenle
  * telefonda saklanabilir.
  *
- *   Sayfa (HTML)          Önce ağ, tarayıcı önbelleği atlanarak (no-cache).
+ *   Ana sayfalar          Geçişte son kopya anında açılır, arkada tazelenir;
+ *   (ANINDA listesi)      yeni sürüm bir sonraki geçişte gelir. Yenile'ye
+ *                         basınca ya da kopya 12 saati geçince önce ağ.
+ *   Öbür sayfalar         Önce ağ, tarayıcı önbelleği atlanarak (no-cache).
  *                         Ağ 4 saniyede gelmezse son kopya açılır.
- *   Sürümlü dosya         Önbellekten. Yoksa ağdan alınır, saklanır; aynı
- *                         dosyanın eski sürümleri silinir.
+ *   Sürümlü dosya         Önbellekten. Yoksa ağdan alınır, saklanır. Eski
+ *                         sürüm, onu isteyen saklı sayfa kalmayınca silinir:
+ *                         eski sayfa yeni betikle karışık açılmasın.
  *   Sürümsüz yerel dosya  Önbellekten anında, arkada tazelenir.
  *   Başka alan adı        Hiç dokunulmaz (API, ürün görselleri, eklenti).
  *
@@ -26,10 +30,14 @@
  */
 'use strict';
 
-const SURUM = 'jb-1';
-const SAYFA = SURUM + '-sayfa';
-const DOSYA = SURUM + '-dosya';
+const SAYFA = 'jb-2-sayfa';
+const DOSYA = 'jb-1-dosya';          // adı değişmedi: telefonlar dosyaları yeniden indirmesin
 const SAYFA_BEKLEME_MS = 4000;
+const SAYFA_OMUR_MS = 12 * 3600 * 1000;   // bundan eski kopya anında açılmaz
+const HAZIRLA_ARALIK_MS = 10 * 60 * 1000;
+const ZAMAN = 'x-jb-zaman';
+const ANINDA = ['siparisler', 'arama', 'sayim', 'ajanda', 'yardimcilar', 'terminal', 'dusuk-stok', 'eksikler',
+    'kaldirma', 'hesaplama', 'mal-kabul', 'sifirlanan', 'telegram', 'itiraz', 'asistan'].map((a) => '/' + a + '/');
 const DOSYA_UZANTILARI = /\.(js|css|woff2?|ttf|otf|png|jpe?g|webp|svg|gif|ico|json|wasm)$/i;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -61,7 +69,7 @@ self.addEventListener('fetch', (e) => {
     }
     if (!DOSYA_UZANTILARI.test(adres.pathname)) return;
 
-    e.respondWith(adres.searchParams.has('v') ? surumluGetir(e, adres) : tazeleyerekGetir(e));
+    e.respondWith(adres.searchParams.has('v') ? surumluGetir(e) : tazeleyerekGetir(e));
 });
 
 function zamanAsimi(soz, ms) {
@@ -77,13 +85,27 @@ function zamanAsimi(soz, ms) {
 async function sayfaGetir(e) {
     const istek = e.request;
     const kutu = await caches.open(SAYFA);
+    const yol = new URL(istek.url).pathname;
+    const aninda = ANINDA.includes(yol);
+    const eski = await kutu.match(aninda ? yol : istek, { ignoreSearch: true });
+
+    // Yenile'ye basıldıysa istek `no-cache` / `reload` gelir: kopya kullanılmaz
+    if (aninda && eski && istek.cache === 'default' && Date.now() - zamani(eski) < SAYFA_OMUR_MS) {
+        e.waitUntil(sayfaTazele(yol).catch(() => {}));
+        return eski;
+    }
+
     /* `no-cache`: GitHub Pages sayfayı 10 dakika önbellekte tutturuyor.
        Yayından sonra eski sayfa eski sürümlü betikleri istiyordu ve
        değişiklik telefonda 10 dakika görünmüyordu. Artık sayfa her açılışta
        sunucuya soruluyor; değişmediyse 304 döner, yük yok. */
     const ag = fetch(new Request(istek, { cache: 'no-cache' })).then((yanit) => {
         if (yanit && yanit.ok && yanit.type === 'basic') {
-            kutu.put(istek, yanit.clone()).catch(() => {});
+            const kopya = yanit.clone();
+            e.waitUntil((aninda
+                ? kopya.text().then((metin) => sayfaYaz(kutu, yol, metin, kopya)).then(eskileriSil)
+                : kutu.put(istek, kopya)
+            ).catch(() => {}));
         }
         return yanit;
     });
@@ -92,13 +114,129 @@ async function sayfaGetir(e) {
     try {
         return await zamanAsimi(ag, SAYFA_BEKLEME_MS);
     } catch (hata) {
-        const eski = await kutu.match(istek, { ignoreSearch: true });
         if (eski) return eski;
         return ag;
     }
 }
 
-async function surumluGetir(e, adres) {
+// ----------------------------------------------------------------------
+// Ana sayfaların saklanan kopyası
+// ----------------------------------------------------------------------
+
+function zamani(yanit) {
+    return Number(yanit.headers.get(ZAMAN)) || 0;
+}
+
+/** Yarım inmiş sayfa saklanmaz: kopya sonraki geçişte olduğu gibi açılıyor. */
+async function sayfaYaz(kutu, yol, metin, yanit) {
+    if (!/<\/html>\s*$/i.test(metin)) return;
+    await kutu.put(yol, new Response(metin, {
+        status: 200,
+        headers: {
+            'Content-Type': yanit.headers.get('Content-Type') || 'text/html; charset=utf-8',
+            [ZAMAN]: String(Date.now()),
+        },
+    }));
+}
+
+/** Sayfanın istediği sürümlü dosyalar (tam adres). */
+function varliklar(metin, yol) {
+    const kume = new Set();
+    const re = /(?:src|href|content)=["']([^"'<>]+\?v=[0-9a-z]+)["']/gi;
+    let m;
+    while ((m = re.exec(metin))) {
+        const a = new URL(m[1], self.location.origin + yol);
+        if (a.origin === self.location.origin && DOSYA_UZANTILARI.test(a.pathname)) kume.add(a.href);
+    }
+    return kume;
+}
+
+const sureniSayfalar = new Map();
+
+/**
+ * Sayfayı sunucudan sorar. Yeni sürümse önce dosyalarını indirir, sonra
+ * kopyayı değiştirir; dosyalardan biri inmezse eski sayfa olduğu gibi kalır.
+ * @returns {Promise<boolean>} sayfa değiştiyse true
+ */
+function sayfaTazele(yol) {
+    if (sureniSayfalar.has(yol)) return sureniSayfalar.get(yol);
+    const is = (async () => {
+        const yanit = await fetch(yol, { cache: 'no-cache' });
+        if (!yanit.ok || yanit.redirected || yanit.type !== 'basic') return false;
+        const metin = await yanit.text();
+        const kutu = await caches.open(SAYFA);
+        const eski = await kutu.match(yol);
+        const degisti = !eski || (await eski.text()) !== metin;
+
+        const dosya = await caches.open(DOSYA);
+        const eksik = [];
+        for (const u of varliklar(metin, yol)) if (!(await dosya.match(u))) eksik.push(u);
+        for (let i = 0; i < eksik.length; i += 6) {
+            await Promise.all(eksik.slice(i, i + 6).map(async (u) => {
+                const y = await fetch(u);
+                if (!y.ok || y.type !== 'basic') throw new Error('dosya inmedi: ' + u);
+                await dosya.put(u, y);
+            }));
+        }
+        await sayfaYaz(kutu, yol, metin, yanit);
+        if (degisti || eksik.length) await eskileriSil();
+        return !!eski && degisti;
+    })();
+    sureniSayfalar.set(yol, is);
+    const bitti = () => sureniSayfalar.delete(yol);
+    is.then(bitti, bitti);
+    return is;
+}
+
+/**
+ * Sürümü geçmiş dosyaları siler. Saklı bir sayfanın hâlâ istediği sürüme
+ * dokunulmaz; kimsenin istemediklerinden yalnız en yenisi kalır.
+ */
+async function eskileriSil() {
+    const dosya = await caches.open(DOSYA);
+    const grup = new Map();
+    for (const k of await dosya.keys()) {
+        const a = new URL(k.url);
+        if (!a.searchParams.has('v')) continue;
+        if (!grup.has(a.pathname)) grup.set(a.pathname, []);
+        grup.get(a.pathname).push(k);
+    }
+    const cok = [...grup.values()].filter((l) => l.length > 1);
+    if (!cok.length) return;
+
+    const gerekli = new Set();
+    const kutu = await caches.open(SAYFA);
+    for (const k of await kutu.keys()) {
+        const y = await kutu.match(k);
+        if (y) varliklar(await y.text(), new URL(k.url).pathname).forEach((u) => gerekli.add(u));
+    }
+    // cache.keys() ekleme sırasıyla döner: sondaki en yenisi
+    await Promise.all(cok.map((l) => Promise.all(
+        l.slice(0, -1).filter((k) => !gerekli.has(k.url)).map((k) => dosya.delete(k))
+    )));
+}
+
+/* Sayfa oturduktan sonra (js/hizli-gecis.js) öbür ana sayfalar hazırlanır.
+   Sırayla: ekrandaki sayfanın istekleriyle yarışmasın. */
+self.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || d.tur !== 'jb-hazirla') return;
+    e.waitUntil((async () => {
+        if (d.yenilendi && ANINDA.includes(d.yenilendi)) {
+            const degisti = await sayfaTazele(d.yenilendi).catch(() => false);
+            if (degisti && e.source) e.source.postMessage({ tur: 'jb-sayfa-yenilendi', yol: d.yenilendi });
+        }
+        const kutu = await caches.open(SAYFA);
+        for (const yol of (Array.isArray(d.sayfalar) ? d.sayfalar : [])) {
+            if (!ANINDA.includes(yol)) continue;
+            const eski = await kutu.match(yol);
+            if (eski && Date.now() - zamani(eski) < HAZIRLA_ARALIK_MS) continue;
+            await sayfaTazele(yol).catch(() => {});
+        }
+    })());
+});
+
+async function surumluGetir(e) {
     const istek = e.request;
     const kutu = await caches.open(DOSYA);
     const var_ = await kutu.match(istek);
@@ -107,17 +245,7 @@ async function surumluGetir(e, adres) {
     const yanit = await fetch(istek);
     if (yanit && yanit.ok && yanit.type === 'basic') {
         const kopya = yanit.clone();
-        e.waitUntil((async () => {
-            await kutu.put(istek, kopya);
-            // Aynı dosyanın eski sürümleri yer kaplamasın
-            const anahtarlar = await kutu.keys();
-            await Promise.all(anahtarlar.map((k) => {
-                const a = new URL(k.url);
-                return a.pathname === adres.pathname && a.search !== adres.search
-                    ? kutu.delete(k)
-                    : null;
-            }));
-        })().catch(() => {}));
+        e.waitUntil(kutu.put(istek, kopya).then(eskileriSil).catch(() => {}));
     }
     return yanit;
 }

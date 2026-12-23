@@ -570,6 +570,8 @@
     // Veri
     // ==================================================================
 
+    var gomuluYok = false;       // sunucu gömülü order_items sorgusunu tanımadı
+
     async function siparisleriCek() {
         var o = oturum();
         var d = db();
@@ -590,13 +592,37 @@
            panelde kesinlikle yok, çekmenin anlamı da yok. `updated_at`
            eklenti nabzıyla tazeleniyor, yani uzun süren sipariş
            pencerede kalmaya devam ediyor. */
-        var pencere = new Date(Date.now() - ESKIME_MS).toISOString();
-        var siparisSonuc = await d.from('orders')
-            .select('*')
-            .eq('username', o.username)
-            .gte('updated_at', pencere)
-            .order('created_at', { ascending: false })
-            .limit(60);
+        /* Pencerenin başı 10 dakikaya yuvarlanıyor (geriye doğru). Milisaniyeli
+           saat her turda adresi değiştiriyordu; tarayıcı değişen adrese her
+           seferinde ön izin isteği (CORS) atıyor, süre ikiye katlanıyordu. */
+        var pencere = new Date(Math.floor((Date.now() - ESKIME_MS) / 600000) * 600000).toISOString();
+        /* TEK İSTEK
+           Ürünler siparişle aynı yanıtta geliyor (gömülü order_items). Eskiden
+           önce siparişler, sonra ürünleri soruluyordu; sunucu uzak, her gidiş
+           dönüş ekrana gecikme olarak yansıyordu. Gömülü sorgu reddedilirse
+           (ilişki tanınmazsa) eski iki istekli yola dönülür. */
+        var cekimBasi = Date.now();
+        var siparisSonuc = null;
+        if (!gomuluYok) {
+            siparisSonuc = await d.from('orders')
+                .select('*,order_items(*)')
+                .eq('username', o.username)
+                .gte('updated_at', pencere)
+                .order('created_at', { ascending: false })
+                .limit(60);
+            if (siparisSonuc.error && /^PGRST(1|2)\d\d$/.test(String(siparisSonuc.error.code || ''))) {
+                gomuluYok = true;
+                siparisSonuc = null;
+            }
+        }
+        if (!siparisSonuc) {
+            siparisSonuc = await d.from('orders')
+                .select('*')
+                .eq('username', o.username)
+                .gte('updated_at', pencere)
+                .order('created_at', { ascending: false })
+                .limit(60);
+        }
 
         if (siparisSonuc.error) throw new Error(siparisSonuc.error.message || 'Siparişler alınamadı');
         var siparisler = siparisSonuc.data || [];
@@ -605,7 +631,7 @@
         var kimlikler = siparisler.map(function (s) { return s.id; });
         /* Ürün sorgusu bu anda yola çıkıyor. Bu andan SONRA onaylanan bir
            tik, bu yanıtta görünmeyebilir; aşağıda yerel değer korunuyor. */
-        var cekimBasi = Date.now();
+        var satirlar = [];
         /* SIRALAMA ŞART
            PostgREST `order` verilmeyen sorguda satır sırası için hiçbir
            garanti vermiyor; aynı sorgu iki turda farklı sırada dönebiliyor.
@@ -615,15 +641,25 @@
            tazelemede liste kendiliğinden yeniden diziliyordu. */
         /* `*`: `barkodlar` kolonu (sql_files/siparis_urun_barkod.sql) henüz
            yoksa adı geçen kolon listesi bütün çekimi düşürürdü */
-        var satirSonuc = await d.from('order_items')
-            .select('*')
-            .in('order_uuid', kimlikler)
-            .order('sira', { ascending: true });
+        if (siparisler.every(function (s) { return Array.isArray(s.order_items); })) {
+            siparisler.forEach(function (s) {
+                satirlar = satirlar.concat(s.order_items);
+                delete s.order_items;
+            });
+            satirlar.sort(function (a, b) { return Number(a.sira) - Number(b.sira); });
+        } else {
+            cekimBasi = Date.now();
+            var satirSonuc = await d.from('order_items')
+                .select('*')
+                .in('order_uuid', kimlikler)
+                .order('sira', { ascending: true });
 
-        if (satirSonuc.error) throw new Error(satirSonuc.error.message || 'Ürünler alınamadı');
+            if (satirSonuc.error) throw new Error(satirSonuc.error.message || 'Ürünler alınamadı');
+            satirlar = satirSonuc.data || [];
+        }
 
         var harita = new Map();
-        (satirSonuc.data || []).forEach(function (r) {
+        satirlar.forEach(function (r) {
             if (!harita.has(r.order_uuid)) harita.set(r.order_uuid, []);
             harita.get(r.order_uuid).push(r);
         });
@@ -4053,6 +4089,37 @@
         });
     }
 
+    /* SON GÖRÜNÜM
+       Başka sayfaya gidip dönünce liste sunucuyu beklemeden, bırakıldığı
+       hâliyle çiziliyor; güncel liste aynı anda isteniyor ve gelince yerine
+       geçiyor. Yalnız bu sekmede (sessionStorage) ve 5 dakika geçerli; oturum
+       kapanınca silinir. Otomatik Terminal bu bilgisayarda açıksa kullanılmaz:
+       terminal yalnız sunucudan yeni gelmiş listeyle çalışmalı. */
+    var SON_GORUNUM = 'jb_sip_son';
+    var SON_GORUNUM_MS = 5 * 60 * 1000;
+
+    function sonGorunumYaz() {
+        try {
+            var o = oturum();
+            if (!o || !o.username) { sessionStorage.removeItem(SON_GORUNUM); return; }
+            if (durum.yukleniyor || !durum.sonYenileme) return;
+            sessionStorage.setItem(SON_GORUNUM, JSON.stringify({ k: o.username, z: durum.sonYenileme, s: durum.siparisler }));
+        } catch (e) { /* yer yoksa eski kopya yanıltmasın */
+            try { sessionStorage.removeItem(SON_GORUNUM); } catch (e2) { /* yoksay */ }
+        }
+    }
+
+    function sonGorunumKur(kullanici) {
+        try {
+            if (JSON.parse(localStorage.getItem('jb_terminal_oto') || '{}').acik) return;
+            var v = JSON.parse(sessionStorage.getItem(SON_GORUNUM) || 'null');
+            if (!v || v.k !== kullanici || !Array.isArray(v.s) || !(Date.now() - v.z < SON_GORUNUM_MS)) return;
+            durum.siparisler = v.s;
+            durum.sonYenileme = v.z;
+            durum.yukleniyor = false;
+        } catch (e) { /* bozuk kopya: normal açılış */ }
+    }
+
     async function basla() {
         var o = oturum();
         if (!o || !o.username) { bolumGoster('siparisGiris'); return; }
@@ -4096,6 +4163,8 @@
 
         bolumGoster('siparisIcerik');
         baglan();
+        sonGorunumKur(o.username);
+        window.addEventListener('pagehide', sonGorunumYaz);
         ciz();
         tazele(true).then(yoklamayiBaslat);
     }

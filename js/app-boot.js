@@ -77,6 +77,9 @@
         if (!durum.el) return;
 
         asamalariKur(durum.el);
+        /* Sayfalar arası geçiş: perde görünmez (css/app-boot.css), ama aşamalar
+           bitene kadar içeriği yine kapatır; yarım yüklenmiş sayfaya basılmasın */
+        durum.gecis = document.documentElement.classList.contains('jb-gecis');
         durum.bar = durum.el.querySelector('.app-boot__bar');
         durum.status = durum.el.querySelector('.app-boot__status');
         durum.baslangic = Date.now();
@@ -162,6 +165,18 @@
         var gecen = Date.now() - durum.baslangic;
         var bekle = Math.max(0, MIN_GOSTERIM_MS - gecen);
 
+        if (durum.gecis) {
+            /* Bir kare sonra: açılışta sıraya giren son yerleşmeler (üst çubuktaki
+               sayaç gibi) perdenin altında bitsin. Arka sekmede kare gelmez. */
+            var kaldir = function () {
+                if (durum.el && durum.el.parentNode) durum.el.parentNode.removeChild(durum.el);
+                document.documentElement.classList.remove('boot-locked');
+            };
+            requestAnimationFrame(function () { setTimeout(kaldir, 0); });
+            setTimeout(kaldir, 100);
+            return;
+        }
+
         setTimeout(function () {
             var perde = durum.el || el('appBoot');
             if (perde) {
@@ -246,13 +261,5 @@
         document.addEventListener('DOMContentLoaded', init);
     } else {
         init();
-    }
-
-    // Uygulama gibi açılış: sürümlü dosyalar telefonda saklanır (kök dizindeki sw.js)
-    if ('serviceWorker' in navigator &&
-        /(^|\.)jetbarkod\.com\.tr$|^localhost$/.test(location.hostname)) {
-        window.addEventListener('load', function () {
-            navigator.serviceWorker.register('/sw.js').catch(function () {});
-        });
     }
 })(typeof window !== 'undefined' ? window : globalThis);

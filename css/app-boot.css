@@ -198,3 +198,38 @@
         transform: none;
     }
 }
+
+/* ---------- Sayfalar arası geçiş (js/hizli-gecis.js) ----------
+   Marka perdesi yalnız sekmedeki ilk açılışta görünür. Geçişte üst çubuk
+   (z-index 40) hemen görünür, altı yerleşince tek seferde açılır; iskeletten
+   içeriğe zıplama görünmez. 300 ms'den uzun sürerse ince şerit çıkar. */
+
+.jb-gecis .app-boot {
+    z-index: 30;
+    transition: none;
+}
+
+.jb-gecis .app-boot__inner { display: none; }
+
+.jb-gecis .app-boot::before {
+    content: '';
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 64px);
+    left: 0;
+    width: 40%;
+    height: 3px;
+    border-radius: 999px;
+    background: #2563eb;
+    opacity: 0;
+    animation: jb-gecis-serit 900ms cubic-bezier(0.4, 0, 0.2, 1) 300ms infinite;
+}
+
+@keyframes jb-gecis-serit {
+    from { opacity: 1; transform: translateX(-100%); }
+    to { opacity: 1; transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jb-gecis .app-boot::before { width: 100%; animation: jb-gecis-belir 1ms linear 300ms forwards; }
+    @keyframes jb-gecis-belir { to { opacity: 0.6; } }
+}

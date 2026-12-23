@@ -82,6 +82,37 @@ function kaynakBul() {
     return adaylar[0].p;
 }
 
+/**
+ * Sayfaların yüklediği katalog betiği. Veri products.json ile birebir aynı,
+ * dosya üçte bir küçük: her üründe tekrarlanan alanlar (ada eşit açıklama,
+ * boş fiyat ve stok, "-" raf) yazılmaz, yüklenince geri konur. JSON.parse,
+ * tarayıcıda aynı veriyi nesne yazımından belirgin hızlı okur; bu dosya her
+ * sayfa açılışında okunuyor.
+ */
+function katalogBetigi(tam) {
+    const kisa = { ...tam, products: tam.products.map((p) => {
+        const u = { ...p };
+        if ('description' in u && u.description === u.name) delete u.description;
+        if (u.price === null) delete u.price;
+        if (u.stock === null) delete u.stock;
+        if (u.shelf === '-') delete u.shelf;
+        return u;
+    }) };
+    const metin = JSON.stringify(kisa)
+        .replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+    const betik = '/* araclar/veri-guncelle.js üretir; elle düzenleme. */\n' +
+        "const PRODUCTS_DATA = JSON.parse('" + metin + "');\n" +
+        'PRODUCTS_DATA.products.forEach(function (p) {\n' +
+        '    if (p.description === undefined) p.description = p.name;\n' +
+        '    if (p.shelf === undefined) p.shelf = "-";\n' +
+        '    if (p.price === undefined) p.price = null;\n' +
+        '    if (p.stock === undefined) p.stock = null;\n' +
+        '});\n';
+    const geri = new Function(betik + 'return PRODUCTS_DATA;')();
+    require('assert').deepStrictEqual(geri, tam, 'Katalog betiği products.json ile aynı değil');
+    return betik;
+}
+
 /** YYYYMMDD */
 function bugun() {
     const d = new Date();
@@ -150,7 +181,7 @@ if (mevcutSayi && yeniSayi < mevcutSayi / 2 && !ZORLA) {
 }
 
 const jsonMetin = JSON.stringify(veri, null, 2);
-const tempMetin = `const PRODUCTS_DATA = ${jsonMetin};`;
+const tempMetin = katalogBetigi(veri);
 
 console.log(`📦 Kaynak: ${kaynak}`);
 console.log(`📊 Ürün: ${yeniSayi}${mevcutSayi ? ` (mevcut ${mevcutSayi})` : ''}`);

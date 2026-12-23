@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+    <link rel="preconnect" href="https://api.flowcobalt.com" crossorigin>
+    <script src="../js/hizli-gecis.js?v=20261224a"></script>
     <script src="../js/jb-diyalog.js?v=20260901b"></script>
     <script src="../js/console-quiet.js?v=20260828i"></script>
     <meta charset="UTF-8" />
@@ -24,7 +26,7 @@
     <link rel="stylesheet" href="../css/settings-panel.css?v=20260831a" />
     <link rel="stylesheet" href="../css/barcode-inspector.css?v=20260828i" />
     <link rel="stylesheet" href="../css/eklenti-rehberi.css?v=20260829a" />
-    <link rel="stylesheet" href="../css/app-boot.css?v=20260828i" />
+    <link rel="stylesheet" href="../css/app-boot.css?v=20261224a" />
     <link rel="stylesheet" href="../css/tw-app.css?v=20260828i" />
     <script src="../js/vendor/JsBarcode.all.min.js?v=20260828i"></script>
     <script src="../js/auth-token.js?v=20261007a"></script>
@@ -32,7 +34,7 @@
     <script src="../js/jb-db.js?v=20261014a"></script>
     <!-- QR Code Library - Using QRCode.js (more reliable) -->
     <script src="../js/vendor/qrcode.min.js?v=20260828i"></script>
-    <script src="../veri/temp_products.js?v=20261217a"></script>
+    <script src="../veri/temp_products.js?v=20261224a"></script>
     <script src="../js/getir-cdn-paste.js?v=20261221a"></script>
     <script src="../js/barcode-inspector.js?v=20260828i"></script>
     <script src="../js/asistan-koprusu.js?v=20261206a"></script>
@@ -40,7 +42,7 @@
     <script src="../js/guest-access-config.js?v=20260828i"></script>
     <script src="../js/auth.js?v=20260919a"></script>
     <script src="../js/skeleton-ui.js?v=20260828i"></script>
-    <script src="../js/app-boot.js?v=20261013a"></script>
+    <script src="../js/app-boot.js?v=20261224a"></script>
     <script src="../js/guest-access.js?v=20260831a"></script>
     <script src="../js/image-lightbox.js?v=20260828i"></script>
     <script src="../js/urun-foto.js?v=20261205b" defer></script>
@@ -11014,7 +11016,7 @@
                 
                 // Update temp_products.js
                 const jsContent = `const PRODUCTS_DATA = ${JSON.stringify(data)};`;
-                await fetch('../veri/temp_products.js?v=20261217a', {
+                await fetch('../veri/temp_products.js?v=20261224a', {
                     method: 'PUT',
                     body: jsContent,
                     headers: { 'Content-Type': 'application/javascript' }

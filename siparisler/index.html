@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+    <link rel="preconnect" href="https://api.flowcobalt.com" crossorigin>
+    <script src="../js/hizli-gecis.js?v=20261224a"></script>
     <script src="../js/jb-diyalog.js?v=20260901b"></script>
     <script src="../js/console-quiet.js?v=20260828i"></script>
     <meta charset="UTF-8" />
@@ -35,11 +37,10 @@
     <!-- Barkodlar katalogdan çözülüyor: sipariş detayında ürün kimliği gelmiyor,
          ad ve görsel geliyor. Eşleştirici ikisine birlikte bakıyor; bağlayamadığı
          satırı Asistan raf etiketinden arıyor (katalog dışı ürün yeşil görünür). -->
-    <script src="../veri/gorsel-gecmisi.js?v=20261217a"></script>
+    <script src="../veri/gorsel-gecmisi.js?v=20261224a"></script>
     <script src="../js/getir-urun-eslestir.js?v=20261223a"></script>
     <script src="../js/getir-cdn-paste.js?v=20261221a"></script>
     <script src="../js/getir-urun-cozucu.js?v=20261223b"></script>
-    <script src="../veri/temp_products.js?v=20261217a"></script>
 </head>
 <body class="min-h-screen sip-kok">
     <header class="sip-ust">
@@ -398,12 +399,14 @@
     <div class="sip-sr" id="sipDuyuru" role="status" aria-live="polite"></div>
     <div class="sip-bildirim" id="siparisBildirim" role="status" aria-live="polite"><svg viewBox="0 0 20 20"><path d="m4 10 4 4 8-9"/></svg><span></span></div>
 
+    <!-- Katalog en büyük dosya: sayfa iskeleti çizildikten sonra, onu kullanan betiklerden önce -->
+    <script src="../veri/temp_products.js?v=20261224a"></script>
     <script src="../js/urun-foto.js?v=20261205b"></script>
     <script src="../js/urun-hareketi.js?v=20261102b"></script>
     <script src="../js/urun-stok.js?v=20261203a"></script>
     <script src="../js/barkod-svg.js?v=20261030a"></script>
     <script src="../js/siparis-sirala.js?v=20260908a"></script>
-    <script src="../js/siparisler.js?v=20261224a"></script>
+    <script src="../js/siparisler.js?v=20261224b"></script>
     <script src="../js/banko.js?v=20261219a"></script>
     <script src="../js/terminal-oto.js?v=20261223j"></script>
     <script>
