@@ -51,8 +51,8 @@
 
     /** Wi-Fi ile bağlıyken kablo neden kullanılmıyor */
     function kabloNotu(d) {
-        if (d.kablo === 'unauthorized') return 'Kablo takılı ama terminal bu bilgisayara izin vermedi. Terminalin ekranındaki soruda "her zaman izin ver"i işaretleyip Tamam\'a bas.';
-        if (d.kablo) return 'Kablo takılı ama bağlantı kurulamadı. Kabloyu çıkarıp yeniden tak.';
+        if (d.kablo === 'unauthorized') return 'Kablo şu an yalnız şarj ediyor, okutma Wi-Fi ile sürüyor; bu bir sorun değil. Kabloyla da bağlansın istersen kabloyu çıkarıp tak, terminalde soru çıkarsa "her zaman izin ver"i işaretle.';
+        if (d.kablo) return 'Kablo bağlantısı kurulamadı, okutma Wi-Fi ile sürüyor. Kabloyla bağlansın istersen kabloyu çıkarıp yeniden tak.';
         if (d.cihaz.usbGuc) return 'Kablo şu an yalnız şarj ediyor, bilgisayar terminali kablodan göremiyor. Terminalde bildirimlerden USB\'ye dokunup Dosya Aktarımı\'nı seç; olmazsa kabloyu çıkarıp yeniden tak ya da başka kablo dene. Wi-Fi ile çalışmaya devam eder.';
         return '';
     }

@@ -138,7 +138,9 @@ Siparişi Gördüm'e tek dokunuş: ekran 15 sn hiç değişmezse uygulama yenide
 bankosuz sipariş önce terminaldeki kısa koddan (`order_id` son 4 hane), yoksa terminalde görünen ürün sayısından tanınır (`ekrandakiSiparis`;
 "ilk sipariş" / "sorun yaşadı" yazıları ekranı sıkıştırınca ürünlerin yalnız bir kısmı görünür, eşitlikte karar verilmez); banko kabulü kodun ekrana gelmesi ya da ekranın değişmesiyle.
 Son ürünle terminal kendisi kapatırsa bitiş sayılır. Hız: ekran okuması (uiautomator) ~2,5 sn, her yayın ~1,4 sn (Android 7). Ürünler 8'e kadar gruplar halinde 0,5 sn arayla gider (`urunSn`, `GRUP_ADET`), grup sonunda tek ekran okunur;
-doğrulama terminalin "Kasalanan (n)" sayacıyla (`sayac`), eksik kalan yalnız satırından kesin bulunursa bir kez daha okutulur (`eksikBul`), yoksa durur. Bir üründen 5 ve üstü tek başına. Ana ekran kontrolü hata sözcüğünden önce gelir. Depocu durumu (Müsait/Meşgul/Mola) asla değiştirilmez, yalnız gösterilir.
+sonda terminalin "Okutulacak (n)" listesiyle uzlaşılır: listede kalan ürün yeniden, sonra sıradaki barkoduyla okutulur; hiçbiri geçmezse sipariş durmaz, ürün tartılı gibi sona kalır.
+Bilgi penceresi (Tamam) kendiliğinden kapatılır; soru soran, eksik/iptal geçen pencereye dokunulmaz, sipariş ekranı dönünce sürer. "Eksik Ürün Bildir" (T7109, x 248-472) Gördüm ile aynı yerde: asla basılmaz, geniş düğmeye sol ucundan dokunulur (`hedefNokta`).
+Bir üründen 5 ve üstü tek başına. Ana ekran kontrolü hata sözcüğünden önce gelir. Depocu durumu (Müsait/Meşgul/Mola) asla değiştirilmez, yalnız gösterilir.
 Tanı: son 16 ekran, eylemler, sayfa ve köprü kaydı hesaba yazılır (`asistan_ayar.terminalTani`); sorun olunca oradan okunur, depoya yazılmaz.
 Köprü kablo takılıysa kabloyu seçer, `/kayitlar` bugünkü kaydı verir. 1.3.0: barkod yayınları üst üste binebilir, `/durum` kablonun neden kullanılmadığını söyler (`kablo`, `usbGuc`).
 Sayfanın en üstünde ana anahtar: kapalıyken köprü, cihaz ve ayar kartları gizli, köprüye sorulmaz; kapatınca terminale giden her eylem

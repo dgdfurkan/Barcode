@@ -28,9 +28,15 @@
  *
  * HIZ
  * Terminalin ekranını okumak yaklaşık 2,5 sn sürüyor. Bu yüzden her üründen
- * sonra değil, peş peşe okutulan her gruptan sonra bir kez okunur. Doğrulama
- * terminalin kendi sayacıyla: "Kasalanan" okutulan kadar artmadıysa eksik
- * kalan ürün ekrandaki satırından bulunur, yalnız o bir kez daha okutulur.
+ * sonra değil, peş peşe okutulan her gruptan sonra bir kez okunur. Bütün
+ * gruplar gidince terminalin Okutulacak listesine bakılır: listede kalan ürün
+ * geçmemiştir. Yalnız o yeniden okutulur, olmazsa sıradaki barkodu denenir.
+ * Hiçbir barkodu geçmeyen ürün siparişi durdurmaz, tartılı gibi sona kalır.
+ *
+ * EKSİK ÜRÜN BİLDİR
+ * Terminalde bu düğme ekranın ortasında, Siparişi Gördüm'ün olduğu yükseklikte
+ * çıkıyor. Ona hiçbir koşulda basılmaz; geniş düğmelere ortasından değil sol
+ * ucundan dokunulur, ekran o anda değişse bile altına denk gelmez.
  *
  * SÜRELER
  * "Siparişi Gördüm" bekleme ve ürünler arası okutma aralığı ayardan,
@@ -246,8 +252,18 @@
             if (a < alan) { alan = a; en = k; }
         });
         var h = en || o;
-        return { x: Math.round((h.s[0] + h.s[2]) / 2), y: Math.round((h.s[1] + h.s[3]) / 2) };
+        var g = h.s[2] - h.s[0];
+        var n = {
+            x: Math.round(en && g >= 360 ? h.s[0] + g * 0.1 : (h.s[0] + h.s[2]) / 2),
+            y: Math.round((h.s[1] + h.s[3]) / 2)
+        };
+        if (eksikDugmesi(o) || ogeler(e).some(function (k) {
+            return eksikDugmesi(k) && n.x >= k.s[0] && n.x <= k.s[2] && n.y >= k.s[1] && n.y <= k.s[3];
+        })) return null;
+        return n;
     }
+
+    function eksikDugmesi(o) { return /^T7109_/.test(o.d || '') || /eksik urun|urun(u)? bildir/.test(sade(o.t)); }
 
     function sinifla(e) {
         if (!e) return { tur: 'kopru' };
@@ -500,6 +516,7 @@
 
     async function dokunOge(e, o, neden) {
         var n = hedefNokta(e, o);
+        if (!n) { kayitEkle('Dokunulmadı: "' + neden + '" Eksik Ürün Bildir\'in üstüne geliyor', 'uyari'); return null; }
         taniOlay({ o: 'dokun', n: neden, x: n.x, y: n.y });
         return eylem('/dokun', { x: n.x, y: n.y, neden: neden }, 15000);
     }
@@ -606,7 +623,7 @@
             var guvenli = b && b.barkodlar && b.barkodlar.length &&
                 (b.kesinlik === 'kesin' || b.kesinlik === 'guvenli');
             if (!guvenli) { elle.push({ ad: ad, n: n, tartili: false }); return; }
-            oto.push({ sira: u.sira, ad: ad, n: n, kod: String(b.barkodlar[0]), adlar: [ad, u.tamAd, u.ad].filter(Boolean).map(sade) });
+            oto.push({ sira: u.sira, ad: ad, n: n, kod: String(b.barkodlar[0]), kodlar: b.barkodlar.slice(0, 5).map(String), adlar: [ad, u.tamAd, u.ad].filter(Boolean).map(sade) });
         });
         return { oto: oto, elle: elle };
     }
@@ -743,21 +760,38 @@
         return l;
     }
 
-    /* Terminale geçmeyen okutmalar: gruptaki ürünlerden hâlâ Okutulacak'ta
-       duranlar. Kalan adetlerin toplamı eksik sayısını tam tutmuyorsa (liste
-       ekrana sığmamış olabilir) tahmin edilmez, null döner. */
-    function eksikBul(e, liste, eksik) {
-        var l = [], toplam = 0, bakilan = {};
-        var satirlar = kalanSatirlar(e);
-        liste.forEach(function (x) {
-            if (bakilan[x.sira]) return;
-            bakilan[x.sira] = 1;
-            var r = satirlar.filter(function (k) { return x.adlar.indexOf(k.ad) !== -1; });
-            if (r.length !== 1) return;
-            toplam += r[0].n;
-            for (var i = 0; i < r[0].n; i++) l.push(x);
+    /* Terminaldeki satır hangi ürün: önce ad birebir, olmazsa sözcüklerin
+       çoğu tutan tek ürün */
+    function satirUrunu(oto, ad) {
+        var tam = oto.filter(function (x) { return x.adlar.indexOf(ad) !== -1; });
+        if (tam.length) return tam.length === 1 ? tam[0] : null;
+        var k = kelimeler(ad);
+        if (!k.length) return null;
+        var yakin = oto.filter(function (x) {
+            return x.adlar.some(function (a) {
+                var y = kelimeler(a);
+                var ortak = k.filter(function (w) { return y.indexOf(w) !== -1; }).length;
+                return ortak && ortak / Math.max(k.length, y.length) >= 0.75;
+            });
         });
-        return toplam === eksik ? l : null;
+        return yakin.length === 1 ? yakin[0] : null;
+    }
+
+    /* Bilgi penceresi (barkod tanınmadı gibi) kapatılır. Soru soran ya da
+       eksik, iptal, çıkış geçen pencereye dokunulmaz: false döner. */
+    async function uyariKapat(once, e) {
+        var eski = {};
+        metinler(once).forEach(function (m) { eski[m] = 1; });
+        var yeni = ogeler(e).filter(function (o) { var m = sade(o.t); return m && !eski[m]; });
+        var soru = yeni.some(function (o) {
+            var m = sade(o.t);
+            return /^(evet|hayir|vazgec|iptal|iptal et|geri|geri don|onayla|gonder|bildir|devam|devam et)$/.test(m) ||
+                /eksik|iptal|cikis|guncelle|emin misin|onayl/.test(m);
+        });
+        var d = yeni.filter(function (o) { return o.e && RE_KAPAT_DUGME.test(sade(o.t)); });
+        if (soru || d.length !== 1) return false;
+        var r = await dokunOge(e, d[0], 'Uyarı: ' + String(d[0].t).trim());
+        return !!(r && r.tamam);
     }
 
     async function siparisIsle() {
@@ -857,116 +891,205 @@
 
         var isaretle = function (y, n) {
             var dq = defter();
-            if (dq[sip.id]) { dq[sip.id].okunan[y.sira] = n || (dq[sip.id].okunan[y.sira] || 0) + 1; defterYaz(dq); }
+            if (dq[sip.id]) { dq[sip.id].okunan[y.sira] = (dq[sip.id].okunan[y.sira] || 0) + n; defterYaz(dq); }
         };
         var okunan0 = (defter()[sip.id] || { okunan: {} }).okunan;
         plan.oto.forEach(function (y) { yapilan += Math.min(y.n, okunan0[y.sira] || 0); });
         var aralik = ayar().urunSn * 1000;
         var gruplar = grupla(plan.oto, okunan0, aralik < 2000);
+        var sayacVar = !!sayac(B.sonEkran);
+        var hepsiGitti = false;     // bütün otomatik ürünler en az bir kez okutuldu
 
-        var hatali = null;
-        var gonder = function (y) {
-            return okutGonder(y.kod, y.ad).then(function (r) { if (!r || !r.tamam) hatali = hatali || y; });
+        /* Barkodlar art arda gider. Her yayın cihazda 1 sn'yi geçiyor, en çok
+           üçü aynı anda yolda. Gönderilemeyen varsa false. */
+        var gonder = async function (liste, not) {
+            var isler = [], tq = 0;
+            for (var q = 0; q < liste.length; q++) {
+                if (isler.length >= 3) await isler[isler.length - 3];
+                if (tq) await bekle((liste[q].x === liste[q - 1].x ? Math.min(aralik, 500) : aralik) + B.ekAralik - (Date.now() - tq));
+                if (B.duraklat || !ayar().acik) break;
+                tq = Date.now();
+                isler.push(okutGonder(liste[q].kod, liste[q].x.ad));
+                if (!not) { isaretle(liste[q].x, 1); yapilan++; }
+                durumAyarla('okutuluyor', not || ilerleme(), 'Banko ' + no + ' · ' + kisalt(liste[q].x.ad, 40));
+            }
+            return (await Promise.all(isler)).every(function (r) { return r && r.tamam; });
         };
 
-        for (var j = 0; j < gruplar.length; j++) {
-            var x = gruplar[j].cok;
-            var sonGrup = j === gruplar.length - 1;
-            if (await kesildiMi(sip.id)) return;
-            var t = Date.now();
-
-            if (!x) {
-                var liste = gruplar[j].liste, oncesi = B.sonEkran;
-                var ilkSayac = sayac(oncesi);
-                var hedef = (ilkSayac ? ilkSayac.kasa : yapilan) + liste.length;
-                var isler = [], tq = 0;
-                hatali = null;
-                for (var q = 0; q < liste.length; q++) {
-                    // Her okutma cihazda 1 sn'yi geçiyor: en çok üçü aynı anda yolda
-                    if (isler.length >= 3) await isler[isler.length - 3];
-                    if (tq) await bekle((liste[q] === liste[q - 1] ? Math.min(aralik, 500) : aralik) + B.ekAralik - (Date.now() - tq));
-                    if (B.duraklat || !ayar().acik) break;
-                    tq = Date.now();
-                    isler.push(gonder(liste[q]));
-                    isaretle(liste[q]);
-                    yapilan++;
-                    durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · ' + kisalt(liste[q].ad, 40));
+        /* Okutmadan sonra ekran. Sipariş bittiyse ya da durulduysa null döner
+           (gereği burada yapılır). hata: terminal bir barkodu geri çevirdi. */
+        var bak = async function (once, sure) {
+            var hata = false, bekleniyor = 0, kapatma = 0;
+            for (;;) {
+                if (await kesildiMi(sip.id)) return null;
+                var e = await ekranSaglam(sure), s = sinifla(e);
+                sure = 200;
+                if (s.tur === 'iptal') { await iptalToparla(e); return null; }
+                if (s.tur === 'giris') { beklet('Terminalde oturum düştü'); return null; }
+                if (s.tur === 'kopru' || s.tur === 'cihaz') { beklet('Okutma yarıda kaldı; siparişi elle tamamla'); return null; }
+                if (s.tur === 'disari') { beklet('Getir Terminal önden çıktı'); return null; }
+                // Son ürünle terminal siparişi kendisi kapatır: ana ekran bitiştir
+                if (s.tur === 'ana' || s.tur === 'siparis') {
+                    if (hepsiGitti) bitir(sip, no); else beklet('Terminal siparişten çıktı');
+                    return null;
                 }
-                await Promise.all(isler);
-                if (await kesildiMi(sip.id)) return;
-                if (hatali && !ilkSayac) return beklet('Barkod gönderilemedi: ' + kisalt(hatali.ad, 40));
-
-                var onceki = null, tekrar = false;
-                for (var w = 0; ; w++) {
-                    var e6 = await ekranSaglam(w ? 500 : 150);
-                    var s6 = sinifla(e6);
-                    if (s6.tur === 'iptal') return iptalToparla(e6);
-                    if (s6.tur === 'giris' || s6.tur === 'kopru' || s6.tur === 'cihaz') return beklet('Okutma yarıda kaldı; siparişi elle tamamla');
-                    if (s6.tur === 'disari') return beklet('Getir Terminal önden çıktı');
-                    // Son ürünle terminal siparişi kendisi kapatır: ana ekran bitiştir
-                    if (s6.tur === 'ana' || s6.tur === 'siparis') {
-                        if (sonGrup && !plan.elle.length) return bitir(sip, no);
-                        return beklet('Terminal siparişten çıktı; ' + kisalt(liste[0].ad, 30) + ' sırasında');
-                    }
-                    if (s6.tur === 'bes') return beklet('Terminal 5\'ten fazla onayı istedi; adede bak');
-                    var yeni6 = yeniMetin(oncesi, e6);
-                    if (RE_HATA.test(sade(yeni6)) || yeniUyari(oncesi, e6)) return beklet('Terminal kabul etmedi: ' + kisalt(uyariMetni(yeni6), 60));
-                    var sy = sayac(e6);
-                    if (!sy || sy.kasa >= hedef) break;
-
-                    // Sayaç geride: iki okumada da aynıysa gerçekten geçmemiştir
-                    if (await kesildiMi(sip.id)) return;
-                    if (sy.kasa !== onceki) { onceki = sy.kasa; if (w < 8) continue; }
-                    var eksik = hedef - sy.kasa;
-                    var gecmeyen = tekrar ? null : eksikBul(e6, liste, eksik);
-                    if (!gecmeyen) return beklet(eksik + ' okutma terminale geçmedi; kalanı elle okut');
-                    tekrar = true; onceki = null;
-                    B.ekAralik = Math.min(1000, B.ekAralik + 250);
-                    kayitEkle(eksik + ' okutma geçmedi, yeniden okutuluyor: ' + gecmeyen.map(function (y) { return kisalt(y.ad, 24); }).join(', '), 'uyari');
-                    taniOlay({ o: 'eksik', n: eksik + '/' + liste.length + ' aralik ' + (aralik + B.ekAralik) });
-                    for (var g2 = 0; g2 < gecmeyen.length; g2++) {
-                        if (!ayar().acik) return;
-                        await okutGonder(gecmeyen[g2].kod, gecmeyen[g2].ad + ' (yeniden)');
-                        await bekle(500);
-                    }
+                if (s.tur === 'bes') return { e: e, s: s, bes: true, hata: hata };
+                var yeni = yeniMetin(once, e), pencere = yeniUyari(once, e);
+                if (pencere || RE_HATA.test(sade(yeni))) {
+                    hata = true;
+                    kayitEkle('Terminal uyarısı: ' + kisalt(uyariMetni(yeni), 80), 'uyari');
+                    if (pencere && kapatma++ < 4 && await uyariKapat(once, e)) continue;
                 }
-            } else {
-                /* 5 ve üstü: ilki okutulur, terminal "5'ten fazla" sorarsa Evet */
-                var bas = Math.min(x.n, okunan0[x.sira] || 0);
-                for (var k = bas; k < x.n; k++) {
-                    if (k > bas) { if (await kesildiMi(sip.id)) return; t = Date.now(); }
-                    var oncesi5 = B.sonEkran;
-                    var ok = await okutGonder(x.kod, x.ad);
-                    if (!ok || !ok.tamam) return beklet('Barkod gönderilemedi: ' + kisalt(x.ad, 40));
-                    isaretle(x, k + 1);
-                    yapilan++;
-                    durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · ' + kisalt(x.ad, 40));
-
-                    var e2 = await ekranSaglam(150);
-                    var s2 = sinifla(e2);
-                    if (s2.tur === 'iptal') return iptalToparla(e2);
-                    if (s2.tur === 'giris' || s2.tur === 'kopru' || s2.tur === 'cihaz') return beklet('Okutma yarıda kaldı; siparişi elle tamamla');
-                    if (s2.tur === 'bes') {
-                        await dokunOge(e2, s2.hedef, '5\'ten fazla: Evet');
-                        var e3 = await ekranSaglam(300);
-                        if (sinifla(e3).tur === 'bes') return beklet('5\'ten fazla onayı geçmedi');
-                        kayitEkle(x.ad + ': 5\'ten fazla onaylandı (' + x.n + ' adet)');
-                        yapilan += x.n - (k + 1);
-                        isaretle(x, x.n);
-                        durumAyarla('okutuluyor', ilerleme(), 'Banko ' + no + ' · ' + kisalt(x.ad, 40));
-                        break;
-                    }
-                    if (s2.tur === 'ana' || s2.tur === 'siparis') {
-                        if (sonGrup && k === x.n - 1 && !plan.elle.length) return bitir(sip, no);
-                        return beklet('Terminal siparişten çıktı; ' + kisalt(x.ad, 30) + ' sırasında');
-                    }
-                    var yeni2 = yeniMetin(oncesi5, e2);
-                    if (RE_HATA.test(sade(yeni2)) || yeniUyari(oncesi5, e2)) return beklet('Terminal kabul etmedi: ' + kisalt(x.ad, 30) + ' (' + kisalt(uyariMetni(yeni2), 40) + ')');
-                    if (k + 1 < x.n) await bekle(aralik - (Date.now() - t));
+                if (sayac(e)) { sayacVar = true; return { e: e, s: s, hata: hata }; }
+                if (!sayacVar && !pencere) return { e: e, s: s, hata: hata };
+                /* Sipariş ekranı önde değil (biri Eksik Ürün'e dokunmuş
+                   olabilir): dokunulmaz, okutulmaz; ekran dönünce sürer */
+                if (!bekleniyor) {
+                    bekleniyor = Date.now();
+                    ses('uyari');
+                    kayitEkle('Terminalde başka ekran açıldı: ' + kisalt(metinler(e).slice(0, 8).join(' | '), 120), 'uyari');
                 }
+                if (Date.now() - bekleniyor > 180000) { beklet('Terminalde başka ekran açık kaldı'); return null; }
+                durumAyarla('bekliyor', 'Terminalde başka ekran açık', 'Sipariş ekranına dön, kendiliğinden sürer');
+                sure = 1000;
             }
-            if (!sonGrup) await bekle(aralik - (Date.now() - t));
+        };
+
+        /* "5'ten fazla ürün aldım" sorusu: yalnız siparişte 5 ve üstü istenen üründe */
+        var besOnay = async function (r, x, once) {
+            if (!x || x.n <= SERI_ADET) { beklet('Terminal 5\'ten fazla onayı istedi; adede bak'); return null; }
+            await dokunOge(r.e, r.s.hedef, '5\'ten fazla: Evet');
+            kayitEkle(x.ad + ': 5\'ten fazla onaylandı (' + x.n + ' adet)');
+            var r2 = await bak(once, 300);
+            if (r2 && r2.bes) { beklet('5\'ten fazla onayı geçmedi'); return null; }
+            return r2;
+        };
+
+        /* Bir üründen 5 ve üstü: terminal "5'ten fazla" sorarsa Evet, adedi
+           kendisi tamamlar. false: sipariş bitti ya da duruldu */
+        var cokOkut = async function (x, kod, adet, not) {
+            for (var k = 0; k < adet; k++) {
+                var once = B.sonEkran, t = Date.now();
+                await gonder([{ x: x, kod: kod }], not);
+                var r = await bak(once, 150);
+                if (!r) return null;
+                if (r.bes) {
+                    if (!not) { yapilan += adet - (k + 1); isaretle(x, adet - (k + 1)); }
+                    return besOnay(r, x, once);
+                }
+                if (r.hata) return r;
+                if (k + 1 < adet) await bekle(aralik - (Date.now() - t));
+            }
+            return r;
+        };
+
+        var son = { e: B.sonEkran, hata: false }, uyarili = [];
+        hepsiGitti = !gruplar.length;
+        for (var j = 0; j < gruplar.length; j++) {
+            if (await kesildiMi(sip.id)) return;
+            var t = Date.now(), once2 = B.sonEkran, cok = gruplar[j].cok;
+            if (j === gruplar.length - 1 && !cok) hepsiGitti = true;
+            if (cok) {
+                if (j === gruplar.length - 1) hepsiGitti = true;
+                son = await cokOkut(cok, cok.kod, cok.n - (okunan0[cok.sira] || 0), '');
+            } else {
+                var gitti = await gonder(gruplar[j].liste.map(function (y) { return { x: y, kod: y.kod }; }), '');
+                if (!gitti && !sayacVar && !B.duraklat && ayar().acik) return beklet('Barkod gönderilemedi: ' + kisalt(gruplar[j].liste[0].ad, 40));
+                son = await bak(once2, 150);
+                if (son && son.bes) son = await besOnay(son, null, once2);
+            }
+            if (!son) return;
+            if (son.hata) uyarili.push(cok ? [cok] : gruplar[j].liste);
+            if (j < gruplar.length - 1) await bekle(aralik - (Date.now() - t));
         }
+
+        /* Uzlaşma: terminalin Okutulacak listesinde hâlâ duran ürün geçmemiştir.
+           Önce aynı barkod (yalnızca kaçmış olabilir), sonra sıradaki barkodları.
+           Uyarı çıkan grupta suçlu, gönderilenlerden hâlâ duran ilk üründür
+           (sonrakiler pencere açıkken düştü): o ayrılır, sıradaki barkoduyla
+           tek başına ve en son denenir; diğerleri yine topluca gider.
+           Sayaç iki okumada aynı kalmadan yeniden okutulmaz: gecikmiş bir kabul
+           fazla okutmaya dönmesin. */
+        var sonKalan = null, yavasladi = false;
+        for (var tur = 0; tur < 60; tur++) {
+            var sy = sayac(son.e);
+            if (!sy || sy.kalan <= 0) break;
+            var satirlar = kalanSatirlar(son.e);
+            var gorunen = satirlar.reduce(function (n, k) { return n + k.n; }, 0);
+            var kalanlar = [];
+            satirlar.forEach(function (k) {
+                var x = satirUrunu(plan.oto, k.ad);
+                if (x && !x.birakildi) kalanlar.push({ x: x, n: gorunen === sy.kalan ? k.n : 1, satir: k.n });
+            });
+            if (!kalanlar.length) break;
+            if (sy.kalan !== sonKalan) {
+                sonKalan = sy.kalan;
+                son = await bak(son.e, 300);
+                if (!son) return;
+                continue;
+            }
+
+            // Önceki denemesi sonuçsuz kalan ürün sıradaki barkoda geçer
+            var kalanVar = false;
+            kalanlar.forEach(function (k) {
+                k.x.sira2 = k.x.sira2 || 0;
+                k.x.dizi = k.x.dizi || (k.x.kodlar.length > 1 ? k.x.kodlar : [k.x.kod, k.x.kod]);
+            });
+            uyarili.forEach(function (l) {
+                var x = l.find(function (y) { return kalanlar.some(function (k) { return k.x === y; }); });
+                if (!x || x.supheli) return;
+                x.supheli = true;
+                x.denendi = null;
+                if (x.kodlar.length > 1) x.sira2 = Math.max(1, x.sira2);
+            });
+            var uyariVardi = uyarili.length > 0;
+            uyarili = [];
+            kalanlar.forEach(function (k) {
+                var x = k.x;
+                var d = x.denendi;
+                if (d && k.satir >= d.satir && (gorunen === sy.kalan || sy.kalan >= d.kalan)) x.sira2++;
+                x.denendi = null;
+                if (x.sira2 >= x.dizi.length) x.birakildi = true; else kalanVar = true;
+            });
+            if (!kalanVar) break;
+            kalanlar = kalanlar.filter(function (k) { return !k.x.birakildi; });
+            if (!uyariVardi && !yavasladi && !kalanlar[0].x.supheli) { yavasladi = true; B.ekAralik = Math.min(1000, B.ekAralik + 250); }
+
+            var secilen = [], adet = 0;
+            var temiz = kalanlar.filter(function (k) { return !k.x.supheli; });
+            (temiz.length ? temiz : kalanlar.slice(0, 1)).forEach(function (k) {
+                if (secilen.length && (k.n > SERI_ADET || secilen[0].n > SERI_ADET || adet + k.n > GRUP_ADET)) return;
+                secilen.push(k); adet += k.n;
+            });
+            var not = 'Yeniden okutuluyor · ' + sy.kalan + ' kaldı';
+            secilen.forEach(function (k) {
+                k.x.denendi = { satir: k.satir, kalan: sy.kalan };
+                kayitEkle('Geçmedi, yeniden: ' + kisalt(k.x.ad, 40) + (k.x.dizi[k.x.sira2] !== k.x.kod ? ' (' + (k.x.sira2 + 1) + '. barkod)' : ''), 'uyari');
+            });
+            taniOlay({ o: 'yeniden', n: secilen.length + '/' + sy.kalan + ' supheli:' + (temiz.length ? 0 : 1) + ' aralik:' + (aralik + B.ekAralik) });
+            var once3 = son.e;
+            if (secilen[0].n > SERI_ADET) {
+                son = await cokOkut(secilen[0].x, secilen[0].x.dizi[secilen[0].x.sira2], secilen[0].n, not);
+            } else {
+                var l3 = [];
+                secilen.forEach(function (k) { for (var i3 = 0; i3 < k.n; i3++) l3.push({ x: k.x, kod: k.x.dizi[k.x.sira2] }); });
+                await gonder(l3, not);
+                son = await bak(once3, 150);
+                if (son && son.bes) son = await besOnay(son, secilen.length === 1 ? secilen[0].x : null, once3);
+            }
+            if (!son) return;
+            if (son.hata && secilen.length > 1) {
+                uyarili.push(secilen.map(function (k) { return k.x; }));
+                secilen.forEach(function (k) { k.x.denendi = null; });
+            }
+            sonKalan = null;    // yeni okutma: sayaç yeniden otursun
+        }
+
+        plan.oto.forEach(function (x) {
+            if (!x.birakildi) return;
+            plan.elle.push({ ad: x.ad, n: x.n, tartili: false });
+            kayitEkle(x.ad + ': hiçbir barkodu geçmedi, sona kaldı', 'uyari');
+        });
         kayitEkle('Okutma bitti: ' + yapilan + '/' + toplam);
 
         if (plan.elle.length) {
