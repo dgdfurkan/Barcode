@@ -72,6 +72,9 @@
            görülsün), yoldakiler kuryeye göre gruplu. Cihaza özel; ayarlardan
            ya da şerit başlığındaki rozetten değişiyor ve hatırlanıyor. */
         seritSira: { hazirlaniyor: 'sure', hazir: 'sureTers', yolda: 'kurye' },
+        /* Paketlileri Gizle düğmesi. Kalıcı değil: sayfa yenilenince her
+           şey yine görünür, "sipariş kayboldu" sanılmasın. */
+        paketliGizli: false,
         /* Çoklu adet efekti, cihaza özel. mod: tam (kenar ışığı + sayı),
            sayi (yalnız sayı), kapali. guc: kenar ışığının sertliği 0-100. */
         efekt: { mod: 'tam', guc: 60, titresim: true }
@@ -1342,7 +1345,7 @@
 
         var paketli = paketliMi(s);
         var ilerleme = paketli
-            ? '<span class="sip-kart__paket">' + PAKET_IKON + '<b>Paketlendi</b><em>' + alinan + '/' + toplam + '</em></span>'
+            ? '<span class="sip-kart__paket">' + PAKET_IKON + '<b>Paketlendi</b><em>' + alinan + '/' + toplam + '<span> parça</span></em></span>'
             : '<span class="sip-kart__ilerleme">' +
                 '<span><i style="width:' + oran + '%"></i></span>' +
                 '<strong>' + alinan + '<span>/' + toplam + ' parça</span></strong>' +
@@ -1822,6 +1825,8 @@
         return isFinite(t) ? t : 0;
     }
 
+    function kuryeAnahtari(s) { return String(s.kurye || '').trim().toLocaleLowerCase('tr'); }
+
     function sirala(liste, kriter) {
         var karsilastir;
         if (kriter === 'banko') {
@@ -1838,8 +1843,8 @@
             };
         } else if (kriter === 'kurye') {
             karsilastir = function (a, b) {
-                var ka = (a.kurye || '').toLocaleLowerCase('tr');
-                var kb = (b.kurye || '').toLocaleLowerCase('tr');
+                var ka = kuryeAnahtari(a);
+                var kb = kuryeAnahtari(b);
                 if (!ka && !kb) return zamanDegeri(a) - zamanDegeri(b);
                 if (!ka) return 1;
                 if (!kb) return -1;
@@ -1855,8 +1860,10 @@
     }
 
     function seritCiz(bant, listeId, bosId, imzaAnahtari) {
-        var liste = durum.siparisler.filter(function (s) { return bandaGore(s) === bant; });
-        liste = sirala(liste, durum.seritSira[bant] || 'sure');
+        var kriter = durum.seritSira[bant] || 'sure';
+        var tum = durum.siparisler.filter(function (s) { return bandaGore(s) === bant; });
+        tum = sirala(tum, kriter);
+        var liste = durum.paketliGizli ? tum.filter(function (s) { return !paketliMi(s); }) : tum;
         var kutu = el(listeId);
 
         var kartImza = durum.yukleniyor ? 'y' : liste.map(function (s) { return s.id; }).join(',');
@@ -1870,12 +1877,15 @@
             el(bosId).hidden = true;
         } else if (!liste.length) {
             kutu.innerHTML = '';
-            el(bosId).hidden = false;
+            var bos = el(bosId);
+            if (!bos.dataset.metin) bos.dataset.metin = bos.textContent;
+            bos.textContent = tum.length ? 'Hepsi paketlendi' : bos.dataset.metin;
+            bos.hidden = false;
         } else {
             el(bosId).hidden = true;
-            seritiYamala(kutu, liste, kartYeni);
+            seritiYamala(kutu, liste, kartYeni, kriter === 'kurye');
         }
-        return liste;
+        return tum;
     }
 
     /* KARTLAR YERİNDE GÜNCELLENİYOR
@@ -1937,15 +1947,54 @@
         _kartParcalari.set(eski, yeni.parcalar);
     }
 
-    function seritiYamala(kutu, liste, kartYeni) {
+    /* Kuryeye göre sıralıyken her kuryenin siparişleri bir başlığın
+       altında toplanıyor: başlık satırın tamamını kaplıyor, yeni kurye
+       hep yeni satırdan başlıyor. Başlık düğümleri yeniden kullanılıyor,
+       her tazelemede baştan kurulmuyor. */
+    function grupBasligi(n, ad, adet) {
+        if (!n) {
+            n = document.createElement('div');
+            n.className = 'sip-grup';
+            n.innerHTML = '<span class="sip-grup__ad"></span><span class="sip-grup__sayi"></span>';
+        }
+        var a = n.firstChild, b = n.lastChild, sayi = adet + ' paket';
+        if (a.textContent !== ad) a.textContent = ad;
+        if (b.textContent !== sayi) b.textContent = sayi;
+        return n;
+    }
+
+    function seritiYamala(kutu, liste, kartYeni, grupla) {
         var mevcut = new Map();
+        var basliklar = new Map();
         Array.prototype.slice.call(kutu.children).forEach(function (n) {
             var id = n.getAttribute('data-siparis');
+            var g = n.getAttribute('data-grup');
             if (id && !mevcut.has(id)) mevcut.set(id, n);
-            else kutu.removeChild(n);   // iskelet ya da yinelenen düğüm
+            else if (grupla && g && !basliklar.has(g)) basliklar.set(g, n);
+            else kutu.removeChild(n);   // iskelet, eski başlık ya da yinelenen düğüm
         });
+        var adetler = {};
+        if (grupla) liste.forEach(function (s) { var k = kuryeAnahtari(s); adetler[k] = (adetler[k] || 0) + 1; });
+        var gorulen = {};
+        var oncekiGrup = null;
         var onceki = null;
         liste.forEach(function (s, idx) {
+            if (grupla) {
+                var k = kuryeAnahtari(s);
+                if (k !== oncekiGrup) {
+                    oncekiGrup = k;
+                    /* Aynı kurye iki yerde bölünürse (aktif toplama önde) ikinci başlık ayrı anahtar alır */
+                    gorulen[k] = (gorulen[k] || 0) + 1;
+                    var anahtar = k + '#' + gorulen[k];
+                    var bas = basliklar.get(anahtar);
+                    if (bas) basliklar.delete(anahtar);
+                    bas = grupBasligi(bas, String(s.kurye || '').trim() || 'Kurye atanmadı', adetler[k]);
+                    bas.setAttribute('data-grup', anahtar);
+                    var yer = onceki ? onceki.nextSibling : kutu.firstChild;
+                    if (bas !== yer) kutu.insertBefore(bas, yer);
+                    onceki = bas;
+                }
+            }
             var n = mevcut.get(s.id);
             if (n) {
                 mevcut.delete(s.id);
@@ -1960,6 +2009,7 @@
             onceki = n;
         });
         mevcut.forEach(function (n) { if (n.parentNode === kutu) kutu.removeChild(n); });
+        basliklar.forEach(function (n) { if (n.parentNode === kutu) kutu.removeChild(n); });
     }
 
     /**
@@ -3581,6 +3631,12 @@
         /* Yenile: çekim sürdükçe ikon döner, bitince durur (en az bir tur,
            yoksa hızlı yanıtta göz hareketi yakalayamıyor). */
         el('topluPaketle').addEventListener('click', topluPaketle);
+
+        el('paketliGizle').addEventListener('click', function () {
+            durum.paketliGizli = !durum.paketliGizli;
+            el('paketliGizle').setAttribute('aria-pressed', durum.paketliGizli ? 'true' : 'false');
+            ciz();
+        });
 
         el('siparisYenile').addEventListener('click', function () {
             var d = el('siparisYenile');

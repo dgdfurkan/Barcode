@@ -2200,6 +2200,10 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
 .sip-arac:active svg { transform: scale(0.92); }
 .sip-arac:focus-visible { outline: 2px solid var(--mavi); outline-offset: -2px; border-radius: 12px; }
 .sip-arac--ikon { width: 44px; padding: 0; }
+.sip-arac--gizle .sip-arac__cizik { opacity: 0; transition: opacity var(--motion-micro) var(--motion-ease-standard); }
+.sip-arac--gizle[aria-pressed="true"],
+.sip-arac--gizle[aria-pressed="true"]:hover { background: rgba(124, 58, 237, 0.1); color: var(--mor); }
+.sip-arac--gizle[aria-pressed="true"] .sip-arac__cizik { opacity: 1; }
 .sip-arac[aria-disabled="true"],
 .sip-arac[aria-disabled="true"]:hover { background: transparent; color: var(--soluk); cursor: default; }
 .sip-arac__sayi {
@@ -2231,6 +2235,7 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
 @media (prefers-reduced-motion: reduce) {
     .sip-arac.donuyor svg { animation: none; }
     .sip-arac, .sip-arac:active svg { transition: none; transform: none; }
+    .sip-arac--gizle .sip-arac__cizik { transition: none; }
 }
 
 
@@ -2406,7 +2411,21 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
 }
 .sip-kart__paket svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .sip-kart__paket b { font-size: 12px; font-weight: 800; }
-.sip-kart__paket em { margin-left: auto; font-style: normal; font-size: 11px; font-weight: 600; color: #6d28d9; font-variant-numeric: tabular-nums; }
+.sip-kart__paket em { margin-left: auto; font-style: normal; font-size: 11px; font-weight: 600; color: #6d28d9; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Kurye grubu başlığı: satırın tamamı, yeni kurye yeni satırdan */
+.sip-grup {
+    grid-column: 1 / -1;
+    min-width: 0;
+    margin-top: 8px;
+    display: flex; align-items: center; gap: 8px;
+    color: var(--yazi-orta);
+    font-size: 11px; font-weight: 700;
+}
+.sip-grup:first-child { margin-top: 0; }
+.sip-grup::after { content: ''; flex: 1 1 0; min-width: 12px; height: 1px; background: var(--cizgi-sert); }
+.sip-grup__ad { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sip-grup__sayi { flex: none; color: var(--sonuk); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Başlık: paket rozeti ve sağ üst düğmeler */
 .sip-tepe { grid-template-columns: 46px 1fr auto auto; }
@@ -2526,10 +2545,14 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
     .sip-tepe__araclar { gap: 4px; }
     .sip-tepe__dugme { width: 40px; height: 40px; border-radius: 10px; }
     .sip-paket { min-width: 0; padding: 0 12px; }
-    .sip-kart__paket { margin-top: 6px; padding: 4px 6px; gap: 4px; }
-    .sip-kart__paket svg { width: 12px; height: 12px; }
+    .sip-kart__paket { margin-top: 6px; padding: 4px; gap: 4px; }
+    /* Kart dar: simge yerine parça sayısı sığsın (mor şerit zaten paketli diyor) */
+    .sip-kart__paket svg { display: none; }
     .sip-kart__paket b { font-size: 9.5px; }
-    .sip-kart__paket em { display: none; }
+    .sip-kart__paket em { font-size: 9.5px; }
+    .sip-kart__paket em span { display: none; }
+    .sip-grup { margin-top: 4px; gap: 4px; font-size: 10px; }
+    .sip-grup__sayi { display: none; }
     .sip-bilgi__satir { grid-template-columns: 96px 1fr; }
     .sip-kat--tam { padding: 32px 12px; }
     .sip-tb { height: calc(100dvh - 64px); }
