@@ -164,6 +164,7 @@ Ayar Telegram Raporları > Duyurular (`ayar.duyuru`).
 **Franchise (bayi) jetonu:** `getir_api_info`'nun sahibi arka plan (bayi isteğinin başlığı, `arka-plan/sayim-hazirligi.js`);
 geçerli, ≤48 sa ve daha yeni verilmiş jeton kazanır. Yerel jeton bitince hesaptaki en yeni jeton alınır (`franchise-jeton.js`
 `jbaFranchiseTazele`, dakikada bir; kurye ve fırın 401'de de sorar): jetonu yakalayan ile kurye kartını çizen Asistan farklı kopya olabiliyor.
+Jetonun hesaba yazılması dakikada bir yeniden denenir, 10 dk'da bir doğrulanır (1.0.23; önceden tek denemeydi, kaçarsa stok düğmesi bütün gün "Oturum yok" diyordu); sayfa da Asistan'daki yeniyse hesaba yazar (`js/franchise-oturum.js` `esitle`). Sonuç tanıda `gonderim`.
 Her Asistan kopyası tanısını `asistan_ayar.asistanTani-<cihaz>`'a yazar (sürüm, jeton iat/exp ve kaynağı, kurye/fırın durumu; jeton yok).
 
 **Eklenti tanıtım ve kurulum sihirbazı:** `js/eklenti-rehberi.js` + `css/eklenti-rehberi.css`.

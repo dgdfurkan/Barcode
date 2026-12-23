@@ -8,18 +8,27 @@
  * bırakır. Böylece telefondaki stok sorgusu için bilgisayarda sayım
  * sayfasını açmak gerekmez.
  *
- * Getir'e istek atmaz. Kendi sunucumuza: jeton değişince, değişmese de en
- * fazla 10 dakikada bir. Sunucu daha eski jetonu yazmaz.
+ * Getir'e istek atmaz. Kendi sunucumuza: jeton değişince, değişmese de 10
+ * dakikada bir (hesaptaki başka bir yazmayla eskimişse düzelir). Sunucu daha
+ * eski jetonu yazmaz. Gönderilemezse dakikada bir yeniden denenir: eskiden tek
+ * deneme vardı, o an ağ yoksa hesapta bütün gün bitmiş jeton kalıyor, telefon
+ * ve stok düğmesi "Oturum yok" diyordu. Sonuç tanıya yazılır (FJ_GONDERIM).
  * ============================================================================
  */
 
 const FJ_API = 'https://api.flowcobalt.com/api/franchise-jeton';
 const FJ_SON = 'jbaFranchiseJetonSon';
+const FJ_GONDERIM = 'jbaFranchiseGonderim';
 const FJ_TEKRAR_MS = 10 * 60 * 1000;
 const FJ_GECIKME_MS = 3000;
 
 let fjZamanlayici = null;
 let fjCalisiyor = false;
+
+async function fjSonuc(metin, jeton) {
+    const g = fjGovde(jeton);
+    try { await chrome.storage.local.set({ [FJ_GONDERIM]: { z: Date.now(), sonuc: metin, iat: (g && g.iat) || null } }); } catch (e) { /* sessiz */ }
+}
 
 async function fjGonder() {
     if (fjCalisiyor) return;
@@ -28,13 +37,15 @@ async function fjGonder() {
         const r = await chrome.storage.local.get(['getir_api_info', FJ_SON]);
         const bilgi = r && r.getir_api_info;
         if (!bilgi || typeof bilgi.token !== 'string' || !bilgi.token) return;
+        // Bitmiş jeton ya da yenileme jetonu hesaba gitmez
+        if (!fjKullanilir(fjGovde(bilgi.token))) return;
         const son = r[FJ_SON] || {};
         if (son.token === bilgi.token && Date.now() - (son.zaman || 0) < FJ_TEKRAR_MS) return;
 
         const al = globalThis.jbaYetkiAl;
         if (typeof al !== 'function') return;
         let yetki = await al(false);
-        if (!yetki) return;
+        if (!yetki) { await fjSonuc('Jet Barkod oturumu yok', bilgi.token); return; }
         const govde = JSON.stringify({
             token: bilgi.token,
             tokenExpiry: bilgi.tokenExpiry || null,
@@ -63,8 +74,11 @@ async function fjGonder() {
         if (cevap && (cevap.ok || cevap.status === 400 || cevap.status === 404)) {
             await chrome.storage.local.set({ [FJ_SON]: { token: bilgi.token, zaman: Date.now() } });
         }
+        let yazildi = null;
+        if (cevap && cevap.ok) { try { yazildi = (await cevap.json()).yazildi; } catch (e) { yazildi = null; } }
+        await fjSonuc(!cevap ? 'ağ' : cevap.ok ? (yazildi === false ? 'hesaptaki aynı ya da daha yeni' : 'yazıldı') : 'http ' + cevap.status, bilgi.token);
     } catch (e) {
-        /* sessiz: bir sonraki jetonda tekrar denenir */
+        /* sessiz: bir sonraki dakikada tekrar denenir */
     } finally {
         fjCalisiyor = false;
     }
@@ -169,5 +183,7 @@ async function fjHesaptanAl(zorla) {
 globalThis.jbaFranchiseTazele = fjHesaptanAl;
 
 chrome.alarms.create(FJ_ALARM, { periodInMinutes: 1 });
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === FJ_ALARM) fjHesaptanAl(false); });
-fjHesaptanAl(false);
+chrome.alarms.onAlarm.addListener((a) => {
+    if (a.name === FJ_ALARM) fjHesaptanAl(false).then(fjGonder);
+});
+fjHesaptanAl(false).then(fjPlanla);

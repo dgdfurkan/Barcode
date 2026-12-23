@@ -46,7 +46,7 @@ async function atSekme(url) {
 }
 
 async function atTopla() {
-    const r = await chrome.storage.local.get(['getir_api_info', 'jbaFranchiseYakalama', 'jbaFranchiseHesap', 'jbaKuryeDurum', 'jbaFirinDurum', 'jbaFirinGizli', 'jbaGetirUrunDurum']);
+    const r = await chrome.storage.local.get(['getir_api_info', 'jbaFranchiseYakalama', 'jbaFranchiseHesap', 'jbaFranchiseGonderim', 'jbaKuryeDurum', 'jbaFirinDurum', 'jbaFirinGizli', 'jbaGetirUrunDurum']);
     const bilgi = r.getir_api_info || null;
     const g = atGovde(bilgi && bilgi.token);
     const kurye = r.jbaKuryeDurum || null;
@@ -56,6 +56,7 @@ async function atTopla() {
         jeton: g ? { iat: g.iat || null, exp: g.exp || null, kaynak: (bilgi && bilgi.kaynak) || null } : null,
         yakalama: r.jbaFranchiseYakalama || null,
         hesap: r.jbaFranchiseHesap || null,
+        gonderim: r.jbaFranchiseGonderim || null,
         kurye: kurye ? { z: kurye.zaman || null, hata: kurye.hata || null, eksik: kurye.eksik == null ? null : kurye.eksik, aktif: kurye.aktif == null ? null : kurye.aktif } : null,
         firin: r.jbaFirinDurum || null,
         urunAra: r.jbaGetirUrunDurum || null,
@@ -75,7 +76,8 @@ async function atYaz() {
         // Zaman damgaları her turda değişir; imzaya yalnız durumun kendisi girer
         const imza = JSON.stringify(Object.assign({}, t, {
             kurye: t.kurye && { hata: t.kurye.hata, eksik: t.kurye.eksik },
-            firin: t.firin && t.firin.metin
+            firin: t.firin && t.firin.metin,
+            gonderim: t.gonderim && t.gonderim.sonuc
         }));
         if (imza === atSonImza && Date.now() - atSonYazma < AT_TEKRAR_MS) return;
         const al = globalThis.jbaYetkiAl;

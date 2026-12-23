@@ -7,6 +7,9 @@
  *   2. Hesaba yazılmış jeton (Asistan, panelin herhangi bir sayfası açıkken
  *      kendisi yazar; telefon buradan okur)
  *
+ * Asistan'daki oturum hesaptakinden yeniyse sayfa onu hesaba da yazar (esitle):
+ * telefon ve Asistan'ı cevap vermeyen sayfa da en günceli kullanır.
+ *
  * window.franchiseOturum.al(zorla)  → { jeton, depo, bitis }   (hata.kod: 'oturum' | 'depo')
  * window.franchiseOturum.istek(yol, secenek) → Response; 401'de bir kez tazeleyip dener
  * window.franchiseOturum.siparisOzeti(id, tur) → { urunler, kalem, adet, teslimDk, tarih, kurye, toplayici }
@@ -23,6 +26,9 @@
     var KOK = 'https://franchise-api-gateway.getirapi.com';
     var onbellek = null;
     var bekleyen = null;
+    var UST_OMUR_MS = 48 * 3600 * 1000;   // bundan uzun ömürlüsü yenileme jetonu, API kabul etmez
+    var ESITLE_MS = 5 * 60 * 1000;
+    var sonEsitleme = { jeton: '', z: 0 };
 
     function bitisMs(b) {
         if (!b || !b.token) return 0;
@@ -43,15 +49,47 @@
 
     function hata(kod) { var h = new Error(kod); h.kod = kod; return h; }
 
+    function govde(b) {
+        try {
+            var p = String(b.token).replace(/^Bearer\s+/i, '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+            return JSON.parse(atob(p + '='.repeat((4 - p.length % 4) % 4)));
+        } catch (e) { return null; }
+    }
+
+    function yenilemeJetonuMu(b) {
+        var g = govde(b);
+        return !!(g && g.iat && g.exp && (g.exp - g.iat) * 1000 > UST_OMUR_MS);
+    }
+
+    /* Asistan'daki jeton hesaptakinden yeniyse hesaba yaz. Aynı jeton için
+       dakikada en çok bir deneme; sunucu eskisini zaten yazmaz. */
+    function esitle(asistan, hesap) {
+        var ga = asistan && govde(asistan), a = global.jetbarkodAuth;
+        if (!ga || !ga.exp || ga.exp * 1000 < Date.now() + 60000 || yenilemeJetonuMu(asistan)) return;
+        var gh = hesap && govde(hesap);
+        if (gh && gh.exp * 1000 > Date.now() + 60000 && (gh.iat || 0) >= (ga.iat || 0)) return;
+        if (!a || typeof a.apiFetch !== 'function') return;
+        if (sonEsitleme.jeton === asistan.token && Date.now() - sonEsitleme.z < 60000) return;
+        sonEsitleme = { jeton: asistan.token, z: Date.now() };
+        a.apiFetch('/api/franchise-jeton', {
+            method: 'POST',
+            body: JSON.stringify({
+                token: asistan.token, tokenExpiry: ga.exp * 1000,
+                warehouseId: typeof asistan.warehouseId === 'string' && KIMLIK.test(asistan.warehouseId) ? asistan.warehouseId : null
+            })
+        }).catch(function () { /* bir sonraki turda yeniden */ });
+    }
+
     async function adaylar() {
-        var liste = [];
+        var liste = [], asistan = null, hesap = null, hesapOkundu = false;
         var y = global.getirExtensionHelper;
         if (y && typeof y.getAPIInfo === 'function') {
             try {
-                liste.push(await Promise.race([
+                asistan = await Promise.race([
                     y.getAPIInfo(),
                     new Promise(function (_, red) { setTimeout(function () { red(new Error('zaman')); }, 2500); })
-                ]));
+                ]);
+                if (asistan) liste.push(asistan);
             } catch (e) { /* Asistan yok ya da jeton yok */ }
         }
         var kim = null;
@@ -64,9 +102,11 @@
                 var r = await global.jbDb.from('users').select('api:counting_data->_api_info').eq('username', kim).maybeSingle();
                 var b = r && r.data && r.data.api;
                 if (typeof b === 'string') b = JSON.parse(b);
-                if (b && typeof b === 'object') liste.push(b);
+                hesapOkundu = !!(r && !r.error);
+                if (b && typeof b === 'object') { hesap = b; liste.push(b); }
             } catch (e) { /* okunamadı */ }
         }
+        if (asistan && hesapOkundu) esitle(asistan, hesap);
         return liste;
     }
 
@@ -77,7 +117,7 @@
             if (!a || typeof a.token !== 'string') return;
             var d = typeof a.warehouseId === 'string' && KIMLIK.test(a.warehouseId) ? a.warehouseId : null;
             var b = bitisMs(a);
-            if (b > simdi + 60000 && b > enBitis) { en = a; enBitis = b; if (d) depo = d; }
+            if (b > simdi + 60000 && b > enBitis && !yenilemeJetonuMu(a)) { en = a; enBitis = b; if (d) depo = d; }
             if (!depo && d) depo = d;
         });
         if (!en) throw hata('oturum');
@@ -181,6 +221,13 @@
             surum: 2
         };
     }
+
+    /* Asistan'lı bilgisayarda sayfa açıkken hesap kendiliğinden güncel kalır */
+    function arkadaEsitle() {
+        if (global.getirExtensionHelper) adaylar().catch(function () { /* sessiz */ });
+    }
+    setTimeout(arkadaEsitle, 4000);
+    setInterval(arkadaEsitle, ESITLE_MS);
 
     global.franchiseOturum = { al: al, istek: istek, bitisMs: bitisMs, siparisOzeti: siparisOzeti };
 })(window);
