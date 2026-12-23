@@ -62,6 +62,7 @@
 
     var KOPRU = 'http://127.0.0.1:47123';
     var YEREL = 'jb_terminal_oto';
+    var SURUM = (/[?&]v=([0-9a-z]+)/.exec((document.currentScript && document.currentScript.src) || '') || [])[1] || '';
     var KAYIT = 'jb_terminal_kayit';
     var DEFTER = 'jb_terminal_defter';
     var NABIZ = 'jb_terminal_nabiz';
@@ -437,7 +438,7 @@
         T.gonderim = Date.now(); T.degisti = false;
         var kk = await kopru('/kayitlar', null, 4000);
         await hesapYazHam(HESAP_TANI, {
-            z: new Date().toISOString(), sahip: ayar().kimlik,
+            z: new Date().toISOString(), sahip: ayar().kimlik, surum: SURUM,
             kayit: kayitlar().slice(0, 80), ekranlar: T.ekranlar, olaylar: T.olaylar,
             kopru: kk && Array.isArray(kk.satirlar) ? kk.satirlar.slice(-150) : null
         });
@@ -460,7 +461,8 @@
         sonTur: '',
         depocuDurum: '', durumZaman: 0, mesgulUyari: false,
         surdur: false,       // Devam'a basıldı: açık siparişe kaldığı yerden dönülür
-        gecici: 0, geciciSay: 0, // bağlantı yüzünden durdu: kendiliğinden yeniden denenir
+        gecici: false, durduZ: 0, geciciSay: 0, // durunca sipariş ekranı açıksa kendiliğinden yeniden denenir
+        acikImza: '', acikZ: 0,  // sahipsiz açık sipariş ekranı ne zamandır aynı
         listeZaman: 0,
         ekAralik: 0          // okutma terminale geçmediyse aralık bu kadar açılır
     };
@@ -559,13 +561,13 @@
     function kisalt(s, n) { s = String(s || ''); n = n || 70; return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 
     /* O sipariş için dur: ses, sebep, terminal ana ekrana dönünce biter.
-       gecici: sebep bağlantı; sipariş ekranı açık durdukça kendiliğinden
-       yeniden denenir (dongu), yinelenirken ses çalmaz. */
+       Sipariş ekranı açık durdukça kendiliğinden yeniden denenir (donguTuru):
+       15 sn arayla 3 kez; gecici (sebep bağlantı) 5 sn arayla 20 kez, sessiz. */
     function beklet(sebep, gecici) {
         B.siparis = null;
         if (!ayar().acik) return false;   // kapatıldı: ses ve kayıt yok
         B.bekleme = sebep;
-        B.gecici = gecici ? Date.now() : 0;
+        B.gecici = !!gecici; B.durduZ = Date.now();
         durumAyarla('durdu', 'Durdu', sebep);
         if (!gecici || !B.geciciSay) ses('hata');
         var son = B.sonEkran && B.sonEkran.ogeler ? metinler(B.sonEkran).slice(0, 25).join(' | ') : '';
@@ -797,13 +799,15 @@
         var d = defter();
         var adaylar = siparisVerisi().filter(function (sp) {
             var b = bant(sp), bn = bankoNo(sp.banko);
-            return b !== 'yolda' && b !== 'bitti' && !(d[sp.id] && d[sp.id].bitti) && (!bn || bn === no) && (sp.urunler || []).length;
+            return b !== 'yolda' && b !== 'bitti' && (!bn || bn === no) && (sp.urunler || []).length;
         });
+        // Kısa kod kesin: kayıtta "bitti" görünse de sipariş terminalde açık
         var kodla = adaylar.filter(function (sp) {
             var o = String(sp.order_id || '').toLowerCase().slice(-4);
             return o.length === 4 && kodlar[o];
         });
         if (kodla.length === 1) return kodla[0];
+        adaylar = adaylar.filter(function (sp) { return !(d[sp.id] && d[sp.id].bitti); });
 
         var satirlar = m.map(kelimeler).filter(function (k) { return k.length; });
         var puan = [];
@@ -1027,7 +1031,7 @@
        ekranı hâlâ açıksa. Banko yoksa okutulur; ürünlerde söz terminalin
        Okutulacak listesinindir, orada kalanlar okutulur. */
     async function siparisSurdur(e) {
-        B.surdur = false; B.gecici = 0; B.bekleme = '';
+        B.surdur = false; B.gecici = false; B.bekleme = ''; B.acikImza = '';
         kayitEkle('Siparişe kaldığı yerden devam ediliyor');
         durumAyarla('geldi', 'Kaldığı yerden devam', '');
         listeTazele();
@@ -1512,68 +1516,89 @@
         return true;
     }
 
+    async function donguTuru() {
+        // Beklenmez: sipariş gelişi bir saniye bile geç görülmesin
+        komutOku();
+        hesapNabiz(false);
+        taniGonder(false);
+        if (B.duraklat) {
+            durumAyarla('duraklatildi', 'Duraklatıldı', 'Devam\'a basınca sürer');
+            await bekle(2000);
+            return;
+        }
+        var e = await ekranOku(0);
+        var s = sinifla(e);
+        if (s.tur !== B.sonTur && (s.tur === 'kopru' || s.tur === 'cihaz' || s.tur === 'giris')) ses('hata');
+        B.sonTur = s.tur;
+        if (s.tur === 'kopru') { durumAyarla('baglanti', 'Köprü çalışmıyor', 'Bilgisayarda Terminal Köprüsü\'nü başlat'); await uyku(4000); return; }
+        if (s.tur === 'cihaz') { durumAyarla('baglanti', 'Terminal bağlı değil', kisalt(s.hata, 60)); await bekle(3000); return; }
+        if (s.tur === 'giris') {
+            if (B.siparis) { B.bekleme = 'Oturum düştü; siparişi elle tamamla'; B.siparis = null; }
+            durumAyarla('durdu', 'Terminalde oturum düştü', 'Giriş yap; sonra kendiliğinden sürer');
+            return;
+        }
+        if (s.tur === 'disari') {
+            durumAyarla('durdu', 'Getir Terminal önde değil', 'Terminalde uygulamayı aç');
+            return;
+        }
+        if (!ayar().bankoOnay) {
+            durumAyarla('durdu', 'Banko aralığı onaylanmadı', 'Yardımcılar > Otomatik Terminal');
+            await bekle(3000);
+            return;
+        }
+        if (B.bekleme) {
+            if (s.tur === 'ana' || s.tur === 'siparis') {
+                kayitEkle('Terminal ana ekranda; otomatik devam');
+                B.bekleme = '';
+            } else if (Date.now() - B.durduZ > (B.gecici ? 5000 : 15000) && B.geciciSay < (B.gecici ? 20 : 3) && siparisEkraniMi(e)) {
+                B.geciciSay++;
+                await siparisSurdur(e);
+                return;
+            } else {
+                durumAyarla('durdu', 'Durdu', B.bekleme);
+                return;
+            }
+        }
+        if (s.tur === 'iptal') { await iptalToparla(e); return; }
+        if (s.tur === 'siparis' || s.tur === 'ana') { B.surdur = false; B.gecici = false; B.geciciSay = 0; B.acikImza = ''; }
+        else if (B.surdur && siparisEkraniMi(e)) { await siparisSurdur(e); return; }
+        if (s.tur === 'siparis') { await siparisIsle(); return; }
+        if (s.tur === 'ana') {
+            if (listeYasi() > LISTE_YENILE_MS && Date.now() - B.listeZaman > 15000) listeTazele();
+            if (!depocuKontrol(e)) return;
+            var dn = durumIzle(e);
+            if (B.tur !== 'tamam' || Date.now() - B.hesapZaman > 30000) durumAyarla('hazir', 'Sipariş bekleniyor', dn || (sesAcikMi() ? '' : 'Ses için bu sayfaya bir kez tıkla'));
+            return;
+        }
+        /* Sipariş ekranı açık ama kimse sürmüyor (sayfa sipariş ortasında
+           yenilendi, Gördüm'e elle basıldı): 10 sn hiç değişmezse devralınır */
+        if (siparisEkraniMi(e)) {
+            var ai = imzaSabit(e);
+            if (ai !== B.acikImza) { B.acikImza = ai; B.acikZ = Date.now(); }
+            else if (Date.now() - B.acikZ > 10000 && B.geciciSay < 3) { B.geciciSay++; await siparisSurdur(e); return; }
+            durumAyarla('bekliyor', 'Terminalde sipariş açık', 'Dokunan olmazsa birazdan kendiliğinden sürer');
+            return;
+        }
+        // Başka bir ekran: depocu elle bir iş yapıyor olabilir, dokunulmaz
+        if (B.tur !== 'tamam') durumAyarla('hazir', 'Sipariş bekleniyor', 'Terminal başka bir ekranda');
+    }
+
     async function dongu() {
         B.calisiyor = true;
         kayitEkle('Otomatik terminal başladı');
         durumAyarla('hazir', 'Bağlanıyor', '');
         taniGonder(true);
-        var sonTur = '';
         while (B.calisiyor && ayar().acik) {
-            // Beklenmez: sipariş gelişi bir saniye bile geç görülmesin
-            komutOku();
-            hesapNabiz(false);
-            taniGonder(false);
-            if (B.duraklat) {
-                durumAyarla('duraklatildi', 'Duraklatıldı', 'Devam\'a basınca sürer');
-                await bekle(2000);
-                continue;
+            try {
+                await donguTuru();
+            } catch (x) {
+                /* Beklenmeyen tek bir hata terminali dondurmasın: yazılır,
+                   sipariş ekranı açıksa kaldığı yerden yeniden denenir */
+                var im = String((x && x.message) || x).slice(0, 120);
+                taniOlay({ o: 'hata', h: im + ' | ' + String((x && x.stack) || '').split('\n').slice(1, 3).join(' ').slice(0, 160) });
+                beklet('Beklenmeyen hata, yeniden denenecek: ' + kisalt(im, 60), true);
+                await uyku(1500);
             }
-            var e = await ekranOku(0);
-            var s = sinifla(e);
-            if (s.tur !== sonTur && (s.tur === 'kopru' || s.tur === 'cihaz' || s.tur === 'giris')) ses('hata');
-            sonTur = s.tur;
-            if (s.tur === 'kopru') { durumAyarla('baglanti', 'Köprü çalışmıyor', 'Bilgisayarda Terminal Köprüsü\'nü başlat'); await uyku(4000); continue; }
-            if (s.tur === 'cihaz') { durumAyarla('baglanti', 'Terminal bağlı değil', kisalt(s.hata, 60)); await bekle(3000); continue; }
-            if (s.tur === 'giris') {
-                if (B.siparis) { B.bekleme = 'Oturum düştü; siparişi elle tamamla'; B.siparis = null; }
-                durumAyarla('durdu', 'Terminalde oturum düştü', 'Giriş yap; sonra kendiliğinden sürer');
-                continue;
-            }
-            if (s.tur === 'disari') {
-                durumAyarla('durdu', 'Getir Terminal önde değil', 'Terminalde uygulamayı aç');
-                continue;
-            }
-            if (!ayar().bankoOnay) {
-                durumAyarla('durdu', 'Banko aralığı onaylanmadı', 'Yardımcılar > Otomatik Terminal');
-                await bekle(3000);
-                continue;
-            }
-            if (B.bekleme) {
-                if (s.tur === 'ana' || s.tur === 'siparis') {
-                    kayitEkle('Terminal ana ekranda; otomatik devam');
-                    B.bekleme = '';
-                } else if (B.gecici && Date.now() - B.gecici > 5000 && B.geciciSay < 20 && siparisEkraniMi(e)) {
-                    B.geciciSay++;
-                    await siparisSurdur(e);
-                    continue;
-                } else {
-                    durumAyarla('durdu', 'Durdu', B.bekleme);
-                    continue;
-                }
-            }
-            if (s.tur === 'iptal') { await iptalToparla(e); continue; }
-            if (s.tur === 'siparis' || s.tur === 'ana') { B.surdur = false; B.gecici = 0; B.geciciSay = 0; }
-            else if (B.surdur && siparisEkraniMi(e)) { await siparisSurdur(e); continue; }
-            if (s.tur === 'siparis') { await siparisIsle(); continue; }
-            if (s.tur === 'ana') {
-                if (listeYasi() > LISTE_YENILE_MS && Date.now() - B.listeZaman > 15000) listeTazele();
-                if (!depocuKontrol(e)) continue;
-                var dn = durumIzle(e);
-                if (B.tur !== 'tamam' || Date.now() - B.hesapZaman > 30000) durumAyarla('hazir', 'Sipariş bekleniyor', dn || (sesAcikMi() ? '' : 'Ses için bu sayfaya bir kez tıkla'));
-                continue;
-            }
-            // Başka bir ekran: depocu elle bir iş yapıyor olabilir, dokunulmaz
-            if (B.tur !== 'tamam') durumAyarla('hazir', 'Sipariş bekleniyor', 'Terminal başka bir ekranda');
         }
         B.calisiyor = false;
         kayitEkle('Otomatik terminal kapandı');
