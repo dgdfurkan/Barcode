@@ -133,6 +133,8 @@ sonrası Siparişi Gördüm, boş banko QR'ı (`JBBanko`), ürün barkodları sa
 Tartılı ürün (`u.birim`) ve barkodu kesin olmayan ürün okutulmaz: baştan uyarılır, sona kalır, depocu terminalden okutur. Tanınmayan ekran, hata metni,
 yeni "Tamam/Kapat" penceresi, iptal, oturum düşmesi ve başka depocu girişi durdurur; iptalde Tamam + uygulama iki kez yeniden açılır.
 Rastgele süre yok (insan taklidi yapılmaz); süreler ekran yüklenmesi için sabit ve ayarlı.
+Gördüm ve banko (`gordumBanko`): sipariş görülünce hemen dokunulur (`gordumBek`, varsayılan 0), banko ekran okunmadan 1,6 sn sonra gönderilir, ikisi tek okumayla doğrulanır (`T7104_Header_Case` ya da sayaç).
+Boşa düşerse aynı banko yeniden gider, bekleme bu bilgisayarda uzar (`jb_terminal_banko_ms`). Sipariş eşleşmesi bankodan sonra, ekran okunmadan liste tazelenerek (`siparisBul`).
 Siparişi Gördüm'e tek dokunuş: ekran 15 sn hiç değişmezse uygulama yeniden açılır, ancak sonra bir kez daha basılır
 (geç değişen ekranda ikinci dokunuş bir sonraki ekranın düğmesine düşüyordu). Sipariş ekranı banko yazısıyla ya da Siparişler'deki
 bankosuz sipariş önce terminaldeki kısa koddan (`order_id` son 4 hane), yoksa terminalde görünen ürün sayısından tanınır (`ekrandakiSiparis`;

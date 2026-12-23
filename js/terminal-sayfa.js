@@ -169,7 +169,7 @@
 
     function haplar(kok, liste, secili, yaz) {
         kok.innerHTML = liste.map(function (n) {
-            return '<button type="button" class="trs-hap" aria-pressed="' + (n === secili) + '" data-n="' + n + '">' + String(n).replace('.', ',') + ' sn</button>';
+            return '<button type="button" class="trs-hap" aria-pressed="' + (n === secili) + '" data-n="' + n + '">' + (n ? String(n).replace('.', ',') + ' sn' : 'Hemen') + '</button>';
         }).join('');
         kok.onclick = function (e) {
             var b = e.target.closest('.trs-hap');
@@ -215,7 +215,7 @@
     function ayarCiz() {
         var a = T.ayar();
         anaCiz();
-        haplar(el('trsGordum'), T.GORDUM_SECENEK, a.gordumSn, function (n) { T.ayarYaz({ gordumSn: n }); });
+        haplar(el('trsGordum'), T.GORDUM_SECENEK, a.gordumBek, function (n) { T.ayarYaz({ gordumBek: n }); });
         haplar(el('trsAralik'), T.ARALIK_SECENEK, a.urunSn, function (n) { T.ayarYaz({ urunSn: n }); });
         var s = global.JBBanko ? global.JBBanko.secenekler() : { altSinir: 1, ustSinir: 120 };
         if (document.activeElement !== el('trsBankoAlt')) el('trsBankoAlt').value = s.altSinir;

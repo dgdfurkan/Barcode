@@ -27,6 +27,9 @@
  * kendiliğinden devam edilir. Kullanıcının Durdur'u ise Devam'a kadar sürer.
  *
  * HIZ
+ * Siparişi Gördüm'den sonra ekran okunmadan banko gönderilir, ikisi tek
+ * okumayla doğrulanır (banko kodu ekranda). Ekran geç açıldıysa banko boşa
+ * düşer: aynı banko yeniden okutulur ve bekleme bir sonraki sipariş için uzar.
  * Terminalin ekranını okumak yaklaşık 2,5 sn sürüyor. Bu yüzden her üründen
  * sonra değil, peş peşe okutulan her gruptan sonra bir kez okunur. Bütün
  * gruplar gidince terminalin Okutulacak listesine bakılır: listede kalan ürün
@@ -60,21 +63,22 @@
     var HESAP_DURUM = 'terminalDurum';
     var HESAP_KOMUT = 'terminalKomut';
     var HESAP_TANI = 'terminalTani';
-    var GORDUM_SECENEK = [3, 5, 8, 10];
+    var GORDUM_SECENEK = [0, 1, 3, 5];
     var ARALIK_SECENEK = [0.5, 1, 2, 3];
     var SERI_ADET = 4;      // aynı üründen bu kadara kadar: hepsi peş peşe okutulur
     var GRUP_ADET = 8;      // tek ekran kontrolüyle peş peşe giden okutma sayısı (en çok)
     var TAZE_MS = 90 * 1000;
     var KILIT = 'jb-terminal-yonetici';
+    var BANKO_MS = 'jb_terminal_banko_ms';   // Gördüm'den bankoya bekleme, cihazın hızına göre öğrenilir
 
     // ======================================================================
     // Yerel ayar ve kayıt
     // ======================================================================
 
     function ayar() {
-        var a = { acik: false, gordumSn: 3, urunSn: 0.5, bankoOnay: false, depocu: '', kimlik: '' };
+        var a = { acik: false, gordumBek: 0, urunSn: 0.5, bankoOnay: false, depocu: '', kimlik: '' };
         try { Object.assign(a, JSON.parse(localStorage.getItem(YEREL) || '{}')); } catch (e) { /* bozuksa varsayılan */ }
-        if (GORDUM_SECENEK.indexOf(a.gordumSn) === -1) a.gordumSn = 3;
+        if (GORDUM_SECENEK.indexOf(a.gordumBek) === -1) a.gordumBek = 0;
         if (ARALIK_SECENEK.indexOf(a.urunSn) === -1) a.urunSn = 0.5;
         if (!a.kimlik) {
             a.kimlik = 'b' + Math.random().toString(36).slice(2, 10);
@@ -581,25 +585,49 @@
         return null;
     }
 
-    /** Okutulan bankoyu alan sipariş: Siparişler panelden bankoyu görünce */
-    async function siparisEsle(no) {
+    function listeTazele() {
         var S = global.JBSiparisler;
-        var bitis = Date.now() + 45000;
-        var tur = 0;
-        var d = defter();
-        while (Date.now() < bitis) {
-            var adaylar = siparisVerisi().filter(function (s) {
-                var b = bant(s);
-                return bankoNo(s.banko) === no && b !== 'yolda' && b !== 'bitti' && !(d[s.id] && d[s.id].bitti);
-            });
-            if (adaylar.length === 1 && adaylar[0].urunler && adaylar[0].urunler.length) return adaylar[0];
-            if (adaylar.length > 1) { beklet('Banko ' + no + ' iki siparişte görünüyor'); return null; }
-            if (tur++ % 3 === 0 && S && S.tazele) { try { S.tazele(true); } catch (e) { /* sessiz */ } }
-            await bekle(2000);
+        if (S && S.tazele) { try { S.tazele(true); } catch (e) { /* sessiz */ } }
+    }
+
+    /* Terminaldeki siparişin Siparişler'deki karşılığı. Terminal ekranı
+       değişmiyor, beklenen yalnız listeye düşmesi: ekran yeniden okunmadan
+       liste sık sık tazelenir. Ürünler eksik gelmişse (terminaldeki adetle
+       tutmuyorsa) birkaç saniye daha beklenir. */
+    async function siparisBul(e, no) {
+        var bas = Date.now(), sy = sayac(e), eksikZ = 0;
+        for (var tur = 0; Date.now() - bas < 45000; tur++) {
+            var sp = ekrandakiSiparis(e, no);
+            if (!sp) {
+                var d = defter();
+                var l = siparisVerisi().filter(function (x) {
+                    var b = bant(x);
+                    return bankoNo(x.banko) === no && b !== 'yolda' && b !== 'bitti' && !(d[x.id] && d[x.id].bitti) && (x.urunler || []).length;
+                });
+                if (l.length === 1) sp = l[0];
+                else if (l.length > 1) { beklet('Banko ' + no + ' iki siparişte görünüyor'); return null; }
+            }
+            if (sp) {
+                var S = global.JBSiparisler, tartili = false;
+                var adet = sp.urunler.reduce(function (t, u) {
+                    if (u.birim) tartili = true;
+                    return t + (S && S.adet ? S.adet(u) : Math.max(1, Math.round(Number(u.adet) || 1)));
+                }, 0);
+                if (tartili || !sy || adet >= Math.round(sy.kalan + sy.kasa)) return sp;
+                if (!eksikZ) eksikZ = Date.now();
+                if (Date.now() - eksikZ > 6000) return sp;
+            }
+            if (tur % 2 === 0) listeTazele();
+            await bekle(600);
             await komutOku();
             if (B.duraklat || !ayar().acik) return null;
+            if (tur && tur % 10 === 0) {
+                var e2 = await ekranSaglam(0), s2 = sinifla(e2);
+                if (s2.tur === 'iptal') { await iptalToparla(e2); return null; }
+                if (s2.tur === 'ana' || s2.tur === 'siparis') { beklet('Sipariş eşleşmeden terminal siparişten çıktı'); return null; }
+            }
         }
-        beklet('Banko ' + no + ' Siparişler\'de görünmedi; ürünleri elle okut');
+        beklet('Sipariş, Siparişler\'de görünmedi; ürünleri elle okut');
         return null;
     }
 
@@ -665,30 +693,6 @@
         }
     }
 
-    /* Siparişi Gördüm: tek dokunuş, sonra ekranın değişmesi beklenir. Ekran
-       geç değişirken ikinci kez basmak bir sonraki ekranda başka bir yere
-       dokunur. Bu yüzden 15 sn hiç değişmezse yeniden basılmaz, uygulama
-       yeniden açılır ve ancak o zaman bir kez daha basılır. */
-    async function gordumBas(e, s) {
-        for (var tur = 0; tur < 2; tur++) {
-            await dokunOge(e, s.hedef, 'Siparişi Gördüm');
-            var bas = Date.now();
-            while (Date.now() - bas < 15000) {
-                if (!ayar().acik) return null;
-                var e2 = await ekranOku(200), s2 = sinifla(e2);
-                if (s2.tur === 'kopru') { await uyku(1000); continue; }
-                if (s2.tur === 'cihaz') continue;
-                if (s2.tur !== 'siparis') return { e: e2, s: s2 };
-            }
-            if (tur) break;
-            kayitEkle('Siparişi Gördüm 15 sn tepki vermedi; uygulama yeniden açılıyor', 'uyari');
-            await yenidenAc('Siparişi Gördüm dondu');
-            e = await ekranOku(3000); s = sinifla(e);
-            if (s.tur !== 'siparis') return { e: e, s: s };
-        }
-        return null;
-    }
-
     function kelimeler(m) {
         return sade(m).replace(/[^a-z0-9 ]+/g, ' ').split(' ')
             .filter(function (k) { return k.length >= 3 && !/^\d+$/.test(k); });
@@ -699,14 +703,14 @@
        Kod yoksa ürünler: "ilk sipariş" ya da "daha önce sorun yaşadı" yazısı
        ekranı sıkıştırınca ürünlerin yalnız bir kısmı görünür, o yüzden
        oran değil eşleşen ürün sayısı esas. İki sipariş eşitse karar verilmez. */
-    function ekrandakiSiparis(e) {
+    function ekrandakiSiparis(e, no) {
         var m = metinler(e);
         var kodlar = {};
         m.forEach(function (x) { var k = /^#?([0-9a-f]{4})$/.exec(x); if (k) kodlar[k[1]] = 1; });
         var d = defter();
         var adaylar = siparisVerisi().filter(function (sp) {
-            var b = bant(sp);
-            return b !== 'yolda' && b !== 'bitti' && !(d[sp.id] && d[sp.id].bitti) && !bankoNo(sp.banko) && (sp.urunler || []).length;
+            var b = bant(sp), bn = bankoNo(sp.banko);
+            return b !== 'yolda' && b !== 'bitti' && !(d[sp.id] && d[sp.id].bitti) && (!bn || bn === no) && (sp.urunler || []).length;
         });
         var kodla = adaylar.filter(function (sp) {
             var o = String(sp.order_id || '').toLowerCase().slice(-4);
@@ -740,9 +744,110 @@
         return metinler(e).filter(function (m) { return !/^[\d\s:.,/%-]+$/.test(m); }).join('|');
     }
 
-    function bankoGorundu(yeni, no) {
-        var t = sade(yeni);
-        return new RegExp('bnk\\.?0*' + no + '\\b').test(t) || new RegExp('banko\\D{0,4}0*' + no + '\\b').test(t);
+    /** Sipariş ekranının başlığındaki banko: numarası, yoksa null */
+    function ekranBankosu(e) {
+        var o = ogeler(e).find(function (k) { return k.d === 'T7104_Header_Case' && /\d/.test(k.t); }) ||
+            ogeler(e).find(function (k) { return /^bnk\.?\d+$/.test(sade(k.t)); });
+        return o ? parseInt(String(o.t).replace(/\D/g, ''), 10) : null;
+    }
+
+    function bankoMs() {
+        var n = Number(localStorage.getItem(BANKO_MS));
+        return n >= 1000 && n <= 3500 ? n : 1600;
+    }
+
+    /* Siparişi Gördüm ve banko. Gördüm'e bir kez dokunulur, banko ekran
+       okunmadan arkasından gönderilir. 15 sn hiç değişmeyen ekranda uygulama
+       yeniden açılır ve ancak o zaman bir kez daha dokunulur.
+       @returns {{e, no}} ya da null (duruldu ya da gereği yapıldı) */
+    async function gordumBanko(e, s, bankoSoz) {
+        var once = e, no = null, dokZ = 0, okutZ = 0, kor = true, gonderim = 0, acildi = false, anaSay = 0, bankoDeg = 0, uyariSay = 0;
+        var bas = Date.now();
+        var bankoGonder = async function () {
+            okutZ = Date.now(); gonderim++;
+            var r = await okutGonder(global.JBBanko.karekodIcerigi(no), 'Banko ' + no);
+            if (global.JBBanko.kullanildi) global.JBBanko.kullanildi(no);
+            return !!(r && r.tamam);
+        };
+        var gordum = async function (ek, hedef) {
+            dokZ = Date.now();
+            var dok = dokunOge(ek, hedef, 'Siparişi Gördüm');
+            no = no || await bankoSoz;
+            if (!no) { await dok; return false; }
+            await bekle(bankoMs() - (Date.now() - dokZ));
+            if (B.duraklat || !ayar().acik) { await dok; return false; }
+            durumAyarla('geldi', 'Banko okutuluyor', 'Banko ' + no);
+            await bankoGonder();
+            await dok;
+            return true;
+        };
+        if (!(await gordum(e, s.hedef))) {
+            if (B.duraklat && ayar().acik) beklet('Durduruldu; siparişi elle tamamla');
+            return null;
+        }
+
+        while (Date.now() - bas < 60000) {
+            e = await ekranSaglam(150); s = sinifla(e);
+            await komutOku();
+            if (!ayar().acik) return null;
+            if (B.duraklat) { beklet('Durduruldu; siparişi elle tamamla'); return null; }
+            if (s.tur === 'cihaz' || s.tur === 'kopru') continue;
+            if (s.tur === 'iptal') { await iptalToparla(e); return null; }
+            if (s.tur === 'giris') { beklet('Terminalde oturum düştü'); return null; }
+            if (s.tur === 'disari') { beklet('Getir Terminal önden çıktı'); return null; }
+            if (s.tur === 'ana') {
+                if (++anaSay >= 2) { beklet('Siparişi Gördüm\'den sonra terminal ana ekrana döndü'); return null; }
+                continue;
+            }
+            anaSay = 0;
+            if (s.tur === 'siparis') {
+                if (Date.now() - dokZ < 15000) continue;
+                if (acildi) { beklet('Siparişi Gördüm çalışmıyor; elle devam et'); return null; }
+                acildi = true;
+                kayitEkle('Siparişi Gördüm 15 sn tepki vermedi; uygulama yeniden açılıyor', 'uyari');
+                await yenidenAc('Siparişi Gördüm dondu');
+                e = await ekranSaglam(3000); s = sinifla(e);
+                if (s.tur === 'siparis' && !(await gordum(e, s.hedef))) return null;
+                continue;
+            }
+
+            // Banko kodu başlıkta ya da Okutulacak / Kasalanan sekmeleri açıldı
+            var gor = ekranBankosu(e);
+            if (gor || sayac(e)) {
+                if (gor && gor !== no) { kayitEkle('Terminalde banko ' + gor + ' okutulmuş; onunla sürüyor', 'uyari'); no = gor; }
+                taniOlay({ o: 'banko-sure', n: ((Date.now() - bas) / 1000).toFixed(1) + ' sn, ' + gonderim + '. gönderim, ara ' + bankoMs() });
+                return { e: e, no: no };
+            }
+
+            var yeni = yeniMetin(once, e);
+            if (yeniUyari(once, e)) {
+                var metin = uyariMetni(yeni);
+                kayitEkle('Terminal uyarısı: ' + kisalt(metin, 80), 'uyari');
+                if (!(await uyariKapat(once, e))) { beklet('Terminal bankoyu kabul etmedi: ' + kisalt(metin, 60)); return null; }
+                if (++uyariSay > 4) { beklet('Terminal bankoyu kabul etmedi: ' + kisalt(metin, 60)); return null; }
+                /* Banko dolu çıktıysa başka boş banko okutulur. Başka bir
+                   uyarıysa önce ekrana bakılır: banko çoktan okunmuş olabilir. */
+                if (/\bdolu\b|kullanim|baska siparis|musait degil/.test(sade(metin))) {
+                    if (++bankoDeg > 3) { beklet('Banko kabul edilmedi: ' + kisalt(metin, 60)); return null; }
+                    no = await bankoSec();
+                    if (!no) return null;
+                    gonderim = 0;
+                    await bankoGonder();
+                }
+                continue;
+            } else if (!ogeler(e).some(function (o) { return /^T71\d\d_/.test(o.d); }) && s.tur !== 'banko' && !ekrandakiSiparis(e, no)) {
+                continue;   // yükleniyor ya da tanınmayan ekran: okutulmaz, beklenir
+            }
+            if (kor) {
+                // İlk gönderim ekrandan önce gitmiş: sıradaki siparişte biraz daha bekle
+                kor = false;
+                try { localStorage.setItem(BANKO_MS, String(Math.min(3500, bankoMs() + 500))); } catch (x) { /* yoksay */ }
+            }
+            if (gonderim >= 4) { beklet('Banko ' + no + ' okutuldu ama terminal ilerlemedi'); return null; }
+            await bankoGonder();
+        }
+        beklet('Sipariş ekranı tanınmadı; elle devam et');
+        return null;
     }
 
     /* Okutma grupları. 4 adede kadar olan ürünler art arda gider, grup bitince
@@ -796,74 +901,32 @@
 
     async function siparisIsle() {
         var a = ayar();
-        var ilk = B.sonEkran;
+        var ilk = B.sonEkran, e = ilk, s = sinifla(e);
         var t0 = ilk && ilk.zaman ? Math.min(ilk.zaman, Date.now()) : Date.now();
         B.siparis = null;
-        durumAyarla('geldi', 'Yeni sipariş', 'Siparişi Gördüm ' + a.gordumSn + ' sn sonra');
+        durumAyarla('geldi', 'Yeni sipariş', a.gordumBek ? 'Siparişi Gördüm ' + a.gordumBek + ' sn sonra' : '');
         ses('siparis');
         kayitEkle('Yeni sipariş geldi');
         taniOlay({ o: 'siparis' });
 
-        // Dokunuş ayardaki süreye denk gelsin: ekran okuması kadar erken oku
-        var okumaSuresi = Math.min((ilk && ilk.sure) || 0, 6000);
-        await bekle(a.gordumSn * 1000 - (Date.now() - t0) - okumaSuresi);
-        var e = await ekranOku(0);
-        var s = sinifla(e);
+        // Banko seçimi ve liste şimdiden: dokunuş beklerken hazır olsun
+        listeTazele();
+        var bankoSoz = bankoSec();
+        if (a.gordumBek) {
+            // Dokunuş ayardaki süreye denk gelsin: ekran okuması kadar erken oku
+            await bekle(a.gordumBek * 1000 - (Date.now() - t0) - Math.min((ilk && ilk.sure) || 0, 6000));
+            e = await ekranSaglam(0); s = sinifla(e);
+        }
         if (s.tur !== 'siparis') return;
 
-        var g = await gordumBas(e, s);
-        if (!g) return beklet('Siparişi Gördüm çalışmıyor; elle devam et');
-        e = g.e; s = g.s;
-        kayitEkle('Siparişi Gördüm');
-
-        /* Sipariş ekranı: bankoyu isteyen yazı ya da Siparişler'deki yeni bir
-           siparişin ürünleri ekranda. İkisi de yoksa hiçbir şey okutulmaz. */
-        var aday = null, anaSay = 0, tazele = 0, bitis = Date.now() + 30000;
-        for (;;) {
-            if (!ayar().acik) return;
-            if (s.tur === 'iptal') return iptalToparla(e);
-            if (s.tur === 'giris') return beklet('Terminalde oturum düştü');
-            if (s.tur === 'disari') return beklet('Getir Terminal önden çıktı');
-            if (s.tur === 'siparis') return;
-            if (s.tur === 'ana') {
-                if (++anaSay >= 2) return beklet('Siparişi Gördüm\'den sonra terminal ana ekrana döndü');
-            } else if (s.tur !== 'cihaz' && s.tur !== 'kopru') {
-                anaSay = 0;
-                aday = ekrandakiSiparis(e);
-                if (aday || s.tur === 'banko') break;
-            }
-            if (Date.now() > bitis) return beklet('Sipariş ekranı tanınmadı; elle devam et');
-            if (tazele++ % 4 === 0 && global.JBSiparisler && global.JBSiparisler.tazele) {
-                try { global.JBSiparisler.tazele(true); } catch (x) { /* sessiz */ }
-            }
-            e = await ekranOku(300); s = sinifla(e);
-        }
-        durumAyarla('geldi', 'Banko okutuluyor', aday ? 'Ürünler terminalde görüldü' : '');
-
-        var no = await bankoSec();
-        if (!no) return;
-        var once = e;
-        var r = await okutGonder(global.JBBanko.karekodIcerigi(no), 'Banko ' + no);
-        if (!r || !r.tamam) return beklet('Banko okutulamadı');
-        if (global.JBBanko.kullanildi) global.JBBanko.kullanildi(no);
-        /* Kabul: bankonun kodu ekrana geldi, banko isteyen yazı gitti ya da
-           ekran değişti. Hata yazısı ya da yeni bir Tamam penceresi durdurur. */
-        var kabul = false;
-        for (var bi = 0; bi < 6 && !kabul; bi++) {
-            e = await ekranOku(bi ? 800 : 200); s = sinifla(e);
-            if (s.tur === 'cihaz' || s.tur === 'kopru') continue;
-            var yeni = yeniMetin(once, e);
-            if (RE_HATA.test(sade(yeni)) || yeniUyari(once, e)) return beklet('Terminal bankoyu kabul etmedi: ' + kisalt(uyariMetni(yeni), 60));
-            if (s.tur === 'iptal') return iptalToparla(e);
-            if (s.tur === 'giris') return beklet('Terminalde oturum düştü');
-            if (s.tur === 'ana' || s.tur === 'siparis') return beklet('Banko okutulurken terminal siparişten çıktı');
-            if (bankoGorundu(yeni, no) || (sinifla(once).tur === 'banko' && s.tur !== 'banko') || imzaSabit(e) !== imzaSabit(once)) kabul = true;
-        }
-        if (!kabul) return beklet('Banko ' + no + ' okutuldu ama terminal ilerlemedi');
+        var g = await gordumBanko(e, s, bankoSoz);
+        if (!g) return;
+        e = g.e;
+        var no = g.no;
         durumAyarla('geldi', 'Banko ' + no, 'Sipariş eşleştiriliyor');
-        kayitEkle('Banko ' + no + ' okutuldu');
+        kayitEkle('Siparişi Gördüm ve banko ' + no + ' tamam');
 
-        var sip = aday && aday.urunler && aday.urunler.length ? aday : await siparisEsle(no);
+        var sip = await siparisBul(e, no);
         if (!sip) return;
         B.siparis = sip.id;
         var plan = planKur(sip);
@@ -1183,15 +1246,16 @@
         taniGonder(true);
         var sonTur = '';
         while (B.calisiyor && ayar().acik) {
-            await komutOku();
-            await hesapNabiz(false);
+            // Beklenmez: sipariş gelişi bir saniye bile geç görülmesin
+            komutOku();
+            hesapNabiz(false);
             taniGonder(false);
             if (B.duraklat) {
                 durumAyarla('duraklatildi', 'Duraklatıldı', 'Devam\'a basınca sürer');
                 await bekle(2000);
                 continue;
             }
-            var e = await ekranOku(300);
+            var e = await ekranOku(0);
             var s = sinifla(e);
             if (s.tur !== sonTur && (s.tur === 'kopru' || s.tur === 'cihaz' || s.tur === 'giris')) ses('hata');
             sonTur = s.tur;
