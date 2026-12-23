@@ -141,6 +141,7 @@ Siparişi Gördüm'e tek dokunuş: ekran 15 sn hiç değişmezse uygulama yenide
 (geç değişen ekranda ikinci dokunuş bir sonraki ekranın düğmesine düşüyordu). Sipariş ekranı banko yazısıyla ya da Siparişler'deki
 bankosuz sipariş önce terminaldeki kısa koddan (`order_id` son 4 hane), yoksa terminalde görünen ürün sayısından tanınır (`ekrandakiSiparis`;
 "ilk sipariş" / "sorun yaşadı" yazıları ekranı sıkıştırınca ürünlerin yalnız bir kısmı görünür, eşitlikte karar verilmez); banko kabulü kodun ekrana gelmesi ya da ekranın değişmesiyle.
+Müşteri uyarıları ("önceki siparişinde sorun yaşadı", "ilk siparişi", ikisi birden) ekran okunur okunmaz ayrılır (`notlariAyir`), hiçbir karara karışmaz; tanıda `not`. Uyarının kırptığı satırda adet görünmez, en az 1 sayılır. Sipariş ortasında bağlantı koparsa geçici sayılır, gelince kaldığı yerden sürer.
 Son ürünle terminal kendisi kapatırsa bitiş sayılır. Hız: ekran okuması (uiautomator) ~2,5 sn, her yayın ~1,4 sn (Android 7). Ürünler 8'e kadar gruplar halinde 0,5 sn arayla gider (`urunSn`, `GRUP_ADET`), grup sonunda tek ekran okunur;
 sonda terminalin "Okutulacak (n)" listesiyle uzlaşılır: listede kalan ürün yeniden, sonra sıradaki barkoduyla okutulur; hiçbiri geçmezse sipariş durmaz, ürün tartılı gibi sona kalır.
 Bilgi penceresi (Tamam) kendiliğinden kapatılır; soru soran, eksik/iptal geçen pencereye dokunulmaz, sipariş ekranı dönünce sürer. "Eksik Ürün Bildir" (T7109, x 248-472) Gördüm ile aynı yerde: asla basılmaz, geniş düğmeye sol ucundan dokunulur (`hedefNokta`).

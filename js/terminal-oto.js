@@ -178,6 +178,28 @@
         return null;
     }
 
+    /* Müşteri uyarıları ("bir önceki siparişinde sorun yaşadı", "ilk siparişi"):
+       biri, öteki ya da ikisi birden sipariş ekranının herhangi bir yerinde
+       çıkabiliyor. Karara hiç karışmasın diye ekran okunur okunmaz ayrılır;
+       içindeki "hata", "iptal" gibi bir sözcük ekranı başka ekran sandırmaz.
+       Bu siparişin iptal bildirimi not sayılmaz. */
+    var RE_MUSTERI = /\bmusteri|ozenli|\bilk siparis|hos ?geldin/;
+    var RE_GECMIS = /onceki|gecen|daha once|son siparis/;
+    function notlariAyir(e) {
+        if (!e || !e.tamam || e.notlar) return e;
+        e.notlar = [];
+        if (!siparisEkraniMi(e) && !ogeBul(e, RE_GORDUM)) return e;
+        var satirlar = satirKutulari(e);
+        e.ogeler = ogeler(e).filter(function (o) {
+            var t = sade(o.t);
+            var not = RE_MUSTERI.test(t) && !o.d && !RE_GORDUM.test(t) && (!/iptal/.test(t) || RE_GECMIS.test(t)) &&
+                !satirlar.some(function (k) { return kutuIcinde(o, k); });
+            if (not) e.notlar.push(String(o.t).replace(/\s+/g, ' ').trim());
+            return !not;
+        });
+        return e;
+    }
+
     function etiketVar(e, on) {
         return ogeler(e).some(function (o) { return o.d && o.d.indexOf(on) === 0; });
     }
@@ -239,7 +261,9 @@
         return kasa === null || kalan === null ? null : { kalan: kalan, kasa: kasa };
     }
 
-    /** Okutulacak listesinde görünen satırlar: ad ve kalan adet */
+    /** Okutulacak listesinde görünen satırlar: ad ve kalan adet. Müşteri uyarısı
+        ekranı daraltınca satır kırpılıyor ve adedi görünmüyor: listede duruyorsa
+        en az bir tane kalmıştır. */
     function kalanSatirlar(e) {
         return satirKutulari(e).map(function (k) {
             var ad = '', n = null;
@@ -249,7 +273,7 @@
                 if (/^\d+$/.test(t) && o.s[0] > (k.s[0] + k.s[2]) / 2) n = Number(t);
                 else if (!ad) ad = t;
             });
-            return ad && n ? { ad: ad, n: n } : null;
+            return ad ? { ad: ad, n: n || 1 } : null;
         }).filter(Boolean);
     }
 
@@ -414,7 +438,7 @@
         if (im === T.imza) return;
         T.imza = im;
         var kayit = {
-            z: Date.now(), sure: e.sure || 0, tur: tur,
+            z: Date.now(), sure: e.sure || 0, tur: tur, not: (e.notlar || []).join(' · ').slice(0, 200),
             o: ogeler(e).filter(function (x) { return x.t || x.d; }).slice(0, 90).map(function (x) {
                 return [String(x.t || '').slice(0, 90), x.d || '', x.s.join(','), x.c ? 1 : 0];
             })
@@ -513,7 +537,7 @@
     }
 
     async function ekranOku(once) {
-        var e = await kopru('/ekran?once=' + Math.round(once || 0), null, 40000);
+        var e = notlariAyir(await kopru('/ekran?once=' + Math.round(once || 0), null, 40000));
         if (e && e.tamam) B.sonEkran = e;
         taniEkran(e);
         return e;
@@ -1025,7 +1049,7 @@
         return siparisOkut(e, no, false);
     }
 
-    function siparisEkraniMi(e) { return ogeler(e).some(function (o) { return /^T710[034]_/.test(o.d || ''); }); }
+    function siparisEkraniMi(e) { return ogeler(e).some(function (o) { return /^T710[0-6]_/.test(o.d || ''); }); }
 
     /* Yarıda kalmış sipariş: Devam'a basılınca ya da bağlantı dönünce sipariş
        ekranı hâlâ açıksa. Banko yoksa okutulur; ürünlerde söz terminalin
@@ -1123,7 +1147,7 @@
                 sure = 200;
                 if (s.tur === 'iptal') { await iptalToparla(e); return null; }
                 if (s.tur === 'giris') { beklet('Terminalde oturum düştü'); return null; }
-                if (s.tur === 'kopru' || s.tur === 'cihaz') { beklet('Okutma yarıda kaldı; siparişi elle tamamla'); return null; }
+                if (s.tur === 'kopru' || s.tur === 'cihaz') { beklet('Terminal bağlantısı koptu; gelince kaldığı yerden sürer', true); return null; }
                 if (s.tur === 'disari') { beklet('Getir Terminal önden çıktı'); return null; }
                 // Son ürünle terminal siparişi kendisi kapatır: ana ekran bitiştir
                 if (s.tur === 'ana' || s.tur === 'siparis') {
