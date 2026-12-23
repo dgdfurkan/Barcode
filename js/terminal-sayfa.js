@@ -12,7 +12,7 @@
     var durumSon = null;
     var bakiliyor = false;
     var onek = '';
-    var KOPRU_SURUM = '1.4.0';   // bu sayfayla gelen köprü
+    var KOPRU_SURUM = '1.5.0';   // bu sayfayla gelen köprü
     // Telefonda köprü yok: yalnız durum görünür ve uzaktan kapatılır
     var MOBIL = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
     var uzak = null;          // hesaptaki terminalDurum (yöneten bilgisayarın nabzı)

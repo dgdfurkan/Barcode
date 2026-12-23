@@ -30,7 +30,7 @@ const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
 
-const SURUM = '1.4.0';
+const SURUM = '1.5.0';
 const PORT = Number(process.env.JB_KOPRU_PORT) || 47123;
 const UYGULAMA = 'com.getir.terminal';
 const TARAYICI_YAYINI = 'com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED';
@@ -55,7 +55,9 @@ function saat(d) { return ikiHane(d.getHours()) + ':' + ikiHane(d.getMinutes()) 
 function kaydet(metin) {
     const d = new Date();
     const satir = saat(d) + '  ' + metin;
-    console.log(satir);
+    /* Windows'ta siyah pencerenin içine tıklanınca yazı seçme moduna geçiyor ve
+       ekrana yazan program orada donuyor. Kayıt orada yalnız dosyaya yazılır. */
+    if (process.platform !== 'win32') console.log(satir);
     try {
         fs.mkdirSync(KAYIT_KLASORU, { recursive: true });
         fs.appendFileSync(path.join(KAYIT_KLASORU, gun(d) + '.log'), satir + os.EOL);
@@ -123,9 +125,22 @@ function adbHemen(args, sure) {
     return new Promise(function (coz) {
         execFile(ADB, args, { timeout: sure || 15000, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
             function (hata, cikti, hataCikti) {
+                if (args[0] === 'devices') adbIzle(!!(hata && hata.killed));
                 coz({ tamam: !hata, cikti: String(cikti || ''), hata: hata ? String(hataCikti || hata.message || hata) : '' });
             });
     });
+}
+/* adb'nin arka plandaki sunucusu donarsa bütün komutlar süresi dolana kadar
+   bekliyor ve bağlantı hiç geri gelmiyor. Yalnız cihaz listesine bakılır: o
+   terminale sorulmaz, süresi doluyorsa donan sunucudur. Üst üste üç kez
+   dolarsa sunucu yeniden başlatılır (sıradaki komut onu kendisi açar). */
+let doldu = 0, adbYenile = 0;
+function adbIzle(sureDoldu) {
+    doldu = sureDoldu ? doldu + 1 : 0;
+    if (doldu < 3 || Date.now() - adbYenile < 60000) return;
+    doldu = 0; adbYenile = Date.now();
+    kaydet('adb cevap vermiyor, yeniden başlatılıyor');
+    execFile(ADB, ['kill-server'], { timeout: 6000, windowsHide: true }, function () {});
 }
 function adb(args, sure) {
     const is = kuyruk.then(function () { return adbHemen(args, sure); });
@@ -250,8 +265,14 @@ async function wifiDeneIc(ip) {
     if (d === 'device') sonuc = 'hazir';
     else {
         if (d) await adbHemen(['disconnect', adres], 5000);
-        const r = await adbHemen(['connect', adres], 8000);
-        if (/refused|reddet|10061/i.test(r.cikti + r.hata)) sonuc = 'kapali';
+        const ret = /refused|reddet|10061/i;
+        let r = await adbHemen(['connect', adres], 8000);
+        // Kablo takılıp çıkınca terminal bağlantı servisini yeniden başlatıyor: bir an reddeder
+        if (ret.test(r.cikti + r.hata)) {
+            await new Promise(function (r2) { setTimeout(r2, 1500); });
+            r = await adbHemen(['connect', adres], 8000);
+        }
+        if (ret.test(r.cikti + r.hata)) sonuc = 'kapali';
         else for (let i = 0; i < 8; i++) {
             d = await bak();
             if (d === 'device') { sonuc = 'hazir'; break; }
@@ -283,8 +304,13 @@ async function wifiNobet() {
         const degisti = usbOnce !== seri;   // açılışta da bir kez
         usbOnce = seri;
         if (degisti) await cihazSec();
-        const ip = ayarOku().ip;
+        let ip = ayarOku().ip;
         if (!ip) return;
+        if (seri && degisti) {
+            // Modem terminale başka adres vermiş olabilir: kablo takılıyken doğrusu sorulur
+            const a = /inet (\d+\.\d+\.\d+\.\d+)/.exec((await adbHemen(['-s', seri, 'shell', 'ip -f inet addr show wlan0'], 6000)).cikti);
+            if (a && a[1] !== ip) { ip = a[1]; ayarYaz({ ip: ip }); kaydet('Terminalin yeni Wi-Fi adresi: ' + ip); }
+        }
         const w = c.liste.find(function (x) { return x.seri === ip + ':5555'; });
         const d = w ? w.durum : '';
         if (d === 'device') {

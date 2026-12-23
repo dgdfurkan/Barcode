@@ -405,13 +405,15 @@
         } catch (e) { return null; }
     }
 
-    async function hesapOku(anahtar) {
+    /* ayrim: okunamadıysa undefined, kayıt yoksa null */
+    async function hesapOku(anahtar, ayrim) {
         var kim = kullanici();
         if (!kim || !global.jbDb) return null;
         try {
             var r = await global.jbDb.from('asistan_ayar').select('veri').eq('username', kim).eq('anahtar', anahtar).maybeSingle();
+            if (ayrim && (!r || r.error)) return undefined;
             return r && !r.error && r.data ? r.data.veri : null;
-        } catch (e) { return null; }
+        } catch (e) { return ayrim ? undefined : null; }
     }
 
     async function hesapYazHam(anahtar, veri) {
@@ -428,6 +430,8 @@
     function tazeMi(v) {
         return !!(v && v.acik && v.z && Date.now() - new Date(v.z).getTime() < TAZE_MS);
     }
+
+    function baskasiSuruyor(v) { return !!(tazeMi(v) && v.sahip && v.sahip !== ayar().kimlik); }
 
     /** Telefondan ya da ayar sayfasından Durdur / Devam */
     function komutGonder(k) {
@@ -469,7 +473,7 @@
     }
 
     async function taniGonder(zorla) {
-        if (!zorla && (!T.degisti || Date.now() - T.gonderim < 60000)) return;
+        if (B.baskasi || (!zorla && (!T.degisti || Date.now() - T.gonderim < 60000))) return;
         T.gonderim = Date.now(); T.degisti = false;
         var kk = await kopru('/kayitlar', null, 4000);
         await hesapYazHam(HESAP_TANI, {
@@ -491,7 +495,12 @@
         sonEkran: null,
         eldeki: null,        // sipariş biterken okunan ekran
         siparis: null,
-        sonKomutZ: '',
+        sonKomut: null,      // hesaptaki son komutun kimliği; null: daha okunmadı
+        kilitSira: false,
+        baskasi: false,      // terminal burada bağlı değil, öbür bilgisayar sürüyor
+        koptu: false,        // bağlantı yeni geldi: başkası sürüyor mu diye bir kez bakılır
+        ilkDurZ: 0, alarmZ: 0, alarmSay: 0,   // bu sipariş ilk ne zaman durdu, kaç kez hatırlatıldı
+        pil: null, pilZ: 0, pilUyari: 100,
         komutZaman: 0,
         hesapImza: '', hesapZaman: 0,
         sonTur: '',
@@ -521,18 +530,30 @@
         B.hesapImza = im; B.hesapZaman = simdi;
         var v = { acik: true, sahip: ayar().kimlik, z: new Date().toISOString(), tur: B.tur, metin: B.metin, ayrinti: B.ayrinti, duraklat: B.duraklat };
         try { localStorage.setItem(NABIZ, JSON.stringify(v)); } catch (e) { /* yoksay */ }
+        /* Bu bilgisayara terminal bağlı değilse, terminali süren öbür
+           bilgisayarın kaydının üstüne yazılmaz */
+        if (B.tur === 'baglanti' || B.baskasi) {
+            var o = await hesapOku(HESAP_DURUM);
+            if (baskasiSuruyor(o) && o.tur !== 'baglanti') { B.baskasi = true; return; }
+        }
         await hesapYazHam(HESAP_DURUM, v);
     }
 
     async function komutOku(zorla) {
         if (!zorla && Date.now() - B.komutZaman < 4000) return;
         B.komutZaman = Date.now();
-        var v = await hesapOku(HESAP_KOMUT);
-        if (!v || !v.z || v.z <= B.sonKomutZ) return;
-        var ilk = !B.sonKomutZ;
-        B.sonKomutZ = v.z;
-        // Açılıştan önce kalmış komut uygulanmaz
-        if (ilk && Date.now() - new Date(v.z).getTime() > 60000) return;
+        var v = await hesapOku(HESAP_KOMUT, true);
+        if (v === undefined) return;      // okunamadı
+        /* Yeni komut saatinden değil kimliğinden anlaşılır: telefonun saati bu
+           bilgisayardan geriyse Durdur ve Kapat yok sayılıyordu. Açılışta
+           hesapta duran komut eskidir, yalnız öğrenilir; sayfa yenilenirken
+           gelmiş taze komut ise uygulanır. */
+        var kim = v ? String(v.n || '') + '|' + v.z : '';
+        var ilk = B.sonKomut === null;
+        if (kim === B.sonKomut) return;
+        B.sonKomut = kim;
+        if (!v || !v.z) return;
+        if (ilk && (Math.abs(Date.now() - new Date(v.z).getTime()) > 60000 || v.z <= (ayar().acikZ || ''))) return;
         if (v.k === 'durdur' && !B.duraklat) {
             B.duraklat = true;
             kayitEkle('Durduruldu');
@@ -541,7 +562,7 @@
             B.bekleme = '';
             B.surdur = true;
             kayitEkle('Devam ediliyor');
-        } else if (v.k === 'kapat' && ayar().acik && v.z > (ayar().acikZ || '')) {
+        } else if (v.k === 'kapat' && ayar().acik) {
             // Telefondan ya da başka bilgisayardan ana anahtar kapatıldı
             ayarYaz({ acik: false });
             kayitEkle('Otomatik okutma uzaktan kapatıldı', 'uyari');
@@ -552,6 +573,7 @@
         var e = notlariAyir(await kopru('/ekran?once=' + Math.round(once || 0), null, 40000));
         if (e && e.tamam) B.sonEkran = e;
         taniEkran(e);
+        if (B.calisiyor) hesapNabiz(false);   // ürün beklerken de telefon canlı görsün
         return e;
     }
 
@@ -603,7 +625,7 @@
         B.siparis = null;
         if (!ayar().acik) return false;   // kapatıldı: ses ve kayıt yok
         B.bekleme = sebep;
-        B.gecici = !!gecici; B.durduZ = Date.now();
+        B.gecici = !!gecici; B.durduZ = Date.now(); if (!B.ilkDurZ) B.ilkDurZ = B.durduZ;
         durumAyarla('durdu', 'Durdu', sebep);
         if (!gecici || !B.geciciSay) ses('hata');
         var son = B.sonEkran && B.sonEkran.ogeler ? metinler(B.sonEkran).slice(0, 25).join(' | ') : '';
@@ -1602,6 +1624,27 @@
         return true;
     }
 
+    /* Kablosuz kullanımda terminalin pili bitmeden haber verilir. Yalnız sipariş
+       beklerken, 5 dakikada bir sorulur; her 5 puanda bir seslenir. Cevap
+       beklenmez, sipariş gelişi gecikmesin. */
+    function pilBak() {
+        if (Date.now() - B.pilZ > 300000) {
+            B.pilZ = Date.now();
+            kopru('/durum', null, 12000).then(function (d) {
+                var p = d && d.cihaz ? { n: d.cihaz.pil, sarj: !!d.cihaz.sarj } : null;
+                B.pil = p;
+                if (!p || !p.n) return;
+                if (p.sarj || p.n > 25) B.pilUyari = 100;
+                else if (p.n <= B.pilUyari - 5) {
+                    B.pilUyari = p.n;
+                    ses('uyari');
+                    kayitEkle('Terminalin pili %' + p.n + ', şarj olmuyor', 'uyari');
+                }
+            });
+        }
+        return B.pil && B.pil.n && !B.pil.sarj && B.pil.n <= 25 ? 'Terminalin pili %' + B.pil.n + ', şarja tak' : '';
+    }
+
     async function donguTuru() {
         // Beklenmez: sipariş gelişi bir saniye bile geç görülmesin
         komutOku();
@@ -1618,8 +1661,21 @@
         var s = sinifla(e);
         if (s.tur !== B.sonTur && (s.tur === 'kopru' || s.tur === 'cihaz' || s.tur === 'giris')) ses('hata');
         B.sonTur = s.tur;
+        if (s.tur === 'kopru' || s.tur === 'cihaz') B.koptu = true;
         if (s.tur === 'kopru') { durumAyarla('baglanti', 'Köprü çalışmıyor', 'Bilgisayarda Terminal Köprüsü\'nü başlat'); await uyku(4000); return; }
         if (s.tur === 'cihaz') { durumAyarla('baglanti', 'Terminal bağlı değil', kisalt(s.hata, 60)); await bekle(3000); return; }
+        if (B.koptu || B.baskasi) {
+            /* Terminal buraya şimdi bağlandı ama öbür bilgisayar da sürüyor
+               olabilir: ikisi birden basmasın, o bırakana kadar beklenir */
+            var bv = await hesapOku(HESAP_DURUM, true);
+            if ((bv === undefined && B.baskasi) || (baskasiSuruyor(bv) && bv.tur !== 'baglanti')) {
+                B.baskasi = true;
+                seritCiz({ acik: true, tur: 'durdu', metin: 'Başka bilgisayar sürüyor', ayrinti: 'Terminal o bilgisayardan yönetiliyor', yonetici: true });
+                await bekle(5000);
+                return;
+            }
+            B.koptu = B.baskasi = false;
+        }
         if (s.tur === 'giris') {
             if (B.siparis) { B.bekleme = 'Oturum düştü; siparişi elle tamamla'; B.siparis = null; }
             durumAyarla('durdu', 'Terminalde oturum düştü', 'Giriş yap; sonra kendiliğinden sürer');
@@ -1635,6 +1691,12 @@
             return;
         }
         if (B.bekleme) {
+            /* Açık sipariş duruyor. Kendiliğinden yeniden denense de (o sessiz)
+               dakikada bir, en çok beş kez seslenir; depocu fark etsin. */
+            if (siparisEkraniMi(e) && B.alarmSay < 5 && Date.now() - Math.max(B.ilkDurZ, B.alarmZ) > 60000) {
+                B.alarmZ = Date.now(); B.alarmSay++;
+                ses('hata');
+            }
             if (s.tur === 'ana' || s.tur === 'siparis') {
                 kayitEkle('Terminal ana ekranda; otomatik devam');
                 B.bekleme = '';
@@ -1648,13 +1710,15 @@
             }
         }
         if (s.tur === 'iptal') { await iptalToparla(e); return; }
-        if (s.tur === 'siparis' || s.tur === 'ana') { B.surdur = false; B.gecici = false; B.geciciSay = 0; B.acikImza = ''; }
+        if (s.tur === 'siparis' || s.tur === 'ana') { B.alarmSay = 0; B.ilkDurZ = 0; B.surdur = false; B.gecici = false; B.geciciSay = 0; B.acikImza = ''; }
         else if (B.surdur && siparisEkraniMi(e)) { await siparisSurdur(e); return; }
         if (s.tur === 'siparis') { await siparisIsle(); return; }
         if (s.tur === 'ana') {
             if (listeYasi() > LISTE_YENILE_MS && Date.now() - B.listeZaman > 15000) listeTazele();
             if (!depocuKontrol(e)) return;
             var dn = durumIzle(e);
+            var pu = pilBak();
+            if (pu) dn = pu;
             if (B.tur !== 'tamam' || Date.now() - B.hesapZaman > 30000) durumAyarla('hazir', 'Sipariş bekleniyor', dn || (sesAcikMi() ? '' : 'Ses için bu sayfaya bir kez tıkla'));
             return;
         }
@@ -1673,6 +1737,8 @@
 
     async function dongu() {
         B.calisiyor = true;
+        B.sonKomut = null;   // kapalıyken verilmiş komutlar yeniden açılışta uygulanmaz
+        B.baskasi = false;
         kayitEkle('Otomatik terminal başladı');
         durumAyarla('hazir', 'Bağlanıyor', '');
         taniGonder(true);
@@ -1701,7 +1767,9 @@
             for (;;) {
                 if (!ayar().acik) return;
                 var v = await hesapOku(HESAP_DURUM);
-                if (!(tazeMi(v) && v.sahip && v.sahip !== ayar().kimlik)) break;
+                if (!baskasiSuruyor(v)) break;
+                // Öbürünün terminali bağlı değil, bizimki bağlı: devral
+                if (v.tur === 'baglanti') { var dk = await kopru('/durum', null, 12000); if (dk && dk.cihaz) break; }
                 seritCiz({ acik: true, tur: 'durdu', metin: 'Başka bilgisayar sürüyor', ayrinti: 'Terminal o bilgisayardan yönetiliyor' });
                 await uyku(30000);
             }
@@ -1709,8 +1777,17 @@
         };
         if (global.navigator && navigator.locks && navigator.locks.request) {
             navigator.locks.request(KILIT, { ifAvailable: true }, function (kilit) {
-                if (!kilit) { izleyiciBaslat(); return null; }
-                return calis();
+                if (kilit) return calis();
+                /* Başka sekme sürüyor. O kapanırsa ya da yenilenirse terminal
+                   sahipsiz kalmasın: sırada beklenir, kilit boşalınca devralınır. */
+                izleyiciBaslat();
+                if (B.kilitSira) return null;
+                B.kilitSira = true;
+                navigator.locks.request(KILIT, function () {
+                    B.kilitSira = false;
+                    return ayar().acik && !B.calisiyor ? calis() : null;
+                });
+                return null;
             });
         } else {
             calis();
@@ -1746,7 +1823,7 @@
         dugme.textContent = durmus ? 'Devam' : 'Durdur';
         dugme.setAttribute('data-k', durmus ? 'devam' : 'durdur');
         dugme.hidden = v.tur === 'baglanti';
-        if (!v.yonetici && v.tur !== B.sonTur && (v.tur === 'bekliyor' || v.tur === 'durdu')) {
+        if (!v.yonetici && v.tur !== B.sonTur && (v.tur === 'bekliyor' || v.tur === 'durdu' || v.tur === 'baglanti')) {
             try { if (navigator.vibrate) navigator.vibrate([180, 90, 180]); } catch (e) { /* yoksay */ }
         }
         B.sonTur = v.tur;
@@ -1777,13 +1854,29 @@
     function izleyiciBaslat() {
         if (izleniyor) return;
         izleniyor = true;
-        var hizli = false;
+        var hizli = false, gz = '', gorZ = 0, canli = false, saymaZ = 0;
+        /* Bilgisayardaki sayfa kapanır ya da donarsa şerit sessizce kaybolmaz,
+           "cevap vermiyor" yazar. Cihazların saati farklı olabilir: saate değil,
+           kaydın bu cihazda en son ne zaman değiştiğine bakılır. */
         var tur = async function () {
             if (B.calisiyor) { izleniyor = false; return; }
+            var simdi = Date.now();
+            // Telefon uyuduysa geçen süre sayılmaz
+            if (saymaZ && simdi - saymaZ > 30000) gorZ = simdi;
+            saymaZ = simdi;
             if (!document.hidden && kullanici()) {
-                var v = await hesapOku(HESAP_DURUM);
-                if (tazeMi(v)) { seritCiz(v); hizli = true; }
-                else { seritKaldir(); hizli = false; }
+                var v = await hesapOku(HESAP_DURUM, true);
+                if (v && v.acik && v.z) {
+                    if (v.z !== gz) { canli = !!gz || tazeMi(v); gz = v.z; gorZ = Date.now(); }
+                    var sustu = Date.now() - gorZ;
+                    var yas = Date.now() - new Date(v.z).getTime();
+                    if (canli && sustu < 100000) { seritCiz(v); hizli = true; }
+                    else if (sustu >= 100000 && yas < 3600e3) {
+                        canli = false; hizli = true;
+                        seritCiz({ acik: true, tur: 'baglanti', metin: 'Bilgisayar cevap vermiyor', ayrinti: 'Bilgisayarda Siparişler sekmesini aç; siparişi elle okut' });
+                    } else if (yas >= 3600e3) { seritKaldir(); hizli = false; }
+                    else hizli = true;
+                } else if (v !== undefined) { seritKaldir(); hizli = false; gz = ''; canli = false; }
             }
             setTimeout(tur, hizli ? 4000 : 60000);
         };
