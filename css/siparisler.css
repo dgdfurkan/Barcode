@@ -734,7 +734,8 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 
 .sip-tepe {
     flex: none;
-    min-height: 84px;
+    /* "Paketlendi" rozeti gelip gidince başlık oynamasın: iki rozetli boy */
+    min-height: calc(115px + env(safe-area-inset-top));
     padding: calc(12px + env(safe-area-inset-top)) 24px 12px;
     display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 14px;
     border-bottom: 1px solid var(--cizgi);
@@ -772,6 +773,9 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     font-size: 12.5px; font-weight: 600;
     white-space: nowrap;
 }
+/* `display: flex` tarayıcının [hidden] kuralını eziyordu: paketlenmemiş
+   siparişin içinde de "Paketlendi" görünüyordu. */
+.sip-rozet[hidden] { display: none; }
 .sip-rozet i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .sip-rozet--hazirlaniyor { border-color: var(--sari-cizgi); background: var(--sari-50); color: var(--sari); }
 .sip-rozet--bitti { border-color: #a9e6cb; background: var(--yesil-50); color: var(--yesil); }
@@ -1590,7 +1594,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     .sip-serit__liste { gap: 9px; }
     .sip-ayrac { min-height: 460px; }
 
-    .sip-tepe { min-height: 72px; padding: calc(9px + env(safe-area-inset-top)) 14px 9px; grid-template-columns: 42px 1fr auto; }
+    .sip-tepe { min-height: calc(82px + env(safe-area-inset-top)); padding: calc(9px + env(safe-area-inset-top)) 14px 9px; grid-template-columns: 42px 1fr auto; }
     .sip-geri { width: 40px; height: 40px; }
     .sip-tepe__kimlik strong { font-size: 20px; }
     .sip-tepe__durum > small { display: none; }
