@@ -30,7 +30,7 @@ const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
 
-const SURUM = '1.2.0';
+const SURUM = '1.3.0';
 const PORT = Number(process.env.JB_KOPRU_PORT) || 47123;
 const UYGULAMA = 'com.getir.terminal';
 const TARAYICI_YAYINI = 'com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED';
@@ -119,21 +119,23 @@ const ADB = adbBul();
 
 /* adb komutları sırayla: aynı anda iki ekran dökümü cihazı şaşırtıyor */
 let kuyruk = Promise.resolve();
-function adb(args, sure) {
-    const is = kuyruk.then(function () {
-        return new Promise(function (coz) {
-            execFile(ADB, args, { timeout: sure || 15000, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
-                function (hata, cikti, hataCikti) {
-                    coz({ tamam: !hata, cikti: String(cikti || ''), hata: hata ? String(hataCikti || hata.message || hata) : '' });
-                });
-        });
+function adbHemen(args, sure) {
+    return new Promise(function (coz) {
+        execFile(ADB, args, { timeout: sure || 15000, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
+            function (hata, cikti, hataCikti) {
+                coz({ tamam: !hata, cikti: String(cikti || ''), hata: hata ? String(hataCikti || hata.message || hata) : '' });
+            });
     });
+}
+function adb(args, sure) {
+    const is = kuyruk.then(function () { return adbHemen(args, sure); });
     kuyruk = is.catch(function () {});
     return is;
 }
 
 let seciliCihaz = null;   // adb -s için seri ya da ip:port
 let sonCihazHatasi = '';
+let kabloDurumu = '';     // kablo adb listesinde ama hazır değilse: unauthorized, offline
 
 async function cihazlar() {
     const r = await adb(['devices'], 6000);
@@ -147,7 +149,9 @@ async function cihazlar() {
 
 async function cihazSec() {
     const c = await cihazlar();
-    if (c.hata) { seciliCihaz = null; sonCihazHatasi = c.hata; return null; }
+    if (c.hata) { seciliCihaz = null; sonCihazHatasi = c.hata; kabloDurumu = ''; return null; }
+    const kablo = c.liste.find(function (x) { return !/:\d+$/.test(x.seri); });
+    kabloDurumu = kablo && kablo.durum !== 'device' ? kablo.durum : '';
     const hazir = c.liste.filter(function (x) { return x.durum === 'device'; });
     if (!hazir.length) {
         seciliCihaz = null;
@@ -167,12 +171,16 @@ async function cihazSec() {
     return seciliCihaz;
 }
 
-async function kabuk(komut, sure, ham) {
+/* es: sırayı beklemeden, öncekilerle aynı anda. Yalnız barkod yayını için:
+   Android 7'de her yayın 1 sn'den uzun sürüyor, peş peşe okutmada üst üste
+   binebilir. Aralığı sayfa ayarlar. */
+async function kabuk(komut, sure, ham, es) {
     if (!seciliCihaz && !(await cihazSec())) return { tamam: false, cikti: '', hata: sonCihazHatasi };
     const tur = ham ? 'exec-out' : 'shell';
-    let r = await adb(['-s', seciliCihaz, tur, komut], sure);
+    const calistir = es ? adbHemen : adb;
+    let r = await calistir(['-s', seciliCihaz, tur, komut], sure);
     if (!r.tamam && /not found|offline|no devices|closed/i.test(r.hata)) {
-        if (await cihazSec()) r = await adb(['-s', seciliCihaz, tur, komut], sure);
+        if (await cihazSec()) r = await calistir(['-s', seciliCihaz, tur, komut], sure);
     }
     return r;
 }
@@ -254,7 +262,7 @@ function yerelAg() {
 
 async function durum() {
     const seri = await cihazSec();
-    const temel = { surum: SURUM, adb: ADB, cihaz: null, hata: sonCihazHatasi, bilgisayar: yerelAg(), kayitliIp: ayarOku().ip || '' };
+    const temel = { surum: SURUM, adb: ADB, cihaz: null, hata: sonCihazHatasi, kablo: kabloDurumu, bilgisayar: yerelAg(), kayitliIp: ayarOku().ip || '' };
     if (!seri) return temel;
     if (bilgiOnbellek.veri && bilgiOnbellek.veri.seri === seri && Date.now() - bilgiOnbellek.zaman < 15000) {
         temel.cihaz = bilgiOnbellek.veri;
@@ -274,6 +282,7 @@ async function durum() {
         android: s[2] || '',
         pil: Number(bul(/^level:\s*(\d+)/)) || null,
         sarj: s.some(function (x) { return /powered:\s*true/.test(x); }),
+        usbGuc: s.some(function (x) { return /^USB powered:\s*true/.test(x); }),
         uygulama: bul(/versionName=(\S+)/),
         ip: bul(/inet (\d+\.\d+\.\d+\.\d+)/)
     };
@@ -320,7 +329,9 @@ function ekranCoz(xml) {
 async function ekran() {
     const t0 = Date.now();
     // exec-out şart: shell ile /dev/tty dökümü çıktıya gelmiyor
-    const r = await kabuk('uiautomator dump /dev/tty', 15000, true);
+    let r = await kabuk('uiautomator dump /dev/tty', 15000, true);
+    // Ekran tam değişirken döküm boş dönebiliyor: bir kez daha
+    if (r.tamam && r.cikti.indexOf('<hierarchy') === -1) r = await kabuk('uiautomator dump /dev/tty', 15000, true);
     if (!r.tamam || r.cikti.indexOf('<hierarchy') === -1) {
         return { tamam: false, hata: r.hata || 'Ekran okunamadı', sure: Date.now() - t0 };
     }
@@ -345,7 +356,7 @@ async function okut(veri, neden) {
     if (!veri || veri.length > 300 || /[^\x20-\x7e]/.test(veri) || veri.indexOf("'") !== -1) {
         return { tamam: false, hata: 'Geçersiz barkod' };
     }
-    const r = await kabuk('am broadcast -a ' + TARAYICI_YAYINI + ' --es data ' + tirnak(veri), 8000);
+    const r = await kabuk('am broadcast -a ' + TARAYICI_YAYINI + ' --es data ' + tirnak(veri), 8000, false, true);
     const tamam = r.tamam && /Broadcast completed/.test(r.cikti);
     kaydet('Okut ' + veri + (neden ? ' (' + neden + ')' : '') + (tamam ? '' : ' HATA ' + (r.hata || r.cikti)));
     return { tamam: tamam, hata: tamam ? '' : (r.hata || 'Yayın gönderilemedi') };

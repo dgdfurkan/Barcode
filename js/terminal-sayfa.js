@@ -12,6 +12,7 @@
     var durumSon = null;
     var bakiliyor = false;
     var onek = '';
+    var KOPRU_SURUM = '1.3.0';   // bu sayfayla gelen köprü
     // Telefonda köprü yok: yalnız durum görünür ve uzaktan kapatılır
     var MOBIL = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
     var uzak = null;          // hesaptaki terminalDurum (yöneten bilgisayarın nabzı)
@@ -41,6 +42,21 @@
     // Köprü ve cihaz
     // ----------------------------------------------------------------------
 
+    /** Köprü sayfanın beklediğinden eski mi */
+    function eskiMi(surum) {
+        var a = String(surum || '0').split('.').map(Number), b = KOPRU_SURUM.split('.').map(Number);
+        for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; }
+        return false;
+    }
+
+    /** Wi-Fi ile bağlıyken kablo neden kullanılmıyor */
+    function kabloNotu(d) {
+        if (d.kablo === 'unauthorized') return 'Kablo takılı ama terminal bu bilgisayara izin vermedi. Terminalin ekranındaki soruda "her zaman izin ver"i işaretleyip Tamam\'a bas.';
+        if (d.kablo) return 'Kablo takılı ama bağlantı kurulamadı. Kabloyu çıkarıp yeniden tak.';
+        if (d.cihaz.usbGuc) return 'Kablo şu an yalnız şarj ediyor, bilgisayar terminali kablodan göremiyor. Terminalde bildirimlerden USB\'ye dokunup Dosya Aktarımı\'nı seç; olmazsa kabloyu çıkarıp yeniden tak ya da başka kablo dene. Wi-Fi ile çalışmaya devam eder.';
+        return '';
+    }
+
     async function kopruBak() {
         if (bakiliyor) return;
         bakiliyor = true;
@@ -55,7 +71,9 @@
             return;
         }
         rozet('trsKopruRozet', 'iyi', 'Çalışıyor · ' + d.surum);
-        el('trsKopruNot').textContent = 'Köprü bu bilgisayarda çalışıyor. Penceresi açık kalmalı.';
+        el('trsKopruNot').textContent = eskiMi(d.surum)
+            ? 'Köprünün daha hızlı sürümü var. Siyah köprü penceresini kapat, masaüstündeki Jet Barkod Köprüsü\'ne çift tıkla.'
+            : 'Köprü bu bilgisayarda çalışıyor. Penceresi açık kalmalı.';
         el('trsKopruKurulum').hidden = true;
         cihazYaz(d);
     }
@@ -107,7 +125,7 @@
             satir('Pil', c.pil != null ? '%' + c.pil + (c.sarj ? ' · şarj oluyor' : '') : '') +
             satir('Getir Terminal', c.uygulama || 'kurulu değil');
         not.textContent = c.baglanti === 'wifi'
-            ? 'Kabloyu çıkarabilirsin. Cihaz yeniden başlarsa bir kez kabloyla bağlayıp Kablosuza Geç.'
+            ? kabloNotu(d) || 'Kabloyu çıkarabilirsin. Cihaz yeniden başlarsa bir kez kabloyla bağlayıp Kablosuza Geç.'
             : 'Kablo gevşekse Kablosuza Geç; sonra kabloyu çıkarabilirsin.';
         el('trsKablosuz').disabled = false;
     }
@@ -151,7 +169,7 @@
 
     function haplar(kok, liste, secili, yaz) {
         kok.innerHTML = liste.map(function (n) {
-            return '<button type="button" class="trs-hap" aria-pressed="' + (n === secili) + '" data-n="' + n + '">' + n + ' sn</button>';
+            return '<button type="button" class="trs-hap" aria-pressed="' + (n === secili) + '" data-n="' + n + '">' + String(n).replace('.', ',') + ' sn</button>';
         }).join('');
         kok.onclick = function (e) {
             var b = e.target.closest('.trs-hap');
@@ -198,7 +216,7 @@
         var a = T.ayar();
         anaCiz();
         haplar(el('trsGordum'), T.GORDUM_SECENEK, a.gordumSn, function (n) { T.ayarYaz({ gordumSn: n }); });
-        haplar(el('trsAralik'), T.ARALIK_SECENEK, a.aralikSn, function (n) { T.ayarYaz({ aralikSn: n }); });
+        haplar(el('trsAralik'), T.ARALIK_SECENEK, a.urunSn, function (n) { T.ayarYaz({ urunSn: n }); });
         var s = global.JBBanko ? global.JBBanko.secenekler() : { altSinir: 1, ustSinir: 120 };
         if (document.activeElement !== el('trsBankoAlt')) el('trsBankoAlt').value = s.altSinir;
         if (document.activeElement !== el('trsBankoUst')) el('trsBankoUst').value = s.ustSinir;

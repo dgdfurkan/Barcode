@@ -137,9 +137,10 @@ Siparişi Gördüm'e tek dokunuş: ekran 15 sn hiç değişmezse uygulama yenide
 (geç değişen ekranda ikinci dokunuş bir sonraki ekranın düğmesine düşüyordu). Sipariş ekranı banko yazısıyla ya da Siparişler'deki
 bankosuz sipariş önce terminaldeki kısa koddan (`order_id` son 4 hane), yoksa terminalde görünen ürün sayısından tanınır (`ekrandakiSiparis`;
 "ilk sipariş" / "sorun yaşadı" yazıları ekranı sıkıştırınca ürünlerin yalnız bir kısmı görünür, eşitlikte karar verilmez); banko kabulü kodun ekrana gelmesi ya da ekranın değişmesiyle.
-Son ürünle terminal kendisi kapatırsa bitiş sayılır. Aynı üründen 4'e kadar hepsi peş peşe (en az 450 ms arayla), sonda tek ekran kontrolü (`SERI_ADET`, `SERI_MS`). Depocu durumu (Müsait/Meşgul/Mola) asla değiştirilmez, yalnız gösterilir.
+Son ürünle terminal kendisi kapatırsa bitiş sayılır. Hız: ekran okuması (uiautomator) ~2,5 sn, her yayın ~1,4 sn (Android 7). Ürünler 8'e kadar gruplar halinde 0,5 sn arayla gider (`urunSn`, `GRUP_ADET`), grup sonunda tek ekran okunur;
+doğrulama terminalin "Kasalanan (n)" sayacıyla (`sayac`), eksik kalan yalnız satırından kesin bulunursa bir kez daha okutulur (`eksikBul`), yoksa durur. Bir üründen 5 ve üstü tek başına. Ana ekran kontrolü hata sözcüğünden önce gelir. Depocu durumu (Müsait/Meşgul/Mola) asla değiştirilmez, yalnız gösterilir.
 Tanı: son 16 ekran, eylemler, sayfa ve köprü kaydı hesaba yazılır (`asistan_ayar.terminalTani`); sorun olunca oradan okunur, depoya yazılmaz.
-Köprü 1.2.0 kablo takılıysa kabloyu seçer (ekran okuması daha hızlı), `/kayitlar` bugünkü kaydı verir.
+Köprü kablo takılıysa kabloyu seçer, `/kayitlar` bugünkü kaydı verir. 1.3.0: barkod yayınları üst üste binebilir, `/durum` kablonun neden kullanılmadığını söyler (`kablo`, `usbGuc`).
 Sayfanın en üstünde ana anahtar: kapalıyken köprü, cihaz ve ayar kartları gizli, köprüye sorulmaz; kapatınca terminale giden her eylem
 (`eylem()`) kesilir. Telefonda yalnız anahtar görünür, açık olanı kapatır (`terminalKomut` `kapat`, açılıştan eski komut sayılmaz: `acikZ`).
 Banko aralığı onaylanmadan hiçbir siparişe dokunulmaz. Ayarlar bu bilgisayarda (`jb_terminal_oto`),
