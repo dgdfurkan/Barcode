@@ -30,7 +30,7 @@ const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
 
-const SURUM = '1.3.0';
+const SURUM = '1.4.0';
 const PORT = Number(process.env.JB_KOPRU_PORT) || 47123;
 const UYGULAMA = 'com.getir.terminal';
 const TARAYICI_YAYINI = 'com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED';
@@ -136,9 +136,17 @@ function adb(args, sure) {
 let seciliCihaz = null;   // adb -s için seri ya da ip:port
 let sonCihazHatasi = '';
 let kabloDurumu = '';     // kablo adb listesinde ama hazır değilse: unauthorized, offline
+let wifiDurumu = '';      // hazir, izin, kapali, kopuk; adres bilinmiyorsa boş
+let bozuk = { seri: '', z: 0 };   // listede hazır görünüp komut kabul etmeyen bağlantı
 
-async function cihazlar() {
-    const r = await adb(['devices'], 6000);
+const IZIN_METNI = 'Terminalde izin sorusunu onayla (her zaman izin ver)';
+const KAPALI_METNI = 'Terminalde kablosuz kapalı; bir kez kabloyla bağla';
+
+function kabloMu(x) { return !/:\d+$/.test(x.seri); }
+
+/* hemen: sıraya girmeden. Nöbet, sipariş okutulurken kuyruğu bekletmesin. */
+async function cihazlar(hemen) {
+    const r = await (hemen ? adbHemen : adb)(['devices'], 6000);
     if (!r.tamam) return { liste: [], hata: r.hata.includes('ENOENT') ? 'adb bulunamadı' : r.hata };
     const liste = r.cikti.split(/\r?\n/).slice(1).map(function (s) {
         const p = s.trim().split(/\s+/);
@@ -150,26 +158,35 @@ async function cihazlar() {
 async function cihazSec() {
     const c = await cihazlar();
     if (c.hata) { seciliCihaz = null; sonCihazHatasi = c.hata; kabloDurumu = ''; return null; }
-    const kablo = c.liste.find(function (x) { return !/:\d+$/.test(x.seri); });
+    const kablo = c.liste.find(kabloMu);
     kabloDurumu = kablo && kablo.durum !== 'device' ? kablo.durum : '';
-    const hazir = c.liste.filter(function (x) { return x.durum === 'device'; });
+    const ip = ayarOku().ip;
+    const w = ip ? c.liste.find(function (x) { return x.seri === ip + ':5555'; }) : null;
+    wifiDurumu = !ip ? '' : w && w.durum === 'device' ? 'hazir' : w && w.durum === 'unauthorized' ? 'izin'
+        : !w && wifiSon.sonuc === 'kapali' ? 'kapali' : 'kopuk';
+    let hazir = c.liste.filter(function (x) { return x.durum === 'device'; });
     if (!hazir.length) {
         seciliCihaz = null;
-        sonCihazHatasi = c.liste.some(function (x) { return x.durum === 'unauthorized'; })
-            ? 'Cihaz bu bilgisayara izin vermedi (ekrandaki soruyu onaylayın)'
-            : 'Cihaz bağlı değil';
+        sonCihazHatasi = c.liste.some(function (x) { return x.durum === 'unauthorized'; }) ? IZIN_METNI
+            : wifiDurumu === 'kapali' ? KAPALI_METNI : 'Cihaz bağlı değil';
         return null;
     }
+    // Komut kabul etmeyen bağlantı, başkası varken seçilmez
+    if (Date.now() < bozuk.z) {
+        const saglam = hazir.filter(function (x) { return x.seri !== bozuk.seri; });
+        if (saglam.length) hazir = saglam;
+    }
     /* Kablo varsa önce kablo: ekran okuması Wi-Fi'dan belirgin hızlı */
-    const ip = ayarOku().ip;
-    const usb = hazir.find(function (x) { return !/:\d+$/.test(x.seri); });
+    const usb = hazir.find(kabloMu);
     const wifi = ip ? hazir.find(function (x) { return x.seri === ip + ':5555'; }) : null;
-    const once = seciliCihaz;
+    const once = sonSecilen;
     seciliCihaz = (usb || wifi || hazir[0]).seri;
-    if (once && once !== seciliCihaz) kaydet('Bağlantı değişti: ' + (usb && seciliCihaz === usb.seri ? 'kablo' : 'Wi-Fi'));
+    sonSecilen = seciliCihaz;
+    if (once !== seciliCihaz) kaydet((once ? 'Bağlantı değişti: ' : 'Bağlandı: ') + (usb && seciliCihaz === usb.seri ? 'kablo' : 'Wi-Fi'));
     sonCihazHatasi = '';
     return seciliCihaz;
 }
+let sonSecilen = '';
 
 /* es: sırayı beklemeden, öncekilerle aynı anda. Yalnız barkod yayını için:
    Android 7'de her yayın 1 sn'den uzun sürüyor, peş peşe okutmada üst üste
@@ -180,9 +197,27 @@ async function kabuk(komut, sure, ham, es) {
     const calistir = es ? adbHemen : adb;
     let r = await calistir(['-s', seciliCihaz, tur, komut], sure);
     if (!r.tamam && /not found|offline|no devices|closed/i.test(r.hata)) {
-        if (await cihazSec()) r = await calistir(['-s', seciliCihaz, tur, komut], sure);
+        if (/closed/i.test(r.hata) && ++kapaliSay >= 3) await bozukIsaretle(seciliCihaz);
+        let yeni = await cihazSec();
+        // Kablo çıktı: nöbeti beklemeden Wi-Fi'ya geçilir
+        const ip = ayarOku().ip;
+        if (!yeni && ip && Date.now() - wifiSon.z > 20000) { await wifiDene(ip); yeni = await cihazSec(); }
+        if (yeni) r = await calistir(['-s', seciliCihaz, tur, komut], sure);
     }
+    if (r.tamam) kapaliSay = 0;
     return r;
+}
+
+/* Bağlantı listede "device" ama her komuta "closed" diyorsa bir dakika
+   kenara alınır ve bağlantısı tazelenir; o sırada öbürü (Wi-Fi) kullanılır. */
+let kapaliSay = 0;
+async function bozukIsaretle(seri) {
+    kapaliSay = 0;
+    if (!seri || (bozuk.seri === seri && Date.now() < bozuk.z)) return;
+    bozuk = { seri: seri, z: Date.now() + 60000 };
+    kaydet('Bağlantı komut kabul etmiyor, tazeleniyor: ' + (kabloMu({ seri: seri }) ? 'kablo' : 'Wi-Fi'));
+    if (kabloMu({ seri: seri })) await adbHemen(['-s', seri, 'reconnect'], 5000);
+    else await adbHemen(['disconnect', seri], 5000);
 }
 
 /* Kabuğa giden tek parça metin: tek tırnak içinde, içindeki tek tırnak kaçışlı */
@@ -192,47 +227,108 @@ function tirnak(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
 // Wi-Fi: kopan kablo yüzünden kendiliğinden yeniden bağlanma
 // ---------------------------------------------------------------------------
 
-let baglaniyor = false;
+/* Bir kez "unauthorized" kalan bağlantıya adb connect "already connected"
+   deyip hiçbir şey yapmıyor; izin sonradan verilse bile öyle kalıyor. Bu
+   yüzden hazır olmayan bağlantı önce kesilir, sonra kurulur ve sonuç
+   connect'in yazısından değil cihaz listesinden okunur. */
+let wifiIsi = null;
+let wifiSon = { z: 0, sonuc: '', ip: '' };
+async function wifiDene(ip) {
+    while (wifiIsi) await wifiIsi;
+    wifiIsi = wifiDeneIc(ip).catch(function () { return 'kopuk'; });
+    try { return await wifiIsi; } finally { wifiIsi = null; }
+}
+async function wifiDeneIc(ip) {
+    const adres = ip + ':5555';
+    const bak = async function () {
+        const c = await cihazlar(true);
+        const x = c.liste.find(function (y) { return y.seri === adres; });
+        return x ? x.durum : '';
+    };
+    let sonuc = 'kopuk';
+    let d = await bak();
+    if (d === 'device') sonuc = 'hazir';
+    else {
+        if (d) await adbHemen(['disconnect', adres], 5000);
+        const r = await adbHemen(['connect', adres], 8000);
+        if (/refused|reddet|10061/i.test(r.cikti + r.hata)) sonuc = 'kapali';
+        else for (let i = 0; i < 8; i++) {
+            d = await bak();
+            if (d === 'device') { sonuc = 'hazir'; break; }
+            if (d === 'unauthorized') { sonuc = 'izin'; break; }
+            if (!d) break;
+            await new Promise(function (r2) { setTimeout(r2, 400); });
+        }
+    }
+    if (wifiSon.sonuc !== sonuc || wifiSon.ip !== ip) {
+        kaydet('Wi-Fi ' + ip + ': ' + ({ hazir: 'hazır', izin: 'terminalde izin bekliyor', kapali: 'terminalde kablosuz kapalı', kopuk: 'ulaşılamadı' })[sonuc]);
+    }
+    wifiSon = { z: Date.now(), sonuc: sonuc, ip: ip };
+    return sonuc;
+}
+
+/* İzin sorusu terminalde pencere açar: kablo çalışırken yeniden sorulmaz
+   (siparişin üstüne binerdi), kablo yokken 45 sn'de bir sorulur ki kullanıcı
+   kutuyu işaretlerken pencere yenilenmesin. */
+let nobette = false;
+let usbOnce = null;
 async function wifiNobet() {
-    if (baglaniyor) return;
-    const c = await cihazlar();
-    // Kablo takıldıysa ya da çıktıysa seçim yenilenir
-    const usb = c.liste.find(function (x) { return x.durum === 'device' && !/:\d+$/.test(x.seri); });
-    if (usb ? seciliCihaz !== usb.seri : (seciliCihaz && !/:\d+$/.test(seciliCihaz))) await cihazSec();
-    const ip = ayarOku().ip;
-    if (!ip) return;
-    if (c.liste.some(function (x) { return x.seri === ip + ':5555' && x.durum === 'device'; })) return;
-    baglaniyor = true;
+    if (nobette) return;
+    nobette = true;
     try {
-        const r = await adb(['connect', ip + ':5555'], 6000);
-        if (/connected to/i.test(r.cikti)) kaydet('Wi-Fi bağlantısı kuruldu: ' + ip);
-    } finally { baglaniyor = false; }
+        const c = await cihazlar(true);
+        if (c.hata) return;
+        const usb = c.liste.find(function (x) { return x.durum === 'device' && kabloMu(x); });
+        const seri = usb ? usb.seri : '';
+        const degisti = usbOnce !== seri;   // açılışta da bir kez
+        usbOnce = seri;
+        if (degisti) await cihazSec();
+        const ip = ayarOku().ip;
+        if (!ip) return;
+        const w = c.liste.find(function (x) { return x.seri === ip + ':5555'; });
+        const d = w ? w.durum : '';
+        if (d === 'device') {
+            if (wifiSon.sonuc !== 'hazir') await wifiDene(ip);
+            return;
+        }
+        const ara = degisti ? 0 : d === 'unauthorized' ? (seri ? Infinity : 45000) : (seri ? 60000 : 9000);
+        if (Date.now() - wifiSon.z < ara) return;
+        await wifiDene(ip);
+        await cihazSec();
+    } finally { nobette = false; }
 }
 
 async function kablosuzaGec() {
     const c = await cihazlar();
-    const usb = c.liste.find(function (x) { return x.durum === 'device' && !/:\d+$/.test(x.seri); });
+    const usb = c.liste.find(function (x) { return x.durum === 'device' && kabloMu(x); });
     if (!usb) return { tamam: false, hata: 'Kabloyla bağlı cihaz yok' };
     const ipR = await adb(['-s', usb.seri, 'shell', 'ip -f inet addr show wlan0'], 6000);
     const m = /inet (\d+\.\d+\.\d+\.\d+)/.exec(ipR.cikti);
     if (!m) return { tamam: false, hata: 'Cihaz Wi-Fi\'a bağlı değil' };
-    await adb(['-s', usb.seri, 'tcpip', '5555'], 8000);
-    await new Promise(function (r) { setTimeout(r, 2500); });
-    const r = await adb(['connect', m[1] + ':5555'], 8000);
     ayarYaz({ ip: m[1] });
-    kaydet('Kablosuza geçildi: ' + m[1] + ' (' + r.cikti.trim() + ')');
+    let sonuc = await wifiDene(m[1]);
+    // Kablosuz mod yalnız kapalıysa açılır: açmak kablo bağlantısını da keser
+    if (sonuc === 'kapali' || sonuc === 'kopuk') {
+        await adb(['-s', usb.seri, 'tcpip', '5555'], 8000);
+        await new Promise(function (r) { setTimeout(r, 2500); });
+        sonuc = await wifiDene(m[1]);
+    }
+    kaydet('Kablosuza geç: ' + m[1] + ' (' + sonuc + ')');
     await cihazSec();
-    return { tamam: true, ip: m[1], cikti: r.cikti.trim() };
+    return { tamam: sonuc === 'hazir', izin: sonuc === 'izin', ip: m[1], hata: wifiHatasi(sonuc) };
+}
+
+function wifiHatasi(sonuc) {
+    return sonuc === 'hazir' ? '' : sonuc === 'izin' ? IZIN_METNI : sonuc === 'kapali' ? KAPALI_METNI : 'Terminale ulaşılamadı';
 }
 
 async function wifiBaglan(ip) {
     if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(String(ip || ''))) return { tamam: false, hata: 'Geçersiz adres' };
-    const r = await adb(['connect', ip + ':5555'], 8000);
-    const tamam = /connected to/i.test(r.cikti);
-    if (tamam) ayarYaz({ ip: ip });
-    kaydet('Wi-Fi bağlan ' + ip + ': ' + (r.cikti.trim() || r.hata));
+    const sonuc = await wifiDene(ip);
+    if (sonuc === 'hazir' || sonuc === 'izin') ayarYaz({ ip: ip });
+    kaydet('Wi-Fi bağlan ' + ip + ': ' + sonuc);
     await cihazSec();
-    return { tamam: tamam, cikti: r.cikti.trim(), hata: tamam ? '' : (r.cikti.trim() || r.hata) };
+    return { tamam: sonuc === 'hazir', izin: sonuc === 'izin', hata: wifiHatasi(sonuc) };
 }
 
 // ---------------------------------------------------------------------------
@@ -262,7 +358,7 @@ function yerelAg() {
 
 async function durum() {
     const seri = await cihazSec();
-    const temel = { surum: SURUM, adb: ADB, cihaz: null, hata: sonCihazHatasi, kablo: kabloDurumu, bilgisayar: yerelAg(), kayitliIp: ayarOku().ip || '' };
+    const temel = { surum: SURUM, adb: ADB, cihaz: null, hata: sonCihazHatasi, kablo: kabloDurumu, wifi: wifiDurumu, bilgisayar: yerelAg(), kayitliIp: ayarOku().ip || '' };
     if (!seri) return temel;
     if (bilgiOnbellek.veri && bilgiOnbellek.veri.seri === seri && Date.now() - bilgiOnbellek.zaman < 15000) {
         temel.cihaz = bilgiOnbellek.veri;

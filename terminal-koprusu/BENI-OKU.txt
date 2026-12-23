@@ -19,7 +19,9 @@ MAC
 TERMİNALDE
 Geliştirici seçenekleri > USB hata ayıklama açık olmalı. Bilgisayar ilk kez
 bağlanınca terminalde izin sorusu çıkarsa "Bu bilgisayara her zaman izin ver"i
-işaretleyip Tamam'a basın.
+işaretleyip Tamam'a basın. Kutu işaretlenmezse kablo her çıktığında yeniden
+sorar ve bağlantı o arada kesilir.
+Kablo ve Wi-Fi birlikte hazırsa biri koptuğunda diğeriyle sürer.
 
 GÜVENLİK
 Köprü yalnız bu bilgisayardan ve Jet Barkod sayfalarından gelen isteğe cevap

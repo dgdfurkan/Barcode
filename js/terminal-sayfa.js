@@ -12,7 +12,7 @@
     var durumSon = null;
     var bakiliyor = false;
     var onek = '';
-    var KOPRU_SURUM = '1.3.0';   // bu sayfayla gelen köprü
+    var KOPRU_SURUM = '1.4.0';   // bu sayfayla gelen köprü
     // Telefonda köprü yok: yalnız durum görünür ve uzaktan kapatılır
     var MOBIL = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
     var uzak = null;          // hesaptaki terminalDurum (yöneten bilgisayarın nabzı)
@@ -41,6 +41,8 @@
     // ----------------------------------------------------------------------
     // Köprü ve cihaz
     // ----------------------------------------------------------------------
+
+    var IZIN_ADIM = 'Terminalin ekranında izin sorusu var: "Bu bilgisayara her zaman izin ver" kutusunu işaretle, sonra Tamam\'a bas. Soru görünmüyorsa kabloyu çıkarıp tak.';
 
     /** Köprü sayfanın beklediğinden eski mi */
     function eskiMi(surum) {
@@ -72,7 +74,7 @@
         }
         rozet('trsKopruRozet', 'iyi', 'Çalışıyor · ' + d.surum);
         el('trsKopruNot').textContent = eskiMi(d.surum)
-            ? 'Köprünün daha hızlı sürümü var. Siyah köprü penceresini kapat, masaüstündeki Jet Barkod Köprüsü\'ne çift tıkla.'
+            ? 'Köprünün yeni sürümü var: bağlantı koparsa kendisi toparlıyor. Siyah köprü penceresini kapat, masaüstündeki Jet Barkod Köprüsü\'ne çift tıkla.'
             : 'Köprü bu bilgisayarda çalışıyor. Penceresi açık kalmalı.';
         el('trsKopruKurulum').hidden = true;
         cihazYaz(d);
@@ -104,15 +106,17 @@
             g.className = 'trs-girdi' + (onek ? '' : ' trs-girdi--genis');
             g.placeholder = onek ? 'Son sayı' : 'Terminalin IP adresi';
             var yer = 'Terminalde Ayarlar > Telefon hakkında > Durum > IP adresi.';
-            not.textContent = /izin/.test(d.hata || '')
-                ? d.hata + '.'
+            var izin = /izin/.test(d.hata || ''), kapali = /kablosuz kapalı/.test(d.hata || '');
+            not.textContent = izin ? IZIN_ADIM
+                : kapali ? 'Terminal yeniden başlamış, kablosuz bağlantısı kapalı. Kabloyu tak, sonra burada çıkan Kablosuza Geç\'e bas.'
                 : onek
                     ? yer + ' Adres ' + onek + '… diye başlar; yalnız sondaki sayıyı yaz.'
                     : yer + ' Adresi aşağıya yaz.';
-            if (d.kayitliIp) not.textContent += ' Son bağlanılan ' + d.kayitliIp + '; terminal açık ve aynı Wi-Fi\'daysa kendiliğinden bağlanır.';
+            if (d.kayitliIp && !izin && !kapali) not.textContent += ' Son bağlanılan ' + d.kayitliIp + '; terminal açık ve aynı Wi-Fi\'daysa kendiliğinden bağlanır.';
             return;
         }
-        eylem.hidden = c.baglanti === 'wifi';
+        // Kablo sürerken Wi-Fi da hazırsa yapılacak bir şey yok
+        eylem.hidden = c.baglanti === 'wifi' || d.wifi === 'hazir';
         el('trsKablosuz').hidden = false;
         el('trsIpAlan').hidden = true;
         el('trsBaglan').hidden = true;
@@ -122,10 +126,13 @@
             satir('Cihaz', ((c.uretici || '') + ' ' + (c.model || '')).trim()) +
             satir('Android', c.android) +
             satir('Bağlantı', c.baglanti === 'wifi' ? 'Wi-Fi · ' + c.ip : 'Kablo' + (c.ip ? ' · Wi-Fi adresi ' + c.ip : '')) +
+            (c.baglanti === 'wifi' || d.wifi == null ? '' : satir('Yedek Bağlantı', d.wifi === 'hazir' ? 'Wi-Fi hazır' : 'Wi-Fi hazır değil')) +
             satir('Pil', c.pil != null ? '%' + c.pil + (c.sarj ? ' · şarj oluyor' : '') : '') +
             satir('Getir Terminal', c.uygulama || 'kurulu değil');
         not.textContent = c.baglanti === 'wifi'
             ? kabloNotu(d) || 'Kabloyu çıkarabilirsin. Cihaz yeniden başlarsa bir kez kabloyla bağlayıp Kablosuza Geç.'
+            : d.wifi === 'hazir' ? 'Kablo koparsa okutma kendiliğinden Wi-Fi ile sürer.'
+            : d.wifi === 'izin' ? 'Kablo koparsa okutma durur, Wi-Fi izin bekliyor. Kablosuza Geç\'e bas; terminalde çıkan soruda "her zaman izin ver"i işaretleyip Tamam de.'
             : 'Kablo gevşekse Kablosuza Geç; sonra kabloyu çıkarabilirsin.';
         el('trsKablosuz').disabled = false;
     }
@@ -142,7 +149,8 @@
         var b = el('trsKablosuz');
         b.disabled = true;
         var r = await T.kopru('/kablosuz', {}, 40000);
-        if (r && r.tamam) { bildir('Kablosuza geçildi: ' + r.ip); T.kayitEkle('Kablosuza geçildi'); }
+        if (r && r.tamam) { bildir('Wi-Fi hazır: ' + r.ip); T.kayitEkle('Kablosuza geçildi'); }
+        else if (r && r.izin) uyari(IZIN_ADIM);
         else uyari('Kablosuza geçilemedi: ' + ((r && r.hata) || 'köprü cevap vermedi'));
         kopruBak();
     }
@@ -155,9 +163,12 @@
             return;
         }
         el('trsBaglan').disabled = true;
-        var r = await T.kopru('/baglan', { ip: ip }, 20000);
+        var r = await T.kopru('/baglan', { ip: ip }, 30000);
+        // Eski köprü izinsiz bağlantıya da "bağlandı" diyor: cihaz gerçekten cevap veriyor mu
+        var d = r && r.tamam ? await T.kopru('/durum', null, 12000) : null;
         el('trsBaglan').disabled = false;
-        if (r && r.tamam) { bildir('Wi-Fi ile bağlandı: ' + ip); el('trsIp').value = ''; }
+        if ((r && r.izin) || (d && !d.cihaz && /izin/.test(d.hata || ''))) uyari(IZIN_ADIM);
+        else if (d && d.cihaz) { bildir('Wi-Fi ile bağlandı: ' + ip); el('trsIp').value = ''; }
         else uyari(ip + ' adresine bağlanılamadı. Terminal açık ve bu bilgisayarla aynı Wi-Fi\'da mı, adres doğru mu? Terminalde izin sorusu çıktıysa onayla.');
         durumSon = null;
         kopruBak();
