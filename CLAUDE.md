@@ -139,6 +139,7 @@ pişirme saati aynı istekten (`FromFrozenToPicking`, Donuk > Toplama), saniyesi
 
 kontrol panelindeki fırın bildirimi (`moduller/firin-uyari.js`) 340 px, daralmış gelir: başlık + tek satır özet ("08-12 · 10 adet pişir"),
 yeni uyarı gelince (yeni ürün ya da eylem/tür değişti, adet değil) kendiliğinden açılır, 10 sn - 5 dk sonra iner, fare üstündeyken inmez (`jbaFirinPano`),
+ACİL PİŞİR varken her zaman açık gelir (sayfa açılışı ve "Kapalı Kalsın" dahil), `acil` süresi (5, 10, 20 dk, hiç; varsayılan 5 dk, 1.0.25) kadar açık durur, elle kapatılırsa yeni acile kadar kapalı kalır,
 başlığa ya da çarpının yanındaki oka basınca liste açılır, sayfa yenilenince yine daralmış;
 sipariş kartı kapalı başlar, tıklayınca açılır; saatler düğmesinin üstüne gelince pencere hemen açılır (120 ms), çıkınca kapanır (150 ms),
 sola pencereye giden fareye geçiş üçgeni var; tıklayınca sabitlenir.

@@ -222,9 +222,10 @@
     var firinPano = document.getElementById('firinPano');
     if (firinPano) {
         var PANO_SURE = [0, 10, 15, 60, 300];
-        var panoDeger = { ac: true, kucul: 300 };
+        var PANO_ACIL = [0, 300, 600, 1200];
+        var panoDeger = { ac: true, kucul: 300, acil: 300 };
         var panoCiz = function () {
-            var v = { ac: panoDeger.ac ? '1' : '0', kucul: String(panoDeger.kucul) };
+            var v = { ac: panoDeger.ac ? '1' : '0', kucul: String(panoDeger.kucul), acil: String(panoDeger.acil) };
             Array.prototype.forEach.call(firinPano.querySelectorAll('[data-pano]'), function (g) {
                 var alan = g.getAttribute('data-pano');
                 Array.prototype.forEach.call(g.querySelectorAll('button'), function (b) {
@@ -234,7 +235,8 @@
         };
         chrome.storage.local.get('jbaFirinPano', function (r) {
             var a = r && r.jbaFirinPano;
-            panoDeger = { ac: !(a && a.ac === false), kucul: a && PANO_SURE.indexOf(Number(a.kucul)) > -1 ? Number(a.kucul) : 300 };
+            panoDeger = { ac: !(a && a.ac === false), kucul: a && PANO_SURE.indexOf(Number(a.kucul)) > -1 ? Number(a.kucul) : 300,
+                acil: a && a.acil != null && PANO_ACIL.indexOf(Number(a.acil)) > -1 ? Number(a.acil) : 300 };
             panoCiz();
         });
         firinPano.addEventListener('click', function (e) {
@@ -243,9 +245,10 @@
             var alan = b.closest('[data-pano]').getAttribute('data-pano');
             var d = b.getAttribute('data-deger');
             if (alan === 'ac') panoDeger.ac = d === '1';
+            else if (alan === 'acil') panoDeger.acil = Number(d);
             else panoDeger.kucul = Number(d);
             panoCiz();
-            chrome.storage.local.set({ jbaFirinPano: { ac: panoDeger.ac, kucul: panoDeger.kucul } });
+            chrome.storage.local.set({ jbaFirinPano: { ac: panoDeger.ac, kucul: panoDeger.kucul, acil: panoDeger.acil } });
         });
     }
 

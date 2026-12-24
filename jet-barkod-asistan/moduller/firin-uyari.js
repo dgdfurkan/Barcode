@@ -21,7 +21,10 @@
  * Yeni uyarı gelince (listede olmayan ürün ya da ürünün uyarısı değişti) kart
  * kendiliğinden açılır, ayardaki süre (10 sn - 5 dk) dolunca tek satıra iner.
  * Fare kartın üstündeyken inmez. Ayar Asistan > Fırın > Fırın Bildirimi
- * (jbaFirinPano: { ac, kucul sn }; kucul 0 = inmez).
+ * (jbaFirinPano: { ac, kucul sn, acil sn }; 0 = inmez).
+ * ACİL PİŞİR varken kart hep açık gelir (sayfa yenilense, "Kapalı Kalsın"
+ * seçili olsa bile) ve `acil` süresi kadar açık durur (5, 10, 20 dk ya da hiç
+ * kapanmaz). Elle kapatılırsa yeni bir acil gelene kadar kapalı kalır.
  * Sağ üstteki çarpı kartı yalnız bir tur gizler: seçilen kontrol sıklığı
  * (15 sn, 30 sn, 1 dk...) dolunca, pişirme hâlâ gerekiyorsa kart geri gelir.
  * Kalıcı susturma yok; o ürün başına erteleme. Bilinen durum için ürün başına 1-4 saat ertelenebiliyor
@@ -47,8 +50,10 @@
 
     var etkin = false;
     var panoAcik = false;   // daralmış başlar; başlık ya da okla açılır (sayfa yenilenince yine kapalı)
-    /* Asistan ayarı (jbaFirinPano): yeni uyarı gelince aç, açık kart kaç saniye sonra insin (0: inmez) */
-    var panoAyar = { ac: true, kucul: 300 };
+    /* Asistan ayarı (jbaFirinPano): yeni uyarı gelince aç, açık kart kaç saniye sonra insin (0: inmez);
+       acil: kartta ACİL PİŞİR varken geçerli süre */
+    var panoAyar = { ac: true, kucul: 300, acil: 300 };
+    var acilVar = false;
     var kuculZamanlayici = null;
     /* Son çizimdeki uyarılar (ad|eylem|tür); null: sayfa açıldı, henüz veri gelmedi (ilk liste yeni sayılmaz) */
     var gorulen = null;
@@ -1018,24 +1023,37 @@
     function kuculKur() {
         clearTimeout(kuculZamanlayici);
         kuculZamanlayici = null;
-        if (!panoAcik || !kok || !(panoAyar.kucul > 0)) return;
+        var sure = kuculSuresi();
+        if (!panoAcik || !kok || !(sure > 0)) return;
         kuculZamanlayici = setTimeout(function () {
             kuculZamanlayici = null;
             if (!panoAcik || !kok) return;
             if (kok.querySelector('.pano:hover, .gecmis:hover')) { kuculKur(); return; }
             panoAyarla(false);
-        }, panoAyar.kucul * 1000);
+        }, sure * 1000);
     }
 
-    /* Yeni uyarı: önceki çizimde olmayan ürün ya da ürünün eylemi/türü değişti (adet değişimi yeni sayılmaz) */
+    /* Saniye; 0 inmez. "Küçülmesin" seçiliyse acil kart da inmez */
+    function kuculSuresi() {
+        return acilVar && panoAyar.kucul > 0 ? panoAyar.acil : panoAyar.kucul;
+    }
+
+    /* Kartta "ACİL PİŞİR" yazan satır */
+    function acilMi(u) {
+        return !u.cikar && (u.seviye === 'danger' || u.seviye === 'urgent-prep');
+    }
+
+    /* Yeni uyarı: önceki çizimde olmayan ürün ya da ürünün eylemi/türü değişti (adet değişimi yeni sayılmaz).
+       acil: yeni gelenlerin içinde acil pişirme var; sayfa açılışındaki ilk listede acil de yeni sayılır */
     function yeniUyariVar(liste) {
         var imz = liste.map(function (u) {
             var c = u.cikar ? sayi(u.raf) : sayi(u.eskiCikar);
             return u.ad + '|' + (c > 0 ? 'c' : '') + (!u.cikar && sayi(u.pisir) > 0 ? 'p' : '') + '|' + (u.acil ? 'acil' : u.seviye);
         });
-        var yeni = gorulen !== null && imz.some(function (x) { return gorulen.indexOf(x) < 0; });
+        var ilk = gorulen === null;
+        var yeniler = liste.filter(function (u, i) { return ilk || gorulen.indexOf(imz[i]) < 0; });
         gorulen = imz;
-        return yeni;
+        return { yeni: !ilk && yeniler.length > 0, acil: yeniler.some(acilMi) };
     }
 
     function panoAyarOku(sonra) {
@@ -1045,7 +1063,8 @@
                 var a = r && r.jbaFirinPano;
                 panoAyar = {
                     ac: !(a && a.ac === false),
-                    kucul: a && [0, 10, 15, 60, 300].indexOf(Number(a.kucul)) > -1 ? Number(a.kucul) : 300
+                    kucul: a && [0, 10, 15, 60, 300].indexOf(Number(a.kucul)) > -1 ? Number(a.kucul) : 300,
+                    acil: a && a.acil != null && [0, 300, 600, 1200].indexOf(Number(a.acil)) > -1 ? Number(a.acil) : 300
                 };
                 if (sonra) sonra();
             });
@@ -1155,7 +1174,13 @@
         // Yeni uyarı gelince kart kendiliğinden açılır (ayar); liste boşalınca bir sonraki uyarı yeni sayılır
         var kendiAc = false;
         // (kart zaten açıksa inme süresi baştan başlar: yeni uyarı tam süre görünsün)
-        if (!son.sim && (son.veri || gorulen !== null) && yeniUyariVar(liste) && panoAyar.ac) kendiAc = true;
+        // Acil pişirme ayardan bağımsız açar
+        var oncekiAcil = acilVar;
+        acilVar = liste.some(acilMi);
+        if (!son.sim && (son.veri || gorulen !== null)) {
+            var gelen = yeniUyariVar(liste);
+            kendiAc = gelen.acil || (gelen.yeni && panoAyar.ac);
+        }
         if (!liste.length) { panoAcik = false; kaldir(); return; }
         if (kendiAc) panoAcik = true;
 
@@ -1212,7 +1237,8 @@
             var odakSinif = odak && odak.classList ? ['saatler', 'ertele__ac'].filter(function (s) { return odak.classList.contains(s); })[0] : null;
             cizili.innerHTML = icerik;
             panoDurumYaz();
-            if (kendiAc) kuculKur();
+            // Acil geldi ya da bitti: geçerli süre değişti
+            if (kendiAc || oncekiAcil !== acilVar) kuculKur();
             var yeni = cizili.querySelector('.liste');
             if (yeni) yeni.scrollTop = st;
             if (odakAd != null && odakSinif) {
@@ -1449,7 +1475,7 @@
                 // Gerçek uyarı varken simülasyon gösterilirse süre bitince gerçek geri gelir
                 yeni.gercek = son && !son.sim ? son : (son && son.gercek) || null;
                 // Simülasyon gerçek kartın davranışını gösterir: ayar açıksa açılır, süresi dolunca iner
-                if (panoAyar.ac && liste.length) panoAcik = true;
+                if ((panoAyar.ac && liste.length) || liste.some(acilMi)) panoAcik = true;
                 ciz(yeni);
                 return false;
             }
