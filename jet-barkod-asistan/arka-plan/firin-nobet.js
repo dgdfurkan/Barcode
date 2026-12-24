@@ -28,6 +28,10 @@
  *     açıksa yalnız biri soruluyor. Sayfa köprüsü de 10 sn içinde ikinci
  *     isteği atmıyor.
  *   - Getir hata dönerse 2 dk beklenir.
+ *   - Birden çok panel sekmesi varsa önce öndeki sorulur; onun oturumu bayatsa
+ *     (401) sıradakine geçilir. Eskiden hep aynı bayat sekme soruluyor, fırın
+ *     öbür sekme sağlamken "http 401" deyip duruyordu. Panel yeni oturum
+ *     alınca bekleme biter; hiçbiri tazelenmezse arkadaki sekme yenilenir.
  *   - Sonuç Asistan simgesinde "Son kontrol" olarak görünüyor.
  * ============================================================================
  */
@@ -52,6 +56,8 @@ let satisZamanlayici = null;
 let kritikZamanlayici = null;
 let ayar = Object.assign({}, VARSAYILAN);
 let geceTemizlendi = false;
+const oturumReddi = new Map();   // sekme → ne zaman 401 aldı
+let redTuru = 0;                 // üst üste bütün sekmelerin reddedildiği tur
 
 async function ayarOku() {
     try {
@@ -75,14 +81,15 @@ async function alarmKur() {
 }
 
 /** Son kontrolün sonucu; Asistan simgesindeki pencere gösteriyor */
-function durumYaz(metin) {
-    chrome.storage.local.set({ jbaFirinDurum: { zaman: Date.now(), metin } }).catch(() => {});
+function durumYaz(metin, sorun) {
+    chrome.storage.local.set({ jbaFirinDurum: { zaman: Date.now(), metin, sorun: !!sorun } }).catch(() => {});
 }
 
 function sebepMetni(c) {
     const s = c && c.sebep;
     if (s === 'oturum') return 'Panel oturumu bekleniyor; birkaç saniye içinde yakalanır.';
     if (s === 'kapalı') return 'Fırın bildirimi bu sekmede kapalı.';
+    if (/^http 40[13]$/.test(s || '')) return 'Depo paneli oturumu yenileniyor; kendiliğinden yeniden denenecek.';
     if (s === 'zaman aşımı') return 'Panel cevap vermedi.';
     if (s) return 'Fırın verisi okunamadı (' + s + ').';
     return 'Panel sekmesi cevap vermedi; sekmeyi yenile.';
@@ -146,6 +153,40 @@ function hedefSekme(sekmeler) {
     return hazir.find((t) => t.active) || hazir[0] || null;
 }
 
+/** Sorulacak sekmeler: oturumu az önce reddedilen en sona, öndeki en başa; en çok 3 */
+function sekmeSirasi(sekmeler) {
+    const red = (t) => (Date.now() - (oturumReddi.get(t.id) || 0) < HATA_BEKLEME_MS ? 1 : 0);
+    return sekmeler.filter((t) => t.status === 'complete' && !t.discarded)
+        .sort((a, b) => red(a) - red(b) || (b.active ? 1 : 0) - (a.active ? 1 : 0)).slice(0, 3);
+}
+
+/** Bu cevap yalnız o sekmenin sorunu mu (öbür sekme sağlam olabilir) */
+function sekmeSorunu(c) {
+    return !c || /^(oturum|zaman aşımı|http 40[13])$/.test(c.sebep || '');
+}
+
+/** Sekmelere sırayla sorar, ilk sağlam cevabı döner */
+async function firinSor(sekmeler, mesaj) {
+    let ilk = null, reddedilen = 0;
+    const sira = sekmeSirasi(sekmeler);
+    for (const t of sira) {
+        let c = null;
+        try { c = (await chrome.tabs.sendMessage(t.id, mesaj)) || null; } catch (e) { c = null; /* betik yok */ }
+        if (c && c.ok) { oturumReddi.delete(t.id); redTuru = 0; return { cevap: c, hedef: t }; }
+        if (c && /^http 40[13]$/.test(c.sebep || '')) { oturumReddi.set(t.id, Date.now()); reddedilen++; }
+        // En anlamlı sebep: cevap veren sekmeninki
+        if (c && (!ilk || !ilk.sebep || ilk.sebep === 'oturum')) ilk = c;
+        if (!sekmeSorunu(c)) break;
+    }
+    if (reddedilen) {
+        // İki tur üst üste red: panel kendi yenilemiyor. Arkadaki sekme yenilenir (en çok 5 dk'da bir)
+        if (++redTuru >= 2 && typeof globalThis.jbaPanoYenile === 'function') {
+            for (const t of sira) if (oturumReddi.has(t.id)) globalThis.jbaPanoYenile(t);
+        }
+    }
+    return { cevap: ilk, hedef: null };
+}
+
 async function hakVarMi() {
     try {
         const r = await chrome.storage.local.get('jbaAcikModuller');
@@ -173,8 +214,7 @@ async function kontrol(sebep) {
     }
     geceTemizlendi = false;
 
-    const hedef = hedefSekme(sekmeler);
-    if (!hedef) return;
+    if (!hedefSekme(sekmeler)) return;
     const simdi = Date.now();
     if (simdi - sonKontrol < EN_AZ_ARA_MS) return;
     if (simdi - sonHata < HATA_BEKLEME_MS) return;
@@ -182,12 +222,12 @@ async function kontrol(sebep) {
     calisiyor = true;
     sonKontrol = simdi;
     try {
-        const cevap = await chrome.tabs.sendMessage(hedef.id, { type: 'JBA_FIRIN_SOR', mod: gunSonu ? 'cikar' : 'pisir' });
+        const { cevap, hedef } = await firinSor(sekmeler, { type: 'JBA_FIRIN_SOR', mod: gunSonu ? 'cikar' : 'pisir' });
         if (!cevap || !cevap.ok) {
             // Yalnız Getir'in hata döndüğü durum bekletir; oturum henüz
             // yakalanmadıysa ya da sekme cevap vermediyse sonraki turda yine denenir
             if (cevap && /^(http|ağ)/.test(cevap.sebep || '')) sonHata = Date.now();
-            durumYaz(sebepMetni(cevap));
+            durumYaz(sebepMetni(cevap), true);
             return;
         }
         // Pişirme önerisinden düşmüş ama donuğu gelmiş La Lorraine ürünleri (firin-tedarik.js);
@@ -211,7 +251,7 @@ async function kontrol(sebep) {
             : 'Acil pişirme yok (' + (cevap.stokluSayisi || 0) + ' ürün okundu).' + ert);
     } catch (e) {
         // Sekmede betik yok (yeni yüklendi, eski sürüm)
-        durumYaz(sebepMetni(null));
+        durumYaz(sebepMetni(null), true);
     } finally {
         calisiyor = false;
         // Kritik alarmda nabzın 2 sn adımını beklemeden tam 5 sn sonra
@@ -239,10 +279,8 @@ globalThis.jbaFirinNabiz = function () {
 async function simulasyon() {
     const sekmeler = await panolar();
     if (!sekmeler.length) return { ok: false, metin: 'Önce depo panelinde Siparişler ekranını aç.' };
-    const hedef = hedefSekme(sekmeler);
-    if (!hedef) return { ok: false, metin: 'Siparişler sekmesi henüz yüklenmedi.' };
-    let cevap = null;
-    try { cevap = await chrome.tabs.sendMessage(hedef.id, { type: 'JBA_FIRIN_SOR', sim: true }); } catch (e) { cevap = null; }
+    if (!hedefSekme(sekmeler)) return { ok: false, metin: 'Siparişler sekmesi henüz yüklenmedi.' };
+    const { cevap } = await firinSor(sekmeler, { type: 'JBA_FIRIN_SOR', sim: true });
     if (!cevap || !cevap.ok) {
         return { ok: false, metin: sebepMetni(cevap) };
     }
@@ -291,6 +329,16 @@ chrome.runtime.onMessage.addListener((istek, gonderen, cevapla) => {
         setTimeout(() => { sonKontrol = 0; kontrol('pano'); }, 6000);
         return false;
     }
+    // Panel yeni oturum aldı: 401 yüzünden bekleniyorsa beklemeden sor
+    if (istek.type === 'JBA_DEPO_JETON') {
+        const id = gonderen && gonderen.tab && gonderen.tab.id;
+        if (id && oturumReddi.delete(id)) {
+            redTuru = 0;
+            sonHata = 0;
+            setTimeout(() => { sonKontrol = 0; kontrol('oturum'); }, 1500);
+        }
+        return false;
+    }
     // Asistan simgesindeki "Simülasyonu Göster"
     if (istek.type === 'JBA_FIRIN_SIM') {
         simulasyon().then(cevapla, () => cevapla({ ok: false, metin: 'Simülasyon çalışmadı.' }));
@@ -304,5 +352,7 @@ chrome.runtime.onMessage.addListener((istek, gonderen, cevapla) => {
     }
     return false;
 });
+
+chrome.tabs.onRemoved.addListener((id) => { oturumReddi.delete(id); });
 
 alarmKur();

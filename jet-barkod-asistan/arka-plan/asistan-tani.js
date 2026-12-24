@@ -46,7 +46,9 @@ async function atSekme(url) {
 }
 
 async function atTopla() {
-    const r = await chrome.storage.local.get(['getir_api_info', 'jbaFranchiseYakalama', 'jbaFranchiseHesap', 'jbaFranchiseGonderim', 'jbaKuryeDurum', 'jbaFirinDurum', 'jbaFirinGizli', 'jbaGetirUrunDurum']);
+    const r = await chrome.storage.local.get(['getir_api_info', 'jbaFranchiseYakalama', 'jbaFranchiseHesap', 'jbaFranchiseGonderim', 'jbaKuryeDurum', 'jbaFirinDurum', 'jbaFirinGizli', 'jbaGetirUrunDurum', 'jbaFranchiseSonuc', 'jbaDepoYakalama']);
+    let izin = [];
+    try { izin = typeof globalThis.jbaEksikIzin === 'function' ? await globalThis.jbaEksikIzin() : []; } catch (e) { izin = []; }
     const bilgi = r.getir_api_info || null;
     const g = atGovde(bilgi && bilgi.token);
     const kurye = r.jbaKuryeDurum || null;
@@ -57,6 +59,9 @@ async function atTopla() {
         yakalama: r.jbaFranchiseYakalama || null,
         hesap: r.jbaFranchiseHesap || null,
         gonderim: r.jbaFranchiseGonderim || null,
+        kabul: r.jbaFranchiseSonuc || null,
+        depo: r.jbaDepoYakalama || null,
+        izin,
         kurye: kurye ? { z: kurye.zaman || null, hata: kurye.hata || null, eksik: kurye.eksik == null ? null : kurye.eksik, aktif: kurye.aktif == null ? null : kurye.aktif } : null,
         firin: r.jbaFirinDurum || null,
         urunAra: r.jbaGetirUrunDurum || null,
@@ -77,7 +82,9 @@ async function atYaz() {
         const imza = JSON.stringify(Object.assign({}, t, {
             kurye: t.kurye && { hata: t.kurye.hata, eksik: t.kurye.eksik },
             firin: t.firin && t.firin.metin,
-            gonderim: t.gonderim && t.gonderim.sonuc
+            gonderim: t.gonderim && t.gonderim.sonuc,
+            kabul: t.kabul && [t.kabul.ok, t.kabul.iat],
+            depo: null
         }));
         if (imza === atSonImza && Date.now() - atSonYazma < AT_TEKRAR_MS) return;
         const al = globalThis.jbaYetkiAl;

@@ -51,8 +51,48 @@
 
     <main class="icerik">
       <section class="bolum" id="bolum-durum" role="tabpanel" data-bolum="durum">
-        <header class="bolum__bas"><h2>Bu Sayfada Çalışanlar</h2><p>Açık sekmedeki Getir panelinde uyanan modüller ve hızlı eylemler.</p></header>
-        <div class="kart kart--liste"><div id="govde" class="govde"><p class="bos">Durum okunuyor...</p></div></div>
+        <header class="bolum__bas"><h2>Durum</h2><p>Oturumlar ve bu sayfada çalışan modüller.</p></header>
+        <div class="kart" id="oturumlar">
+          <div class="kart__bas"><h3>Oturumlar</h3><p>Kurye, stok ve fırın bilgisi bu oturumlarla okunur.</p></div>
+          <div class="oturumlar" aria-live="polite">
+            <div class="oturum" data-oturum="franchise">
+              <span class="nokta" aria-hidden="true"></span>
+              <div class="oturum__metin">
+                <p class="oturum__ust"><span class="oturum__ad">Franchise (Bayi Paneli)</span><span class="modul__durum oturum__rozet">Okunuyor</span></p>
+                <p class="oturum__detay">&nbsp;</p>
+              </div>
+              <button type="button" class="eylem oturum__dugme" data-yenile="franchise">Yenile</button>
+            </div>
+            <div class="oturum" data-oturum="depo">
+              <span class="nokta" aria-hidden="true"></span>
+              <div class="oturum__metin">
+                <p class="oturum__ust"><span class="oturum__ad">Depo Paneli</span><span class="modul__durum oturum__rozet">Okunuyor</span></p>
+                <p class="oturum__detay">&nbsp;</p>
+              </div>
+              <button type="button" class="eylem oturum__dugme" data-yenile="depo">Yenile</button>
+            </div>
+            <div class="oturum" data-oturum="hesap">
+              <span class="nokta" aria-hidden="true"></span>
+              <div class="oturum__metin">
+                <p class="oturum__ust"><span class="oturum__ad">Jet Barkod Hesabı</span><span class="modul__durum oturum__rozet">Okunuyor</span></p>
+                <p class="oturum__detay">&nbsp;</p>
+              </div>
+              <button type="button" class="eylem oturum__dugme" data-yenile="hesap">Yenile</button>
+            </div>
+            <div class="oturum" data-oturum="izin">
+              <span class="nokta" aria-hidden="true"></span>
+              <div class="oturum__metin">
+                <p class="oturum__ust"><span class="oturum__ad">Site İzinleri</span><span class="modul__durum oturum__rozet">Okunuyor</span></p>
+                <p class="oturum__detay">&nbsp;</p>
+              </div>
+              <button type="button" class="eylem oturum__dugme" data-yenile="izin">İzin Ver</button>
+            </div>
+          </div>
+        </div>
+        <div class="kart kart--liste">
+          <div class="kart__bas"><h3>Bu Sayfada Çalışanlar</h3><p>Açık sekmedeki Getir panelinde uyanan modüller ve hızlı eylemler.</p></div>
+          <div id="govde" class="govde"><p class="bos">Durum okunuyor...</p></div>
+        </div>
       </section>
 
       <section class="bolum" id="bolum-firin" role="tabpanel" data-bolum="firin" hidden>
@@ -375,6 +415,7 @@
 
   <script src="../ortak/ses-sentez.js"></script>
   <script src="kapi.js"></script>
+  <script src="oturum.js"></script>
   <script src="secici.js"></script>
 </body>
 </html>

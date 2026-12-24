@@ -48,7 +48,7 @@
         rozet.textContent = metin === 'yok' ? 'Modül yok' : metin + ' açık';
         rozet.className = 'rozet' + (sinif ? ' ' + sinif : '');
         var oz = document.getElementById('durumOzet');
-        if (oz) oz.textContent = metin === 'yok' ? 'Bu sayfada modül yok' : metin + ' modül açık';
+        if (oz && !oz.classList.contains('is-sorun')) oz.textContent = metin === 'yok' ? 'Bu sayfada modül yok' : metin + ' modül açık';
         document.body.classList.toggle('sayfa-acik', metin !== 'yok');
     }
 

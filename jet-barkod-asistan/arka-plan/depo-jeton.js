@@ -15,6 +15,7 @@
 const DJ_API = 'https://api.flowcobalt.com/api/depo-jeton';
 const DJ_SON = 'jbaDepoJetonSon';
 const DJ_ARA_MS = 20 * 1000;
+const DJ_YAKALAMA = 'jbaDepoYakalama';   // { z, iat, exp } oturum penceresi için, jeton yok
 
 let djBekleyen = null;
 let djZamanlayici = null;
@@ -95,6 +96,11 @@ chrome.runtime.onMessage.addListener((istek) => {
     const depo = String(istek.depo || '');
     if (jeton.indexOf('Bearer ') !== 0 || jeton.length > 4096 || !/^[a-f0-9]{24}$/.test(depo)) return false;
     djBekleyen = { jeton, depo };
+    try {
+        const p = jeton.slice(7).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const g = JSON.parse(atob(p + '='.repeat((4 - p.length % 4) % 4)));
+        chrome.storage.local.set({ [DJ_YAKALAMA]: { z: Date.now(), iat: g.iat || null, exp: g.exp || null } }).catch(() => {});
+    } catch (e) { /* çözülemedi */ }
     djPlanla();
     return false;
 });

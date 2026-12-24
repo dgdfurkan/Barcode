@@ -17,6 +17,7 @@
  */
 
 const FJ_API = 'https://api.flowcobalt.com/api/franchise-jeton';
+const FJ_API_IZIN = 'https://api.flowcobalt.com/*';
 const FJ_SON = 'jbaFranchiseJetonSon';
 const FJ_GONDERIM = 'jbaFranchiseGonderim';
 const FJ_TEKRAR_MS = 10 * 60 * 1000;
@@ -30,7 +31,20 @@ async function fjSonuc(metin, jeton) {
     try { await chrome.storage.local.set({ [FJ_GONDERIM]: { z: Date.now(), sonuc: metin, iat: (g && g.iat) || null } }); } catch (e) { /* sessiz */ }
 }
 
-async function fjGonder() {
+/** Cevap gelmedi: gerçekten ağ mı, yoksa Chrome'da site izni mi kapalı */
+async function fjAgSebebi() {
+    try { if (!(await chrome.permissions.contains({ origins: [FJ_API_IZIN] }))) return 'site izni kapalı'; } catch (e) { /* okunamadı */ }
+    return 'ağ';
+}
+
+/** Takılan istek sırayı kilitlemesin: 15 sn */
+async function fjIste(url, secenek) {
+    const ctrl = new AbortController();
+    const zaman = setTimeout(() => ctrl.abort(), 15000);
+    try { return await fetch(url, Object.assign({ signal: ctrl.signal }, secenek)); } finally { clearTimeout(zaman); }
+}
+
+async function fjGonder(zorla) {
     if (fjCalisiyor) return;
     fjCalisiyor = true;
     try {
@@ -40,7 +54,7 @@ async function fjGonder() {
         // Bitmiş jeton ya da yenileme jetonu hesaba gitmez
         if (!fjKullanilir(fjGovde(bilgi.token))) return;
         const son = r[FJ_SON] || {};
-        if (son.token === bilgi.token && Date.now() - (son.zaman || 0) < FJ_TEKRAR_MS) return;
+        if (!(zorla === true) && son.token === bilgi.token && Date.now() - (son.zaman || 0) < FJ_TEKRAR_MS) return;
 
         const al = globalThis.jbaYetkiAl;
         if (typeof al !== 'function') return;
@@ -54,7 +68,7 @@ async function fjGonder() {
         let cevap = null;
         for (let deneme = 0; deneme < 2; deneme++) {
             try {
-                cevap = await fetch(FJ_API, {
+                cevap = await fjIste(FJ_API, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + yetki.token },
                     body: govde
@@ -64,7 +78,7 @@ async function fjGonder() {
             }
             if (cevap && cevap.status === 401 && deneme === 0) {
                 yetki = await al(true);
-                if (!yetki) return;
+                if (!yetki) { await fjSonuc('Jet Barkod oturumu yok', bilgi.token); return; }
                 continue;
             }
             break;
@@ -76,7 +90,7 @@ async function fjGonder() {
         }
         let yazildi = null;
         if (cevap && cevap.ok) { try { yazildi = (await cevap.json()).yazildi; } catch (e) { yazildi = null; } }
-        await fjSonuc(!cevap ? 'ağ' : cevap.ok ? (yazildi === false ? 'hesaptaki aynı ya da daha yeni' : 'yazıldı') : 'http ' + cevap.status, bilgi.token);
+        await fjSonuc(!cevap ? await fjAgSebebi() : cevap.ok ? (yazildi === false ? 'hesaptaki aynı ya da daha yeni' : 'yazıldı') : 'http ' + cevap.status, bilgi.token);
     } catch (e) {
         /* sessiz: bir sonraki dakikada tekrar denenir */
     } finally {
@@ -143,7 +157,7 @@ async function fjHesaptanAl(zorla) {
         if (!y || !y.token || !y.username) return false;
         let b = null;
         try {
-            const r = await fetch(FJ_KOK + '/rest/v1/users?select=api:counting_data->_api_info&username=eq.' + encodeURIComponent(y.username), {
+            const r = await fjIste(FJ_KOK + '/rest/v1/users?select=api:counting_data->_api_info&username=eq.' + encodeURIComponent(y.username), {
                 headers: { Accept: 'application/json', Authorization: 'Bearer ' + y.token }
             });
             if (!r.ok) throw new Error('hesap ' + r.status);
@@ -181,9 +195,13 @@ async function fjHesaptanAl(zorla) {
 
 /* Kurye uyarısı ve fırın jeton bitmiş ya da 401 aldıysa çağırır (zorla) */
 globalThis.jbaFranchiseTazele = fjHesaptanAl;
+globalThis.jbaFranchiseGonder = fjGonder;
 
 chrome.alarms.create(FJ_ALARM, { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener((a) => {
-    if (a.name === FJ_ALARM) fjHesaptanAl(false).then(fjGonder);
+    if (a.name !== FJ_ALARM) return;
+    const esitle = globalThis.jbaBayiJetonuEsitle;
+    Promise.resolve(typeof esitle === 'function' ? esitle() : false).catch(() => false)
+        .then(() => fjHesaptanAl(false)).then(() => fjGonder());
 });
 fjHesaptanAl(false).then(fjPlanla);

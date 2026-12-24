@@ -167,6 +167,7 @@ async function knGetir(o, yol, govde) {
     } finally {
         clearTimeout(zaman);
     }
+    if (r.status === 401 && typeof globalThis.jbaFranchiseSonuc === 'function') globalThis.jbaFranchiseSonuc(false, o.yetki);
     if (r.status === 401 || r.status === 403) { const h = new Error('oturum'); h.kod = 'oturum'; throw h; }
     if (!r.ok) throw new Error('http ' + r.status);
     return r.json();
@@ -422,6 +423,7 @@ async function knKontrol(zorla) {
         const plan = await knGetir(o, '/warehouses/courier-plan/' + sehir + '?currentDate=' + saatBasi.getTime());
         const kur = await knGetir(o, '/courier/filter', { isLoggedIn: true });
         const sonuc = knHesapla(plan, kur && kur.couriers, o.depo, Date.now());
+        if (typeof globalThis.jbaFranchiseSonuc === 'function') globalThis.jbaFranchiseSonuc(true, o.yetki);
         await knIadeEkle(o, sonuc);
         await knGrupTakip(sonuc);
         if (no !== knCalismaNo) return;   // kilit aşıldı, daha yeni bir kontrol çalışıyor
@@ -451,6 +453,7 @@ async function knKontrol(zorla) {
 
 /* Sipariş panosu nöbetçisi her 2 sn çağırır (arka-plan/pano-nobet.js) */
 globalThis.jbaKuryeNabiz = function () { knKontrol(false); };
+globalThis.jbaKuryeSimdi = function () { knSonKontrol = 0; knKontrol(false); };
 
 /* Simülasyon: her basışta rastgele. Oturum varsa deponun O ANKİ gerçek verisi
    okunur (plan, kuryeler, durumları, süreleri) ve 1-3 kuryeye uydurma bir sorun

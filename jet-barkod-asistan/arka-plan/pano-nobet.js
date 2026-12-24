@@ -80,15 +80,20 @@ chrome.tabs.onUpdated.addListener((id, degisim, t) => {
 });
 
 chrome.runtime.onMessage.addListener((istek, gonderen) => {
-    if (!istek || istek.type !== 'JBA_PANO_BAYAT') return false;
-    const t = gonderen && gonderen.tab;
+    if (istek && istek.type === 'JBA_PANO_BAYAT') panoYenile(gonderen && gonderen.tab);
+    return false;
+});
+
+/** Donmuş pano sekmesini yeniler. Fırın nöbetçisi de çağırır (oturum tazelenmiyorsa). */
+function panoYenile(t) {
     if (!t || !t.id) return false;
     // Kullanıcı panele bakıyorsa altından yenileme yapılmaz
     if (t.active) return false;
     if (Date.now() - (sonYenileme.get(t.id) || 0) < YENILEME_ARASI_MS) return false;
     sonYenileme.set(t.id, Date.now());
     chrome.tabs.reload(t.id).catch(() => {});
-    return false;
-});
+    return true;
+}
+globalThis.jbaPanoYenile = panoYenile;
 
 basla();

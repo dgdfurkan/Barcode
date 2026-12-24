@@ -1,21 +1,26 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.23",
+ "surum": "1.0.24",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
-   "boy": 15302,
-   "sha": "3becedca60cc7735ef7d9ab3617749161e3e8b16f688152236b8d26142f2b28d"
+   "boy": 16341,
+   "sha": "6a3b480073ffa980336938e4e78e48c16c211172b900766f6d0a13c7102c279e"
   },
   {
    "yol": "arayuz/kapi.html",
-   "boy": 26865,
-   "sha": "ba661b4a96aafb991f0e5f6a43233b237a573bbd90b47a7bdc3ca202e5c5c770"
+   "boy": 29265,
+   "sha": "375e43bf86d0dad1aa205df1a81615451471bb9c21ace776e5dfc4594c29c80b"
   },
   {
    "yol": "arayuz/kapi.js",
-   "boy": 39610,
-   "sha": "f64981bcc648f654aeb9750ea4b6daf40269e073e52f8b51d3ca45d66cf5102d"
+   "boy": 39648,
+   "sha": "dd1abceb6810b983080cd22c0557104481a1bd7a468547f2ce9ab4dd7d72f514"
+  },
+  {
+   "yol": "arayuz/oturum.js",
+   "boy": 8587,
+   "sha": "9f3a41ab77a204c16237ff7d86d3abc4434c9fb1ddf25f32198d2e03304a64d1"
   },
   {
    "yol": "arayuz/secici.js",
@@ -34,8 +39,8 @@
   },
   {
    "yol": "arka-plan/asistan-tani.js",
-   "boy": 4868,
-   "sha": "99e391f6732617898ebc8edca57332b441f39bd3c2910f6d8ce61c8066b2c7dd"
+   "boy": 5237,
+   "sha": "f18046a1042feb46872cbe51e6ad40b22ae40da9381ec770294e2149b364a13b"
   },
   {
    "yol": "arka-plan/ayar-yedek.js",
@@ -44,8 +49,8 @@
   },
   {
    "yol": "arka-plan/depo-jeton.js",
-   "boy": 6649,
-   "sha": "63136948a6f71145c49b702b78d5d76b9c46adf3a22b89944a27ebbd4cd76131"
+   "boy": 7083,
+   "sha": "e410d90f0a0f986a4c8ff556d45890060bb66ad77c6c98f45f98524ebab073d8"
   },
   {
    "yol": "arka-plan/dusuk-stok.js",
@@ -64,8 +69,8 @@
   },
   {
    "yol": "arka-plan/firin-nobet.js",
-   "boy": 13499,
-   "sha": "a39ac8c0087af1c4ad94346e71c24e10a59c980faeaeb8fceaa337feb97519be"
+   "boy": 16120,
+   "sha": "23fa55aa1a3892b15d753d6e479ba356960293f2db648ad4c430cd8aa95861ef"
   },
   {
    "yol": "arka-plan/firin-ses.js",
@@ -74,13 +79,13 @@
   },
   {
    "yol": "arka-plan/firin-tedarik.js",
-   "boy": 26381,
-   "sha": "a8360080c98dce57f26ad86cbb774b352949ad917f867c11a06f8a854dea355b"
+   "boy": 26537,
+   "sha": "21e568fb0a1b3b1629822bc6ad90ce2c63744009b160f9b0ee50ec6954b99ea7"
   },
   {
    "yol": "arka-plan/franchise-jeton.js",
-   "boy": 8757,
-   "sha": "91c90ee1a013dcd3a231cd12a27af1d005f2cd315add8fa39f6430d567824df8"
+   "boy": 9705,
+   "sha": "364394ae802273cf7f67debab14589da65b7b753fc6870d8f4c0ecfd3ca14493"
   },
   {
    "yol": "arka-plan/gece-raporu.js",
@@ -114,13 +119,18 @@
   },
   {
    "yol": "arka-plan/kurye-nobet.js",
-   "boy": 29318,
-   "sha": "5348d1bdfee3261b158da171817de1bccd5427ef3df4a3861bedfd2e4774517c"
+   "boy": 29633,
+   "sha": "b2b691f8f94711e1d2fac3ab2760807d787ae36bc0c2a604b837941cc37473c9"
+  },
+  {
+   "yol": "arka-plan/oturum-durum.js",
+   "boy": 9692,
+   "sha": "14dc0d6d3756f7e9affb8674f522861aad7ac2224f0445b2aabd3630b485cfe6"
   },
   {
    "yol": "arka-plan/pano-nobet.js",
-   "boy": 4069,
-   "sha": "6d81002ac354b682866acc3a3e61922fcf4c04e779a9f12354be806f8916cd0d"
+   "boy": 4235,
+   "sha": "0f3eabdca5b48cd233e0be243ce040cdc8238b53839d2f0012cc53e64a1cc8ba"
   },
   {
    "yol": "arka-plan/performans.js",
@@ -139,8 +149,8 @@
   },
   {
    "yol": "arka-plan/sayim-hazirligi.js",
-   "boy": 42333,
-   "sha": "ef77880b638b30cf4ac70ada37916d884295eaeb48f0f9cd238e0576cd46f913"
+   "boy": 43596,
+   "sha": "6a7a49ee1d98c6686078e480b2ad6bfe3551718779e8c7c28f9a41eb84298cc0"
   },
   {
    "yol": "arka-plan/siparis-kopru.js",
@@ -169,13 +179,13 @@
   },
   {
    "yol": "arka-plan.js",
-   "boy": 5183,
-   "sha": "b550890692f2b581a38d70fc07422ff89ac0431d64e8dec018473e93f54cac03"
+   "boy": 5221,
+   "sha": "ffa7d6b80980b2d2fe65007a5fddd8df0f3719c8604e8d165133a7d7ab1ccaa3"
   },
   {
    "yol": "manifest.json",
    "boy": 3354,
-   "sha": "f3ce08ce498aaa90c261a241ec870dba9e1b384f5df8ea212f41ee4b13fbc878"
+   "sha": "67bbe5cd357fde80bf82fbdf93ad0c99ac9e0de1b754ac9a84eadb9b1e3606f9"
   },
   {
    "yol": "moduller/depo-jeton.js",

@@ -53,7 +53,8 @@ console.log('✅ Background script yüklendi');
 let backgroundTokenState = {
     token: null,
     tokenExpiry: null,
-    warehouseId: null
+    warehouseId: null,
+    goruldu: 0          // bayi paneli jetonuyla en son ne zaman istek attı
 };
 
 /* Yalnız franchise ağ geçidi. `*.getirapi.com` çok geniş: aynı desene
@@ -138,7 +139,10 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
                Eski `passiveMode` bu işi jetonun `exp` alanına bakarak
                yapıyordu ve o yüzden uzun ömürlü yanlış jetona günlerce
                yapışıyordu. Karşılaştırma artık değerin kendisiyle. */
-            if (authHeader && authHeader.value === backgroundTokenState.token) return;
+            if (authHeader && authHeader.value === backgroundTokenState.token) {
+                backgroundTokenState.goruldu = Date.now();
+                return;
+            }
             
             if (authHeader && authHeader.value && authHeader.value.startsWith('Bearer ')) {
                 const token = authHeader.value.substring(7).trim();
@@ -170,6 +174,7 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
 
                         backgroundTokenState.token = authHeader.value;
                         backgroundTokenState.tokenExpiry = tokenExpiry;
+                        backgroundTokenState.goruldu = Date.now();
 
                         const warehouseId = backgroundTokenState.warehouseId;
                         
@@ -278,6 +283,25 @@ chrome.storage.onChanged.addListener((d, alan) => {
         })
     });
 });
+
+/* Oturum penceresi (oturum-durum.js) ve dakikalık denetim (franchise-jeton.js)
+   için: bayi paneli en son ne zaman istek attı; yakalanan jeton depoya
+   yazılamadıysa (anlık depo hatası) yeniden yaz. */
+globalThis.jbaBayiGoruldu = () => backgroundTokenState.goruldu;
+globalThis.jbaBayiJetonuEsitle = async function () {
+    const benim = backgroundTokenState.token;
+    if (!benim) return false;
+    const eski = (await chrome.storage.local.get('getir_api_info')).getir_api_info || null;
+    if (!jetonDahaIyiBg(benim, eski && eski.token)) return false;
+    await chrome.storage.local.set({ getir_api_info: Object.assign({}, eski || {}, {
+        token: benim, kaynak: 'bayi', tokenExpiry: backgroundTokenState.tokenExpiry,
+        warehouseId: backgroundTokenState.warehouseId || (eski && eski.warehouseId) || null,
+        timestamp: Date.now(),
+        baseUrl: 'https://franchise-api-gateway.getirapi.com',
+        stockEndpoint: 'https://franchise-api-gateway.getirapi.com/stocks'
+    }) });
+    return true;
+};
 
 /* Depo kimliği artık istek ADRESİNDEN okunuyor (/warehouses/<id>/...),
    yanıt gövdesinden değil.

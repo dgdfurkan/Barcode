@@ -184,8 +184,9 @@ async function ftRafStoklari(idler) {
         // Reddedildi: hesapta daha yeni jeton varsa bir kez onunla
         if ((r.status === 401 || r.status === 403) && typeof tazele === 'function' && await tazele(true)) {
             const yeni = await oku();
-            if (yeni && typeof yeni.token === 'string' && yeni.token !== jeton) r = await iste(yeni.token);
+            if (yeni && typeof yeni.token === 'string' && yeni.token !== jeton) { jeton = yeni.token; r = await iste(jeton); }
         }
+        if ((r.ok || r.status === 401) && typeof globalThis.jbaFranchiseSonuc === 'function') globalThis.jbaFranchiseSonuc(r.ok, jeton);
         if (!r.ok) return { ok: false, degerler: {} };
         const j = await r.json();
         ((j && j.data) || []).forEach((x) => {

@@ -188,6 +188,9 @@ Ayar Telegram Raporları > Duyurular (`ayar.duyuru`).
 geçerli, ≤48 sa ve daha yeni verilmiş jeton kazanır. Yerel jeton bitince hesaptaki en yeni jeton alınır (`franchise-jeton.js`
 `jbaFranchiseTazele`, dakikada bir; kurye ve fırın 401'de de sorar): jetonu yakalayan ile kurye kartını çizen Asistan farklı kopya olabiliyor.
 Jetonun hesaba yazılması dakikada bir yeniden denenir, 10 dk'da bir doğrulanır (1.0.23; önceden tek denemeydi, kaçarsa stok düğmesi bütün gün "Oturum yok" diyordu); sayfa da Asistan'daki yeniyse hesaba yazar (`js/franchise-oturum.js` `esitle`). Sonuç tanıda `gonderim`.
+Asistan > Durum > Oturumlar (1.0.24, `arka-plan/oturum-durum.js`, `arayuz/oturum.js`): franchise, depo paneli, hesap ve Chrome site izni; pencereye jeton gitmez, yalnız saatleri. Yenile yalnız basınca açık sekmeyi yeniler.
+Chrome'da `api.flowcobalt.com` izni kapalıysa `/rest/v1` çalışır ama `/api/...` "ağ" hatası verir (CORS): jeton yakalanır, hesaba hiç yazılamaz. Tanıda `gonderim: "site izni kapalı"` ve `izin`; simgede "!", pencerede İzin Ver.
+Fırın birden çok panel sekmesinde 401 alanı bırakıp sıradakine geçer (`firinSor`), panel yeni oturum alınca beklemeden sorar, iki tur redde arkadaki sekmeyi yeniler.
 Her Asistan kopyası tanısını `asistan_ayar.asistanTani-<cihaz>`'a yazar (sürüm, jeton iat/exp ve kaynağı, kurye/fırın durumu; jeton yok).
 
 **Eklenti tanıtım ve kurulum sihirbazı:** `js/eklenti-rehberi.js` + `css/eklenti-rehberi.css`.
@@ -257,8 +260,6 @@ Arayüze dokunan her işte üçü sırayla kullanılır:
   başka siteden gelen tarayıcı isteğini 503'le kesiyor. Jeton 15 dk yaşıyor, panel yalnız istek attıkça yenileniyor;
   depo paneli açık bilgisayar şart. Mal Kabul form doldurma Asistan 0.60.0 (`arka-plan/talep-formu.js`); GÖNDER'e asla basılmaz.
 - `vps-api/urun-ara.js` (`/api/depo-panel` `urun`: raf etiketi araması sunucudan, Asistan'ı cevap vermeyen cihaz ve telefon için) VPS'e gönderilecek; SQL yok. Gönderilene kadar sayfa yalnız Asistan'la arar. Seçim kuralları `sayfa-koprusu.js` `urunSec` ile aynı kalmalı.
-- API sunucusu (Apache) JSON'u sıkıştırmadan yolluyor: Sayım'ın 212 KB'lık `counting_data`'sı 1-2 sn sürüyor, açılışı tek başına belirliyor.
-  `mod_deflate` + `application/json` ve `application/vnd.pgrst.object+json` açılacak (komut kullanıcıya verildi, 24 Ara 2026; doğrulama: yanıtta `content-encoding: gzip`).
 - Anlık red/iptal kuyruğu bellekte: servis tam o 2 dk içinde yeniden başlarsa o redler gitmez.
 - `sw.js` (kök) sürümlü dosyaları telefonda saklıyor. Bir sorun olursa dosyanın başındaki "KAPATMAK
   GEREKİRSE" bloğu yayınlanır.
