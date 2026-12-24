@@ -1209,6 +1209,7 @@ class CountingSystem {
 
             this._finalizeCountingHydration(fullData, tables);
             this._acilistaEnGuncelSec = false;
+            this._sayimYuklendi = true;
             this._saveFullBlobToLocalStorage();
 
             console.log('✅ loadCountingData tamamlandı, tablo:', this.currentTableName);
@@ -2494,6 +2495,7 @@ class CountingSystem {
     }
 
     _tabloSlotunuDoldur(tableName, rows) {
+        (this._tamInen = this._tamInen || new Set()).add(tableName);
         if (!this.cachedFullData) this.cachedFullData = { _api_info: {}, _tables: {}, _tableMeta: {} };
         if (!this.cachedFullData._tables) this.cachedFullData._tables = {};
         if (!this.cachedFullData._tables[tableName]) {
@@ -2517,12 +2519,28 @@ class CountingSystem {
         }
     }
 
+    _eksikSatirlariEkle(tableName, rows) {
+        const slot = this.cachedFullData?._tables?.[tableName];
+        if (!slot) return;
+        const an = (e) => Date.parse(e?.lastUpdated || '') || 0;
+        for (const row of rows) {
+            const gelen = this._mapCountingItemRowToEntry(row);
+            if (!slot[row.product_id] || an(gelen) > an(slot[row.product_id])) slot[row.product_id] = gelen;
+        }
+        const sira = this.cachedFullData._tableMeta?.[tableName]?._productOrder;
+        const eldeki = Array.isArray(slot._productOrder) ? slot._productOrder : [];
+        const taban = Array.isArray(sira) && sira.length > eldeki.length ? sira : eldeki;
+        slot._productOrder = [...new Set([...taban, ...eldeki, ...rows.map((r) => r.product_id)])].filter((id) => slot[id]);
+        this._tamInen.add(tableName);
+    }
+
     /**
      * Diğer tabloların ürünleri: tablo çiplerindeki renk ve sayılar bunlarla
      * hesaplanıyor. Eskiden her tablo için ayrı ve sırayla bir istek atılıyordu;
      * 40 tabloda çipler saniyelerce boş kalıyor, tıklanınca doluyordu. Artık
-     * bütün tablolar tek sorguda (1000'erli sayfa) geliyor, çipler bir kerede
-     * boyanıyor. Taşınan veri aynı, yalnız istek sayısı düştü.
+     * bütün tablolar tek sorguda geliyor, çipler bir kerede boyanıyor. 1000'erli
+     * sayfalar da kalktı: sunucu uzak, 7 sayfa art arda 6 saniyeyi buluyordu.
+     * Sunucu bir gün satır sınırı koyarsa (100'ün katı döner) kalanı istenir.
      */
     /** Bütün tabloların ürünleri indi: Döngü durumları artık doğru hesaplanır */
     _isinmaBitti() {
@@ -2544,27 +2562,38 @@ class CountingSystem {
                 return !(slot && this._countTableProductKeys(slot) > 0);
             });
         };
-        if (bekleyen().length === 0) { this._isinmaBitti(); return; }
+        const bastaBos = bekleyen();
+        if (bastaBos.length === 0) { this._isinmaBitti(); return; }
         this._isitmaSuruyor = true;
         try {
-            const SAYFA = 1000;
+            const SAYFA = 20000;
             const satirlar = [];
             let tamam = false;
-            for (let bas = 0; bas < 60000; bas += SAYFA) {
+            let deneme = 0;
+            const acikTablo = this.currentTableName;
+            const baslangic = Date.now();
+            while (satirlar.length < 60000) {
+                const bas = satirlar.length;
                 const { data, error } = await this._queryCountingItems(this._getCountingItemsSelectColumns(true), (q) =>
                     q
                         .eq('username', this.currentUser.username)
-                        .neq('table_name', this.currentTableName)
+                        .neq('table_name', acikTablo)
                         .order('id')
                         .range(bas, bas + SAYFA - 1)
                 );
-                if (error || !Array.isArray(data)) break;
+                if (error || !Array.isArray(data)) {
+                    // Bağlantı bir an koptuysa tablo tablo istemeden önce yeniden dene
+                    if (++deneme > 2) break;
+                    await new Promise((r) => setTimeout(r, 800 * deneme));
+                    continue;
+                }
                 for (const r of data) satirlar.push(r);
-                if (data.length < SAYFA) {
+                if (!data.length || data.length % 100 !== 0) {
                     tamam = true;
                     break;
                 }
             }
+            if (tamam) this._tumSatirZ = baslangic;
 
             if (tamam) {
                 const gruplar = new Map();
@@ -2574,9 +2603,16 @@ class CountingSystem {
                     gruplar.get(r.table_name).push(r);
                 }
                 // Bu arada kullanıcı tablo değiştirip doldurmuş olabilir: yalnız hâlâ boş olanlar
-                for (const tName of bekleyen()) {
+                const bos = new Set(bekleyen());
+                for (const tName of bastaBos) {
                     const rows = gruplar.get(tName);
-                    if (rows && rows.length) this._tabloSlotunuDoldur(tName, rows);
+                    if (!rows || !rows.length) continue;
+                    if (bos.has(tName)) this._tabloSlotunuDoldur(tName, rows);
+                    // İnerken başka cihazdan bir iki sayım geldi: tablo "dolu" görünüp
+                    // geri kalanı hiç inmiyordu. Eksik satırlar eklenir, yenisi ezilmez.
+                    else if (tName !== this.currentTableName && !this._tamInen?.has(tName) && !this._isTableTombstoned(tName)) {
+                        this._eksikSatirlariEkle(tName, rows);
+                    }
                 }
             } else {
                 for (const tName of bekleyen()) await this._loadTableProductsFromDb(tName);
@@ -2935,6 +2971,7 @@ class CountingSystem {
      * Önceki tablo slota yazılır; yeni tablo kendi nesnesine bağlanır.
      */
     _activateCountingTable(tableName, { fromTable = null, persistFrom = true } = {}) {
+        (this._tamInen = this._tamInen || new Set()).add(tableName);
         const fullData = this.cachedFullData || { _api_info: {}, _tables: {} };
         if (!fullData._tables) fullData._tables = {};
 
@@ -5149,6 +5186,7 @@ class CountingSystem {
                         event: 'UPDATE',
                         schema: 'public',
                         table: 'users',
+                        ekKolon: 'counting_data',
                         filter: `username=eq.${this.currentUser.username}`,
                     },
                     (payload) => this._handleRealtimeMetaUpdate(payload)
@@ -5289,13 +5327,24 @@ class CountingSystem {
         if (!window.jbDb || !this.currentUser) return;
         if (this._countingItemsTableReady !== true) return;
         if (this._importInProgress) return;
+        // Bütün satırlar zaten iniyor ya da az önce tazelendi. Sekmeye dönünce
+        // 'focus' ve 'visibilitychange' birlikte geliyor, aynı iş iki kez yapılıyordu.
+        if (this._isitmaSuruyor || this._topluTazeSuruyor) return;
+        if (Date.now() - (this._topluTazeZ || 0) < 5000) return;
+        this._topluTazeSuruyor = true;
 
         try {
+            /* Bütün satırlar açılışta indiyse yalnız son iki günde değişenler
+               istenir (iki gün: cihaz saati şaşsa, kuyruktaki sayım geç gitse de
+               kaçmasın). Bu fonksiyon silme uygulamaz, yalnız ekler/yeniler. */
+            const basla = Date.now();
+            const esik = this._tumSatirZ ? new Date(this._tumSatirZ - 48 * 3600 * 1000).toISOString() : null;
             // PARALEL: counting_items + users.counting_data — biri ürünler için, diğeri _tableMeta için
             const [itemsRes, userRes] = await Promise.all([
-                this._queryCountingItems(this._getCountingItemsMetaSyncColumns(), (q) =>
-                    q.eq('username', this.currentUser.username)
-                ),
+                this._queryCountingItems(this._getCountingItemsMetaSyncColumns(), (q) => {
+                    const s = q.eq('username', this.currentUser.username);
+                    return esik ? s.gte('last_updated', esik) : s;
+                }),
                 window.jbDb
                     .from('users')
                     .select('counting_data')
@@ -5304,7 +5353,23 @@ class CountingSystem {
             ]);
 
             if (itemsRes.error) return;
-            const rows = itemsRes.data || [];
+            let rows = itemsRes.data || [];
+            this._topluTazeZ = Date.now();
+            /* Bu cihazın bilmediği tablo: yalnız son satırları gelmiş olabilir,
+               eksik tablo kurulmasın diye tamamı istenir. */
+            const bilinmeyen = esik
+                ? [...new Set(rows.map((r) => r.table_name))].filter(
+                      (ad) => ad && !this.cachedFullData?._tables?.[ad] && !this._isTableTombstoned(ad)
+                  )
+                : [];
+            for (const ad of bilinmeyen) {
+                const tam = await this._queryCountingItems(this._getCountingItemsMetaSyncColumns(), (q) =>
+                    q.eq('username', this.currentUser.username).eq('table_name', ad)
+                );
+                rows = rows.filter((r) => r.table_name !== ad);
+                if (!tam.error && Array.isArray(tam.data)) rows = rows.concat(tam.data);
+            }
+            if (this._tumSatirZ) this._tumSatirZ = basla;
             const remoteMetaBlob = userRes?.data?.counting_data || null;
             const remoteTableMeta = remoteMetaBlob?._tableMeta || {};
 
@@ -5422,7 +5487,7 @@ class CountingSystem {
                 this._scheduleTableSelectorUpdate(100);
                 this._saveFullBlobToLocalStorage();
             }
-        } catch (e) { /* sessiz */ }
+        } catch (e) { /* sessiz */ } finally { this._topluTazeSuruyor = false; }
     }
 
     /**
@@ -10006,6 +10071,33 @@ class CountingSystem {
                 return;
             }
             if (!incomingApiInfo || !incomingApiInfo.token) return;
+
+            /* Önce yalnız jeton alanı: hesaptaki aynıysa iş yok. Yeniyse sunucu
+               yalnız o alanı yazar (/api/franchise-jeton). Eskiden her sayfa
+               açılışında 200 KB'lık sayım kaydının tamamı okunup geri yazılıyor,
+               açılışı yavaşlatıyor, o arada başka cihazın yazdığını eziyordu.
+               Aşağıdaki eski yol yalnız sunucu cevap vermezse. */
+            const hesaptaki = await this.fetchDbApiInfo();
+            if (hesaptaki && hesaptaki.token) {
+                const aday = this._resolveBestApiInfoForSave(incomingApiInfo, [hesaptaki, this.cachedFullData?._api_info || null]);
+                if (!aday || !aday.token) return;
+                if (this.cachedFullData) this.cachedFullData._api_info = aday;
+                if (this.apiInfoSignature(aday) === this.apiInfoSignature(hesaptaki)) return;
+                const kimlik = window.jetbarkodAuth;
+                if (kimlik && typeof kimlik.apiFetch === 'function') {
+                    try {
+                        const cevap = await kimlik.apiFetch('/api/franchise-jeton', {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                token: aday.token,
+                                tokenExpiry: this.getEffectiveExpiryMs(aday) || null,
+                                warehouseId: typeof aday.warehouseId === 'string' ? aday.warehouseId : null,
+                            }),
+                        });
+                        if (cevap && (cevap.ok || cevap.status === 400 || cevap.status === 429)) return;
+                    } catch (e) { /* eski yola düş */ }
+                }
+            }
 
             const { data: userData, error: fetchError } = await window.jbDb
                 .from('users')

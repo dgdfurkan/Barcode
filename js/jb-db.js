@@ -255,8 +255,11 @@
     var yayinUcuVar = true;
 
     /** Kanal yoklamasında tablo başına çekilecek kolonlar. */
+    /* counting_data (yüzlerce KB) burada YOK: yalnız isteyen kanal alır
+       (`.on(..., { ekKolon: 'counting_data' })`, Sayım). Sohbet ve bildirim
+       kanalları onu her sayfada, açılışta ve dakikada bir boşuna indiriyordu. */
     var YOKLAMA_KOLONLARI = {
-        users: 'id,username,premium_features,chat_messages,last_chat_update,counting_data,trial_end,is_active,is_admin',
+        users: 'id,username,premium_features,chat_messages,last_chat_update,trial_end,is_active,is_admin',
     };
 
     function suzgecCoz(f) {
@@ -274,7 +277,7 @@
      * ARTIMLI: yalnız damgası son görülenden yeni satırlar çekilir ve her biri
      *   ayrı olay olarak verilir. Damga istemci saatinden yazıldığı için iki
      *   dakikalık örtüşmeyle sorulur; aynı satır aynı damgayla iki kez verilmez.
-     * DAMGALI: önce tek kolonluk damga sorulur, değiştiyse satırın tamamı
+     * DAMGALI: önce tek kolonluk damga sorulur, değiştiyse satırın geri kalanı
      *   çekilir. Damga tetikleyicisi bir sebeple çalışmıyorsa diye dakikada bir
      *   yine tam okuma yapılır.
      * Kolon okunamazsa (yetki, eski şema) eski tam yoklamaya dönülür.
@@ -371,6 +374,7 @@
         // yok. PostgreSQL'de kolon bazlı yetki varken `SELECT *` tamamen
         // reddedilir — bu yüzden users için kolonlar açıkça sayılıyor.
         var kolonlar = YOKLAMA_KOLONLARI[tablo] || '*';
+        if (kolonlar !== '*' && h.suzgec.ekKolon) kolonlar += ',' + h.suzgec.ekKolon;
         var s = suzgecCoz(h.suzgec && h.suzgec.filter);
 
         if (ARTIMLI[tablo] && !h._artimliYok) {
@@ -389,7 +393,10 @@
         if (sonuc.error) return;
 
         var goruntu = JSON.stringify(sonuc.data || []);
-        if (this._sonGoruntu && this._sonGoruntu !== goruntu) {
+        // Damga değiştiği için okunduysa, elde önceki görüntü olmasa da değişiklik vardır
+        var kesin = h._kesinDegisti && this._sonGoruntu !== goruntu;
+        h._kesinDegisti = false;
+        if (kesin || (this._sonGoruntu && this._sonGoruntu !== goruntu)) {
             h.geri({
                 eventType: h.suzgec && h.suzgec.event === 'INSERT' ? 'INSERT' : 'UPDATE',
                 new: Array.isArray(sonuc.data) ? sonuc.data[sonuc.data.length - 1] : sonuc.data,
@@ -413,8 +420,16 @@
         var degisti = !ilk && damga !== h._damga;
         var gecikti = !ilk && simdi - (h._sonTamOkuma || 0) >= DAMGALI_TAM_OKUMA_MS;
         h._damga = damga;
-        // İlk turda tam okuma yapılır ki karşılaştırılacak anlık görüntü oluşsun
-        if (ilk || degisti || gecikti) { h._sonTamOkuma = simdi; return true; }
+        /* İlk turda yalnız damga öğrenilir; karşılaştırma görüntüsü ikinci turda
+           (birkaç saniye sonra) alınır, sayfa açılışının önüne geçmesin. Arada
+           damga değişirse olay görüntü olmadan da verilir. */
+        if (ilk) { h._goruntuBekliyor = true; return false; }
+        if (degisti || gecikti || h._goruntuBekliyor) {
+            h._goruntuBekliyor = false;
+            h._kesinDegisti = degisti;
+            h._sonTamOkuma = simdi;
+            return true;
+        }
         return false;
     };
 

@@ -186,14 +186,8 @@ async function testCountingDataDb() {
     return results;
 }
 
-// Otomatik çalıştır (eğer counting.html sayfasındaysak)
-if (window.location.pathname.includes('/sayim')) {
-    console.log('🔍 Counting sayfası tespit edildi, test otomatik çalıştırılıyor...');
-    testCountingDataDb().then(results => {
-        window.testCountingResults = results;
-        console.log('\n💡 Sonuçlar window.testCountingResults değişkeninde saklandı');
-    });
-}
+// Kendiliğinden ÇALIŞMAZ ve hiçbir sayfaya eklenmez: kaydın tamamını okuyup geri
+// yazdığı için o arada yazılan franchise jetonunu ve sayım bilgisini eziyordu.
 
 // Global olarak erişilebilir yap
 window.testCountingDataDb = testCountingDataDb;

@@ -553,6 +553,7 @@
             d.yuklendi = true;
         }).finally(function () {
             d.yukleniyor = null;
+            ozetYaz();
             ciz();
         });
         return d.yukleniyor;
@@ -699,10 +700,57 @@
         });
     }
 
-    function istatistik(ad) {
+    // ------------------------------------------------------------------
+    // Son bilinen özet: bütün sayımlar inene kadar (uzak sunucuda saniyeler)
+    // Döngü bu cihazın son gördüğü sayılarla açılır. YALNIZ GÖSTERİM: sayım
+    // motoruna yazılmaz, silme / çekme pencereleri ve paylaşılan rapor
+    // kullanmaz (istatistik'e `ekran` verilmez, yukleniyorMu açık kalır).
+    // ------------------------------------------------------------------
+    var OZET_GUN = 14;
+    var ozetKim = null;
+    var ozetHarita = null;
+    var ozetSon = '';
+    function ozetAnahtari() { return 'jb_dongu_ozet_' + (kullanici() || 'anonim'); }
+    function ozetAl(ad) {
+        var kim = ozetAnahtari();
+        if (ozetKim !== kim) {
+            ozetKim = kim;
+            ozetHarita = null;
+            try {
+                var ham = JSON.parse(localStorage.getItem(kim) || 'null');
+                if (ham && ham.t && Date.now() - ham.z < OZET_GUN * GUN) ozetHarita = ham.t;
+            } catch (e) { ozetHarita = null; }
+        }
+        var o = ozetHarita && ozetHarita[ad];
+        return Array.isArray(o) ? { var: true, toplam: o[0], sayilan: o[1], gercek: o[2], sonSayim: o[3], yukleniyor: true, eski: true } : null;
+    }
+    function ozetYaz() {
+        var s = cs();
+        if (!s || !s._isindi || !d.yuklendi) return;
+        var t = {};
+        Object.keys(kaynak()).forEach(function (ad) {
+            var st = istatistik(ad);
+            if (st.var && !st.yukleniyor) t[ad] = [st.toplam, st.sayilan, st.gercek, st.sonSayim];
+        });
+        var imza = JSON.stringify(t);
+        if (imza === ozetSon) return;
+        try {
+            localStorage.setItem(ozetAnahtari(), JSON.stringify({ z: Date.now(), t: t }));
+            ozetSon = imza;
+            ozetKim = ozetAnahtari();
+            ozetHarita = t;
+        } catch (e) { /* kota dolu: bir sonraki açılış eskisi gibi bekler */ }
+    }
+
+    /** @param {boolean} [ekran] yalnız gösterim için: veri inmediyse son bilinen özet */
+    function istatistik(ad, ekran) {
         var s = cs();
         var t = tabloVerisi(ad);
-        if (!t || !tabloVarMi(ad)) return { var: false, toplam: 0, sayilan: 0, gercek: 0, sonSayim: 0 };
+        var inmedi = !!ekran && !(s && s._isindi);
+        if (!t || !tabloVarMi(ad)) {
+            // Tablo listesi geldiyse ve bu tablo yoksa gerçekten yoktur (silinmiş)
+            return (inmedi && !(s && s._sayimYuklendi) && ozetAl(ad)) || { var: false, toplam: 0, sayilan: 0, gercek: 0, sonSayim: 0 };
+        }
         var cekildi = Date.parse((d.kayitlar.get(ad) || {}).cekildi_at || '') || 0;
         var toplam = 0;
         var sayilan = 0;
@@ -723,13 +771,15 @@
         if (!toplam) {
             // Ürünler henüz yüklenmediyse sıra bilgisinden tahmin
             var sira = (t._productOrder && t._productOrder.length) || 0;
+            var bilinen = inmedi && sira > 0 ? ozetAl(ad) : null;
+            if (bilinen) return bilinen;
             return { var: sira > 0, toplam: sira, sayilan: 0, gercek: 0, sonSayim: 0, yukleniyor: sira > 0 };
         }
         return { var: true, toplam: toplam, sayilan: sayilan, gercek: gercek, sonSayim: son };
     }
 
     function durumHesapla(ad) {
-        var st = istatistik(ad);
+        var st = istatistik(ad, true);
         var k = d.kayitlar.get(ad) || {};
         var sureMs = d.ayar.sure * GUN;
         var simdi = Date.now();
@@ -1769,9 +1819,20 @@
         return (liste || []).some(function (x) { return x.st && x.st.yukleniyor; });
     }
     var YER = '<span class="sd-yer" aria-hidden="true"></span>';
+    /* Yer tutucu: veri inmedi ve bu cihazın son bilinen özeti de yok */
+    function bosMu(liste) {
+        if (!yukleniyorMu(liste)) return false;
+        var bilinen = false;
+        var eksik = (liste || []).some(function (x) {
+            if (x.st && x.st.eski) bilinen = true;
+            return x.st && x.st.yukleniyor && !x.st.eski;
+        });
+        return eksik || !(bilinen || (cs() && cs()._isindi));
+    }
 
     function basHtml(tum) {
-        var bekle = yukleniyorMu(tum);
+        var bekle = bosMu(tum);
+        var tazeleniyor = !bekle && yukleniyorMu(tum);
         var liste = tum.filter(function (x) { return x.kod !== 'pasif'; });
         var say = {};
         liste.forEach(function (x) { say[x.kod] = (say[x.kod] || 0) + 1; });
@@ -1793,7 +1854,7 @@
         var ilerleme = '<div class="sd-ib"' + (bekle ? ' aria-busy="true"' : '') + '>' +
             '<div class="sd-ib__ust"><span>' + (bekle ? 'Sayımlar yükleniyor'
                 : urunToplam
-                ? '<strong>' + bicim(urunSayilan) + '</strong> / ' + bicim(urunToplam) + ' Ürün Sayıldı'
+                ? '<strong>' + bicim(urunSayilan) + '</strong> / ' + bicim(urunToplam) + ' Ürün Sayıldı' + (tazeleniyor ? ' · Güncelleniyor' : '')
                 : 'Henüz Ürün Çekilmedi') + '</span>' +
             '<b>' + (bekle ? YER : '%' + Math.round(uOran * 100)) + '</b></div>' +
             '<div class="sd-ib__cubuk"><span style="transform:scaleX(' + uOran.toFixed(4) + ')"></span></div></div>';
@@ -1812,7 +1873,7 @@
     }
 
     function filtreHtml(liste) {
-        var bekle = yukleniyorMu(liste);
+        var bekle = bosMu(liste);
         var say = {};
         liste.forEach(function (x) { say[x.kod] = (say[x.kod] || 0) + 1; });
         return FILTRELER.map(function (f) {
@@ -1847,7 +1908,7 @@
             el.querySelector('.sd-kart__gorsel').innerHTML = g ? '<img src="' + kacir(g) + '" alt="" loading="lazy" decoding="async">' : SVG.kutu;
             el.__g = g;
         }
-        var bekle = x.st && x.st.yukleniyor && yukleniyorMu([x]);
+        var bekle = x.st && x.st.yukleniyor && !x.st.eski && yukleniyorMu([x]);
         var r = bekle ? 'gri' : DURUM[x.kod].renk;
         var alt = bekle ? 'Sayımlar yükleniyor' : durumAlt(x);
         var imza = r + '|' + alt;
@@ -1920,7 +1981,7 @@
         var kalan = Math.max(0, st.toplam - sayilan);
         var thm = tahmin(ad);
         var ozetAlt = !st.var ? (thm === null ? 'Ürünler henüz çekilmedi' : thm ? 'Depoda tahmini ' + thm + ' ürün var, henüz çekilmedi' : 'Depoda bu alt kategoride stokta ürün yok')
-            : st.yukleniyor ? 'Ürünler yükleniyor'
+            : st.yukleniyor && !st.eski ? 'Ürünler yükleniyor'
             : !kalan ? 'Hepsi sayıldı'
             : kalan + ' ürün sayılmayı bekliyor';
         var zaman = function (ikon, etiket, ms, bos) {
@@ -1947,7 +2008,7 @@
             '<span class="sd-ozet__yuzde">' + (st.var ? '%' + yuzde : '-') + '</span></div>' +
             '<div class="sd-ozet__sayilar">' +
             '<p class="sd-ozet__sayi"><strong>' + sayilan + '</strong><span>/ ' + (st.var ? st.toplam : 0) + ' ürün sayıldı</span></p>' +
-            '<p class="sd-ozet__alt">' + (st.var && !kalan && !st.yukleniyor ? SVG.onay : '') + kacir(ozetAlt) + '</p>' +
+            '<p class="sd-ozet__alt">' + (st.var && !kalan && (!st.yukleniyor || st.eski) ? SVG.onay : '') + kacir(ozetAlt) + '</p>' +
             '</div></div>' +
             '<div class="sd-ozet__zamanlar">' +
             zaman(SVG.indir, 'Son Çekim', x.cekildi, 'Hiç çekilmedi') +
@@ -2200,13 +2261,17 @@
             if (document.visibilityState === 'visible' && d.mod) dbYukle(true);
         });
         // Bütün tabloların sayımları indi: yer tutucular gerçek sayılara döner
-        window.addEventListener('jb:sayim-isindi', function () { gecikmeliCiz(); bantZamanla(); });
+        window.addEventListener('jb:sayim-isindi', function () { ozetYaz(); gecikmeliCiz(); bantZamanla(); });
+        // Bir sonraki açılış bu sayılarla hemen açılsın
+        window.addEventListener('pagehide', ozetYaz);
 
         // Sayfa her açılışta Sayım sekmesinde açılır; Döngü kaldığı yerden açılmaz
         try { localStorage.removeItem(MOD_ANAHTARI); } catch (e) { /* yok */ }
         yerelOku();
         document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'hidden' && ayarZaman) ayarYaz(true);
+            if (document.visibilityState !== 'hidden') return;
+            ozetYaz();
+            if (ayarZaman) ayarYaz(true);
         });
         // Katalog dışı ürünler mod açılmasa da listede görünsün
         dbYukle(false);

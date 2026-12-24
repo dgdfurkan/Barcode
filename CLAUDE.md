@@ -97,6 +97,12 @@ ayrıca ön izin isteği): açılışa art arda istek eklenmez, adreste milisani
 dönüşte son görünüm (`jb_sip_son`, sessionStorage, 5 dk) hemen çizilir, Otomatik Terminal açıksa kullanılmaz. Sayım'da eski sayım erken gösterilmez
 (silinen ürünü geri getirebilir). `veri/temp_products.js` JSON.parse'lı ve kısaltılmış, `araclar/veri-guncelle.js` üretir ve products.json ile eşitliğini denetler.
 
+**Döngü ve büyük veri** (`js/sayim-dongu.js`, `js/counting.js`): bütün tabloların satırları (6 bin+, 3,4 MB) tek sorguda iner, bitene kadar Döngü bu cihazın
+son bilinen özetiyle (`jb_dongu_ozet_<kullanıcı>`, `ozetAl`) hemen açılır ve "Güncelleniyor" yazar. Özet yalnız gösterimdir: `istatistik(ad)` onu ancak `ekran`
+verilince kullanır; silme, çekme penceresi ve paylaşılan rapor gerçek veriyi bekler. Sekmeye dönünce yalnız son 48 saatte değişen satırlar istenir.
+`users.counting_data` (200 KB+) canlı kanalda yalnız `ekKolon: 'counting_data'` isteyene gider (Sayım); jeton hesaba `/api/franchise-jeton` ile yazılır, kaydın
+tamamı okunup geri yazılmaz (`js/test-counting-db.js` canlı sayfada bunu yapıyordu, sayfalardan çıkarıldı; hiçbir sayfaya eklenmez).
+
 **Veri katmanı:** `js/jb-db.js` yerel PostgREST istemcisi. **Supabase kütüphanesi kaldırıldı**, geri getirme.
 `js/db-config.js`, `js/vps-api-config.js`.
 
