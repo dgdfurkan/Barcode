@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.27",
+ "surum": "1.0.28",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -190,7 +190,7 @@
   {
    "yol": "manifest.json",
    "boy": 3354,
-   "sha": "79d2a027291eb45ce13e7962bff8741e7206cd38e661f04e570397358f2e0c0a"
+   "sha": "f0c337dd942e307a12f34f172918d5d098c965f00d7b3f59d9b0cf8ba64c5cf8"
   },
   {
    "yol": "moduller/depo-jeton.js",

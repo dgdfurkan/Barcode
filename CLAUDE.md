@@ -102,7 +102,7 @@ son bilinen özetiyle (`jb_dongu_ozet_<kullanıcı>`, `ozetAl`) hemen açılır 
 verilince kullanır; silme, çekme penceresi ve paylaşılan rapor gerçek veriyi bekler. Sekmeye dönünce yalnız son 48 saatte değişen satırlar istenir.
 Özeti kayıtlı olmayan tablo varken sayılar silinmez; küçük bir sorgu (`history->-1->>warehouseStockAt`) sayıları hemen getirir.
 
-**Satış Kontrolü, stok yenileme, Sayım Oluştur** (`js/sayim-satis.js`, Asistan 1.0.27 `arka-plan/panel-is.js`): sistem stoğu ürün çekilirken, raf sonra sayılır.
+**Satış Kontrolü, stok yenileme, Sayım Oluştur** (`js/sayim-satis.js`, Asistan 1.0.28 `arka-plan/panel-is.js`): sistem stoğu ürün çekilirken, raf sonra sayılır.
 Satış sayımdan önceyse yalnız sistem, sonraysa depo da düşer; saat depo panelinin hareketlerinden (`StockReservation`, `FromPickingToPickingBasket`), önce Asistan sonra
 `/api/depo-panel` `satis`. Okunamazsa farka göre tahmin, pencerede Önce/Sonra seçimi. `depoAt` = son düzeltme anı (history `_tl` içinde), aynı satış iki kez düşmesin diye.
 Hesap `hesapla` saf fonksiyon. Karttaki yenile düğmesi (`rapid-yenile`) ve penceredeki Stok Güncelle aynı hesabı kullanır, yeni sekme açmaz (`acik`).

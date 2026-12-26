@@ -151,6 +151,7 @@
     // Stok hareketleri
     // ------------------------------------------------------------------
 
+    let okunamadi = '';         // Asistan saatleri neden okuyamadı (pencerede söylenir)
     let sunucuEski = false;     // sunucu `satis` sorusunu tanımıyor: bu oturumda bir daha sorulmaz
 
     function hareketMap(ids, l) {
@@ -167,7 +168,7 @@
         const sor = async (parca) => {
             const r = await y.panelIs('hareket', { urunler: parca, bas, bit, acik: hizli }, cs()._getFinancePasteGuideWarehouseId() || '', hizli ? 7000 : 80000);
             if (r && r.ok) return r;
-            if (!r || r.sebep !== 'çok kayıt' || parca.length < 2) return null;
+            if (!r || r.sebep !== 'çok kayıt' || parca.length < 2) { okunamadi = (r && r.sebep) || ''; return null; }
             const o = parca.length >> 1;
             const a = await sor(parca.slice(0, o));
             const b = a && await sor(parca.slice(o));
@@ -200,6 +201,7 @@
     /** @returns {Promise<Map|null>} ürün → hareketleri; okunamadıysa null */
     async function hareketler(ids, bas, bit, hizli) {
         const kucuk = ids.map((i) => String(i).toLowerCase());
+        okunamadi = '';
         if (bit - bas > 30 * 864e5) return null;
         return (await asistandan(kucuk, bas, bit, hizli)) || (await sunucudan(kucuk, bas, bit));
     }
@@ -366,7 +368,8 @@
     function sonucCiz(p, tablo, satirlar, bulunamayan, toplam, saatli) {
         const c = cs();
         const sn = (v) => c._sayiMetni(v);
-        const not = bulunamayan ? `<p class="sk-not">${bulunamayan} ürünün güncel stoğu alınamadı; bunlara dokunulmadı.</p>` : '';
+        const not = (bulunamayan ? `<p class="sk-not">${bulunamayan} ürünün güncel stoğu alınamadı; bunlara dokunulmadı.</p>` : '') +
+            (!saatli && ['giriş', 'oturum', 'panel', 'depo'].includes(okunamadi) ? `<p class="sk-not">${HATALAR[okunamadi]}</p>` : '');
         if (!satirlar.length) {
             p.kutu.innerHTML = p.ust(`${toplam} eksik ve fazla ürün kontrol edildi.`) +
                 `<div class="sk-bos"><span class="sk-bos__ikon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
@@ -580,7 +583,7 @@
         if (!tablo || tablo === 'all' || olusturuluyor) return;
         const helper = global.getirExtensionHelper;
         if (!helper || typeof helper.panelIs !== 'function') {
-            c.showToast(helper ? 'Sayım açmak için Jet Barkod Asistan 1.0.27 gerekiyor. Asistan güncellenince sayfayı yenile.'
+            c.showToast(helper ? 'Sayım açmak için Jet Barkod Asistan 1.0.28 gerekiyor. Asistan güncellenince sayfayı yenile.'
                 : 'Sayım, Jet Barkod Asistan\'ın kurulu olduğu bilgisayardan açılır', 'warning', 5000);
             return;
         }
