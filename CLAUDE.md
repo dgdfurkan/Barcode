@@ -100,6 +100,14 @@ dönüşte son görünüm (`jb_sip_son`, sessionStorage, 5 dk) hemen çizilir, O
 **Döngü ve büyük veri** (`js/sayim-dongu.js`, `js/counting.js`): bütün tabloların satırları (6 bin+, 3,4 MB) tek sorguda iner, bitene kadar Döngü bu cihazın
 son bilinen özetiyle (`jb_dongu_ozet_<kullanıcı>`, `ozetAl`) hemen açılır ve "Güncelleniyor" yazar. Özet yalnız gösterimdir: `istatistik(ad)` onu ancak `ekran`
 verilince kullanır; silme, çekme penceresi ve paylaşılan rapor gerçek veriyi bekler. Sekmeye dönünce yalnız son 48 saatte değişen satırlar istenir.
+Özeti kayıtlı olmayan tablo varken sayılar silinmez; küçük bir sorgu (`history->-1->>warehouseStockAt`) sayıları hemen getirir.
+
+**Satış Kontrolü, stok yenileme, Sayım Oluştur** (`js/sayim-satis.js`, Asistan 1.0.27 `arka-plan/panel-is.js`): sistem stoğu ürün çekilirken, raf sonra sayılır.
+Satış sayımdan önceyse yalnız sistem, sonraysa depo da düşer; saat depo panelinin hareketlerinden (`StockReservation`, `FromPickingToPickingBasket`), önce Asistan sonra
+`/api/depo-panel` `satis`. Okunamazsa farka göre tahmin, pencerede Önce/Sonra seçimi. `depoAt` = son düzeltme anı (history `_tl` içinde), aynı satış iki kez düşmesin diye.
+Hesap `hesapla` saf fonksiyon. Karttaki yenile düğmesi (`rapid-yenile`) ve penceredeki Stok Güncelle aynı hesabı kullanır, yeni sekme açmaz (`acik`).
+Sayım Oluştur: `POST /gstore-inventory-checks` (kapsam 200, sebep 10), yalnız düğmeye basınca bir kez; ağ ve 5xx'te `belirsiz`, asla kendiliğinden yeniden denenmez.
+Liste sayım sırasıyla rehbere gelir, 12 saat saklanır (`jb_rehber_sayim_`), SKT kendiliğinden. `site-koprusu.js` sekmede tek kopya çalışır (`__jbaSiteKoprusu`).
 `users.counting_data` (200 KB+) canlı kanalda yalnız `ekKolon: 'counting_data'` isteyene gider (Sayım); jeton hesaba `/api/franchise-jeton` ile yazılır, kaydın
 tamamı okunup geri yazılmaz (`js/test-counting-db.js` canlı sayfada bunu yapıyordu, sayfalardan çıkarıldı; hiçbir sayfaya eklenmez).
 
@@ -261,6 +269,7 @@ Arayüze dokunan her işte üçü sırayla kullanılır:
   başka siteden gelen tarayıcı isteğini 503'le kesiyor. Jeton 15 dk yaşıyor, panel yalnız istek attıkça yenileniyor;
   depo paneli açık bilgisayar şart. Mal Kabul form doldurma Asistan 0.60.0 (`arka-plan/talep-formu.js`); GÖNDER'e asla basılmaz.
 - `vps-api/urun-ara.js` (`/api/depo-panel` `urun`: raf etiketi araması sunucudan, Asistan'ı cevap vermeyen cihaz ve telefon için) VPS'e gönderilecek; SQL yok. Gönderilene kadar sayfa yalnız Asistan'la arar. Seçim kuralları `sayfa-koprusu.js` `urunSec` ile aynı kalmalı.
+- `vps-api/depo-jeton.js` `satis` işlemi (Satış Kontrolü'nde satış saati, telefon ve Asistan'sız cihaz için) VPS'e gönderilecek; SQL yok. Gönderilene kadar orada tahmin + Önce/Sonra seçimi çalışır.
 - Anlık red/iptal kuyruğu bellekte: servis tam o 2 dk içinde yeniden başlarsa o redler gitmez.
 - `sw.js` (kök) sürümlü dosyaları telefonda saklıyor. Bir sorun olursa dosyanın başındaki "KAPATMAK
   GEREKİRSE" bloğu yayınlanır.

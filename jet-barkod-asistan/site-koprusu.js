@@ -21,6 +21,11 @@
 (function (global) {
     'use strict';
 
+    // Arka plan bu dosyayı açık sekmelere yeniden sokabiliyor (arka-plan.js).
+    // Köprü zaten varsa ikinci kez kurulmaz, yoksa sayfanın her isteği iki kez
+    // giderdi; yalnız yeniden selam verilir.
+    if (global.__jbaSiteKoprusu) { global.__jbaSiteKoprusu(); return; }
+
     var LISTE_ANAHTARI = 'jbaAcikModuller';
     var SURUM = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '0';
 
@@ -104,6 +109,19 @@
            yazılıp herkese ulaşır. */
         if (d.type === 'JB_SIPARIS_URUN_EKSIK' && Array.isArray(d.siparisler)) {
             arkaPlana({ type: 'JBA_SIPARIS_URUN_EKSIK', siparisler: d.siparisler.slice(0, 40) });
+            return;
+        }
+
+        /* Sayım sayfası: Finans > Sayım Oluştur ve Satış Kontrolü'nün satış
+           saatleri. İş açık depo paneli sekmesinde yapılır (arka-plan/panel-is.js). */
+        if (d.type === 'JB_PANEL_IS') {
+            // Asistan yenilenince sayfada kalan eski köprü susar, yenisi cevaplar
+            if (!chrome.runtime || !chrome.runtime.id) return;
+            gonder({ type: 'JB_PANEL_IS_ALINDI', no: d.no });
+            arkaPlana({ type: 'JBA_PANEL_IS', no: String(d.no || ''), is: String(d.is || ''), depo: String(d.depo || ''), veri: d.veri || {} }, function (y) {
+                var koptu = chrome.runtime.lastError;
+                gonder({ type: 'JB_PANEL_IS_SONUC', no: d.no, sonuc: y || { ok: false, sebep: 'asistan', belirsiz: !!koptu } });
+            });
             return;
         }
 
@@ -295,6 +313,9 @@
             if (m && m.type === 'LOW_STOCK_LIST_UPDATE') {
                 gonder({ type: 'LOW_STOCK_LIST_UPDATE', list: m.list || [], username: m.username });
             }
+            if (m && m.type === 'JBA_PANEL_IS_ASAMA') {
+                gonder({ type: 'JB_PANEL_IS_ASAMA', is: m.is, asama: m.asama });
+            }
             if (m && m.type === 'JBA_SAYIM_GECMISI_OLAY') {
                 var olay = {};
                 for (var k in m) { if (Object.prototype.hasOwnProperty.call(m, k)) olay[k] = m[k]; }
@@ -478,6 +499,7 @@
 
     // Sayfa dinleyicisini bizden önce kurmuş olabilir de olmayabilir de.
     // İkisini de yakalamak için hem hemen hem yükleme bitince haber ver.
+    global.__jbaSiteKoprusu = merhaba;
     merhaba();
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', merhaba);

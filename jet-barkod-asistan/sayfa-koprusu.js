@@ -1652,6 +1652,168 @@
         return gunlukSuruyor;
     }
 
+    // ==================================================================
+    // Jet Barkod sayfasından istenen panel işleri (arka-plan/panel-is.js)
+    //
+    //   var        bu sekme iş görür mü: depo, oturumun kalan ömrü
+    //   sayim-ac   Finans > Sayım Oluştur. Panelin Sayım Oluştur formunun attığı
+    //              istek (POST /gstore-inventory-checks, kapsam Kısmi, sebep Stok
+    //              Kontrolü). Yalnız kullanıcı düğmeye basınca, bir kez; cevap
+    //              gelmezse kendiliğinden yeniden denenmez (iki sayım açılmasın).
+    //   sayim-oku  Açılan sayımın ürünleri, sayımın kendi sırasıyla, sayfa sayfa
+    //   hareket    Satış Kontrolü: rezervasyon, raftan toplama ve mal girişi saatleri
+    // ==================================================================
+
+    var PANEL_KIMLIK = /^[a-f0-9]{24}$/;
+
+    function panelJetonOmru() {
+        try {
+            var p = String(panelBasliklari.authorization || '').split('.')[1];
+            return JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000 - Date.now();
+        } catch (e) { return 0; }
+    }
+    function panelKimlikler(l, enCok) {
+        return (Array.isArray(l) ? l : []).map(function (i) { return String(i).toLowerCase(); })
+            .filter(function (i, n, a) { return PANEL_KIMLIK.test(i) && a.indexOf(i) === n; }).slice(0, enCok);
+    }
+    function panelBekle(ms) { return new Promise(function (coz) { setTimeout(coz, ms); }); }
+    function panelHata(kod, mesaj) { var e = new Error(kod); e.mesaj = mesaj || ''; return e; }
+
+    function panelIste(yol, govde) {
+        var basliklar = {};
+        Object.keys(panelBasliklari).forEach(function (k) { basliklar[k] = panelBasliklari[k]; });
+        var secenek = { method: 'GET', headers: basliklar, credentials: 'include' };
+        if (govde !== undefined) {
+            basliklar['content-type'] = 'application/json';
+            secenek.method = 'POST';
+            secenek.body = JSON.stringify(govde);
+        }
+        return asilFetch(TEMEL + yol, secenek).then(function (r) {
+            if (r.status === 401 || r.status === 403) throw panelHata('oturum');
+            return r.json().catch(function () { return null; }).then(function (j) {
+                if (r.ok) return j;
+                var m = j && (j.message || (j.error && j.error.message) || j.error);
+                throw panelHata('http ' + r.status, typeof m === 'string' ? m.slice(0, 160) : '');
+            });
+        }, function () { throw panelHata('ağ'); });
+    }
+
+    function panelSayimAc(v) {
+        var depo = depoKimligi();
+        var idler = panelKimlikler(v.urunler, 500);
+        if (!idler.length) return Promise.resolve({ ok: false, sebep: 'ürün yok' });
+        // Panel formu bu ürünleri seçtirmiyor; liste okunamazsa kararı sunucu verir
+        return panelIste('/configs-by-key?key=' + encodeURIComponent('co:stock:INVENTORY_CHECK_RESTRICTED_PRODUCT_IDS'))
+            .then(function (j) { return j && j.data && Array.isArray(j.data.value) ? j.data.value.map(String) : []; }, function (e) {
+                if (e.message === 'oturum') throw e;
+                return [];
+            })
+            .then(function (yasak) {
+                var kisitli = idler.filter(function (i) { return yasak.indexOf(i) >= 0; });
+                var secilen = idler.filter(function (i) { return yasak.indexOf(i) < 0; });
+                if (!secilen.length) return { ok: false, sebep: 'kısıtlı' };
+                var govde = { scope: '200', productIds: secilen, reason: { type: 10 }, warehouseId: depo };
+                return panelIste('/gstore-inventory-checks', govde).then(function (j) {
+                    var d = (j && j.data) || {};
+                    var id = String(d.inventoryCheckId || '');
+                    return {
+                        ok: true, kisitli: kisitli, istenen: secilen,
+                        sayimId: PANEL_KIMLIK.test(id) ? id : '',
+                        cakisan: panelKimlikler(d.duplicateProductIds, 500)
+                    };
+                }, function (e) {
+                    // 401 ve 4xx: sayım açılmadı. Ağ ve 5xx: açılmış olabilir, yeniden denenmez.
+                    if (e.message === 'ağ' || /^http 5/.test(e.message)) e.belirsiz = true;
+                    throw e;
+                });
+            });
+    }
+
+    /* Sayım panelde birkaç saniyede hazırlanıyor: ürün sayısı tamamlanana ya da
+       iki okumada değişmeyene kadar beklenir, sonra bütün sayfalar okunur. */
+    function panelSayimOku(v) {
+        var id = String(v.sayimId || '');
+        if (!PANEL_KIMLIK.test(id)) return Promise.resolve({ ok: false, sebep: 'sayım yok' });
+        var beklenen = Math.max(0, Number(v.beklenen) || 0);
+        var LIMIT = 50;
+        function sayfa(offset) {
+            return panelIste('/gstore-inventory-checks/' + id + '/tasks/filter?offset=' + offset + '&limit=' + LIMIT, {}).then(function (j) {
+                var d = (j && j.data) || {};
+                return { gorevler: Array.isArray(d.tasks) ? d.tasks : [], toplam: Number(d.total) || 0 };
+            });
+        }
+        function hazirla(deneme, onceki) {
+            return sayfa(0).then(function (s) {
+                var n = s.toplam || s.gorevler.length;
+                if (n && (n >= beklenen || (n === onceki && deneme >= 4))) return s;
+                if (deneme >= 14) return s;
+                return panelBekle(1500).then(function () { return hazirla(deneme + 1, n); });
+            });
+        }
+        return hazirla(0, -1).then(function (ilk) {
+            var liste = [];
+            var gorulen = {};
+            gunlukUrunleri(ilk.gorevler, liste, gorulen);
+            function devam(offset, son) {
+                if (son < LIMIT || offset >= ilk.toplam || offset >= 1000) return liste;
+                return panelBekle(ARA_MS).then(function () { return sayfa(offset); }).then(function (s) {
+                    gunlukUrunleri(s.gorevler, liste, gorulen);
+                    return devam(offset + LIMIT, s.gorevler.length);
+                });
+            }
+            return devam(LIMIT, ilk.gorevler.length);
+        }).then(function (liste) {
+            if (!liste.length) return { ok: false, sebep: 'hazırlanıyor' };
+            return { ok: true, urunler: liste.map(function (u) { return u.id; }) };
+        });
+    }
+
+    function panelHareket(v) {
+        var idler = panelKimlikler(v.urunler, 100);
+        var bas = Number(v.bas);
+        var bit = Math.min(Date.now(), Number(v.bit) || 0);
+        if (!idler.length || !isFinite(bas) || bit <= bas || bit - bas > 31 * 864e5) return Promise.resolve({ ok: false, sebep: 'aralık' });
+        var govde = {
+            startDate: new Date(bas).toISOString(), endDate: new Date(bit).toISOString(), warehouses: [depoKimligi()],
+            descriptions: ['StockReservation', 'FromPickingToPickingBasket', 'IncomingTransferAcceptance-IncreaseStock'], products: idler
+        };
+        var LIMIT = 100;
+        var o = { ok: true, rezerv: [], toplama: [], giris: [] };
+        function sayfa(offset) {
+            return panelIste('/stock-movement-logs/filter?offset=' + offset + '&limit=' + LIMIT, govde).then(function (j) {
+                var k = j && j.data && j.data.stockMovementLogs;
+                var l = k && Array.isArray(k.data) ? k.data : [];
+                l.forEach(function (x) {
+                    var p = (x && x.product) || {};
+                    var id = String(p.id || p._id || '').toLowerCase();
+                    var z = Date.parse(x && x.createdAt);
+                    var q = Math.abs(Number(x && x.quantity) || 0);
+                    if (!PANEL_KIMLIK.test(id) || !isFinite(z) || !q) return;
+                    var t = String(x.description || '');
+                    var hedef = t === 'StockReservation' ? o.rezerv : t === 'FromPickingToPickingBasket' ? o.toplama
+                        : t === 'IncomingTransferAcceptance-IncreaseStock' ? o.giris : null;
+                    if (hedef) hedef.push([id, z, q]);
+                });
+                if (!(k && k.hasNext) || !l.length) return o;
+                // Yarım listeyle karar verilmez
+                if (offset + LIMIT >= 1500) return { ok: false, sebep: 'çok kayıt' };
+                return panelBekle(700).then(function () { return sayfa(offset + LIMIT); });
+            });
+        }
+        return sayfa(0);
+    }
+
+    function panelIsi(is, v) {
+        if (is === 'var') return Promise.resolve({ ok: jetonVarMi() && !!asilFetch, depo: depoKimligi(), omur: panelJetonOmru() });
+        if (!depoKimligi()) return Promise.resolve({ ok: false, sebep: 'depo' });
+        if (!jetonVarMi() || !asilFetch) return Promise.resolve({ ok: false, sebep: 'oturum' });
+        var f = is === 'sayim-ac' ? panelSayimAc : is === 'sayim-oku' ? panelSayimOku : is === 'hareket' ? panelHareket : null;
+        if (!f) return Promise.resolve({ ok: false, sebep: 'iş' });
+        return Promise.resolve().then(function () { return f(v || {}); }).catch(function (e) {
+            return { ok: false, sebep: String(e && e.message || 'hata').slice(0, 40), mesaj: String(e && e.mesaj || ''), belirsiz: !!(e && e.belirsiz) };
+        });
+    }
+
     /* Gece uyarısı: günün otomatik sayımı panelde ne durumda. Yalnız sayım
        listesi isteği (detay yok); kalan = toplam görev − tamamlanan.
        5 dk içinde ikinci istek atılmaz. */
@@ -1742,6 +1904,13 @@
             var ono = d.no;
             gunlukOzetOku(String(d.gun || ''), d.zorla === true).then(function (sonuc) {
                 gonder({ type: 'JB_GUNLUK_OZET', no: ono, sonuc: sonuc });
+            });
+            return;
+        }
+        if (d && d.type === 'JB_PANEL_ISI_SOR') {
+            var pno = d.no;
+            panelIsi(String(d.is || ''), d.veri).then(function (sonuc) {
+                gonder({ type: 'JB_PANEL_ISI_SONUC', no: pno, sonuc: sonuc });
             });
             return;
         }

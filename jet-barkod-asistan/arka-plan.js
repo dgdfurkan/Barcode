@@ -25,6 +25,7 @@ import './arka-plan/itiraz.js';
 import './arka-plan/talep-formu.js';
 import './arka-plan/getir-urun.js';
 import './arka-plan/gunluk-sayim.js';
+import './arka-plan/panel-is.js';
 import './arka-plan/gece-raporu.js';
 import './arka-plan/performans.js';
 import './arka-plan/kendini-guncelle.js';

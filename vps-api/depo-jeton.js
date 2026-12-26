@@ -20,6 +20,7 @@
  *   başlıklarıyla sorulur. Genel vekil DEĞİL: yalnız aşağıdaki işlemler,
  *   gövdeyi sunucu kurar.
  *     hareket  POST /stock-movement-logs/filter (yalnız transfer ve satış açıklaması)
+ *     satis    aynı istek; rezervasyon, raftan toplama ve giriş saatleri tek soruda (js/sayim-satis.js)
  *     paletler POST /warehouse/<depo>/inbound/transfer
  *     palet    GET  /warehouse/<depo>/inbound/transfer/<id>
  *     malkabul paletler + tamamlanan her paletin detayı, tek çağrıda (Yardımcılar >
@@ -49,6 +50,8 @@ function jwtYuk(jeton) {
 
 const PANEL = 'https://warehouse-panel-api-gateway.getirapi.com';
 const ACIKLAMALAR = ['IncomingTransferAcceptance-IncreaseStock', 'PickingBasketDeliver'];
+// Satış Kontrolü: sistemin düştüğü an, rafın boşaldığı an, mal girişi
+const SATIS_TUR = { StockReservation: 'rezerv', FromPickingToPickingBasket: 'toplama', 'IncomingTransferAcceptance-IncreaseStock': 'giris' };
 const GUN_MS = 86400000;
 const { katalogAl } = require('./katalog');
 const urunAra = require('./urun-ara');
@@ -118,6 +121,18 @@ function istekKur(islem, v, depo) {
             govde: { startDate: new Date(bas).toISOString(), endDate: new Date(bit).toISOString(), warehouses: [depo], products: urunler, descriptions: [v.aciklama] }
         };
     }
+    if (islem === 'satis') {
+        const urunler = Array.isArray(v.urunler) ? v.urunler.map(String).filter((i) => KIMLIK.test(i)).map((i) => i.toLowerCase()).slice(0, 100) : [];
+        const bas = tarih(v.bas);
+        const bit = tarih(v.bit);
+        const offset = Math.min(500, Math.max(0, Number(v.offset) || 0));
+        if (!urunler.length || !bas || !bit || bit < bas || bit - bas > 31 * GUN_MS) return null;
+        return {
+            yol: `/stock-movement-logs/filter?offset=${offset}&limit=100`,
+            yontem: 'POST',
+            govde: { startDate: new Date(bas).toISOString(), endDate: new Date(bit).toISOString(), warehouses: [depo], products: urunler, descriptions: Object.keys(SATIS_TUR) }
+        };
+    }
     if (islem === 'paletler') {
         const bas = tarih(v.bas);
         const bit = tarih(v.bit);
@@ -144,6 +159,15 @@ function sade(islem, j) {
             liste: (k && Array.isArray(k.data) ? k.data : [])
                 .map((x) => ({ id: String((x && x.product && x.product.id) || '').toLowerCase(), z: x && x.createdAt, q: Number(x && x.quantity) || 0 }))
                 .filter((x) => KIMLIK.test(x.id))
+        };
+    }
+    if (islem === 'satis') {
+        const k = data && data.stockMovementLogs;
+        return {
+            devam: !!(k && k.hasNext),
+            liste: (k && Array.isArray(k.data) ? k.data : [])
+                .map((x) => ({ id: String((x && x.product && x.product.id) || '').toLowerCase(), t: SATIS_TUR[x && x.description], z: x && x.createdAt, q: Number(x && x.quantity) || 0 }))
+                .filter((x) => KIMLIK.test(x.id) && x.t)
         };
     }
     if (islem === 'paletler') {

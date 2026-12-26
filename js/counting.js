@@ -3056,6 +3056,7 @@ class CountingSystem {
             addedAt: meta.addedAt ?? null,
             warehouseStockAt: meta.warehouseStockAt ?? null,
             systemStockAt: meta.systemStockAt ?? null,
+            depoAt: meta.depoAt ?? null,
         };
         if (meta.ekSayim != null) entry.ekSayim = meta.ekSayim;
         if (row.struck_price != null && row.struck_price !== '') {
@@ -3086,6 +3087,7 @@ class CountingSystem {
             addedAt: entry.addedAt ?? null,
             warehouseStockAt: entry.warehouseStockAt ?? null,
             systemStockAt: entry.systemStockAt ?? null,
+            depoAt: entry.depoAt ?? null,
             ekSayim: Number(entry.ekSayim) || null,
         };
     }
@@ -3100,6 +3102,7 @@ class CountingSystem {
                 if (item.addedAt) meta.addedAt = item.addedAt;
                 if (item.warehouseStockAt) meta.warehouseStockAt = item.warehouseStockAt;
                 if (item.systemStockAt) meta.systemStockAt = item.systemStockAt;
+                if (item.depoAt) meta.depoAt = item.depoAt;
                 if (item.ekSayim != null && Number.isFinite(Number(item.ekSayim))) meta.ekSayim = Number(item.ekSayim);
             } else if (item) {
                 stockHist.push(item);
@@ -3116,6 +3119,8 @@ class CountingSystem {
         if (entry?.addedAt) tl.addedAt = entry.addedAt;
         if (entry?.warehouseStockAt) tl.warehouseStockAt = entry.warehouseStockAt;
         if (entry?.systemStockAt) tl.systemStockAt = entry.systemStockAt;
+        // Son Satış Kontrolü: depo sayısı o ana göre düzeltildi (js/sayim-satis.js)
+        if (entry?.depoAt) tl.depoAt = entry.depoAt;
         // "Önceki Sayım": satırla aynı kayıtta durur, her cihaza onunla gider
         if (Number(entry?.ekSayim)) tl.ekSayim = Number(entry.ekSayim);
         if (Object.keys(tl).length > 0) out.push({ _tl: true, ...tl });
@@ -3129,6 +3134,7 @@ class CountingSystem {
         if (!entry.addedAt && meta.addedAt) entry.addedAt = meta.addedAt;
         if (!entry.warehouseStockAt && meta.warehouseStockAt) entry.warehouseStockAt = meta.warehouseStockAt;
         if (!entry.systemStockAt && meta.systemStockAt) entry.systemStockAt = meta.systemStockAt;
+        if (!entry.depoAt && meta.depoAt) entry.depoAt = meta.depoAt;
         if (entry.ekSayim == null && meta.ekSayim != null) entry.ekSayim = meta.ekSayim;
         return entry;
     }
@@ -6359,6 +6365,7 @@ class CountingSystem {
             totalPaste: parsed.items.length,
             unmatched,
         };
+        window.JBSayimSatis?.rehberSil(this);
         // Getirilmiş SKT'ler ürün kimliğine bağlı; yapıştırınca silinmez
         this._financePasteGuideSelectedIndex = null;
 
@@ -6658,8 +6665,8 @@ class CountingSystem {
     }
 
     // ─────────────────────────────────────────────────────────────
-    // Satış Kontrolü: sayımdan sonra satış / giriş olan ürünlerde depo
-    // sayısını aynı farkı koruyarak güncelle (sistem 5→4 ise depo 4→3)
+    // Satış Kontrolü: güncel sistem stoğu. Satışın sayımdan önce mi sonra mı
+    // olduğunun hesabı ve pencereler js/sayim-satis.js'te
     // ─────────────────────────────────────────────────────────────
 
     /** Franchise stok ucu için en taze oturum ve düz depo kimliği */
@@ -6720,195 +6727,8 @@ class CountingSystem {
         return sonuc;
     }
 
-    async satisKontrolu() {
-        const tablo = this.selectedFinancialTable;
-        if (!tablo || tablo === 'all' || this._satisKontrolSuruyor) return;
-        const veri = tablo === this.currentTableName ? this.countingData : this.cachedFullData?._tables?.[tablo];
-        if (!veri) return;
-        const ids = Object.keys(veri).filter((k) => {
-            if (this.isReservedCountingKey(k)) return false;
-            const e = veri[k];
-            return e && e.warehouseStock !== null && e.warehouseStock !== undefined && e.systemStock !== null && e.systemStock !== undefined;
-        });
-        if (!ids.length) {
-            this.showToast('Bu tabloda karşılaştırılacak sayım yok', 'info', 2500);
-            return;
-        }
-        this._satisKontrolSuruyor = true;
-        const panel = this._satisPaneliAc(tablo);
-        panel.yukleniyor(0, ids.length);
-        try {
-            const guncel = await this._guncelStoklariGetir(ids, (n, t) => panel.yukleniyor(n, t));
-            const degisen = [];
-            let bulunamayan = 0;
-            for (const pid of ids) {
-                const g = guncel.get(pid);
-                if (!g) { bulunamayan++; continue; }
-                const e = veri[pid];
-                const sistemEski = Number(e.systemStock);
-                const depoEski = Number(e.warehouseStock);
-                const fark = this._stokFarki(g.stok, sistemEski);
-                if (!fark) continue;
-                const hamDepo = Math.round((depoEski + fark) * 1000) / 1000;
-                const urun = this.productIndex.get(pid) || {};
-                degisen.push({
-                    pid,
-                    ad: urun.name || pid,
-                    gorsel: urun.image || '',
-                    sistemEski,
-                    sistemYeni: g.stok,
-                    depoEski,
-                    depoYeni: Math.max(0, hamDepo),
-                    kirpildi: hamDepo < 0,
-                    fark,
-                    rezerve: g.rezerve,
-                });
-            }
-            degisen.sort((a, b) => a.fark - b.fark);
-            panel.sonuc(degisen, bulunamayan, ids.length);
-        } catch (err) {
-            panel.hata((err && err.message) || 'Kontrol tamamlanamadı.');
-        } finally {
-            this._satisKontrolSuruyor = false;
-        }
-    }
-
-    /** Onaylanan değişiklikleri tabloya yazar: sistem güncel, depo aynı farkla */
-    async _satisDuzeltmesiUygula(tablo, degisen) {
-        const veri = tablo === this.currentTableName ? this.countingData : this.cachedFullData?._tables?.[tablo];
-        if (!veri || !degisen.length) return 0;
-        const simdi = new Date().toISOString();
-        const ids = [];
-        for (const d of degisen) {
-            const e = veri[d.pid];
-            if (!e) continue;
-            e.systemStock = d.sistemYeni;
-            e.warehouseStock = d.depoYeni;
-            if (d.rezerve !== null && d.rezerve !== undefined) e.reservedStock = d.rezerve;
-            e.systemStockAt = simdi;
-            e.lastUpdated = simdi;
-            ids.push(d.pid);
-        }
-        if (!ids.length) return 0;
-        const satis = degisen.filter((d) => d.fark < 0).reduce((t, d) => t - d.fark, 0);
-        const giris = degisen.filter((d) => d.fark > 0).reduce((t, d) => t + d.fark, 0);
-        this.pushAuditEntry(
-            `Satış kontrolü · ${this.formatTableDisplayName(tablo)} · ${ids.length} ürün güncellendi${satis ? ` · ${this._sayiMetni(satis)} satış` : ''}${giris ? ` · ${this._sayiMetni(giris)} giriş` : ''}`,
-            { cat: 'stock', tbl: tablo }
-        );
-        this.touchTableLastActivity?.(tablo, simdi);
-        await this._bulkSaveProductEntries(ids, tablo, veri);
-        this._scheduleMetaSave(300);
-        this._invalidateFinanceCache(tablo);
-        if (tablo === this.currentTableName) {
-            this.renderTable();
-            this.updateStatistics();
-        }
-        await this.renderSingleTableFinancialData(tablo);
-        return ids.length;
-    }
-
-    /** Satış Kontrolü penceresi: yükleniyor, sonuç (onay), hata */
-    _satisPaneliAc(tablo) {
-        document.getElementById('satisKontrolPerde')?.remove();
-        const perde = document.createElement('div');
-        perde.id = 'satisKontrolPerde';
-        perde.className = 'sk-perde';
-        perde.innerHTML = '<div class="sk-pencere" role="dialog" aria-modal="true" aria-labelledby="skBaslik"></div>';
-        document.body.appendChild(perde);
-        const kutu = perde.firstChild;
-        const acan = document.activeElement;
-        const kapat = () => {
-            document.removeEventListener('keydown', tus, true);
-            perde.classList.remove('is-acik');
-            setTimeout(() => perde.remove(), 200);
-            try { acan?.focus?.({ preventScroll: true }); } catch (e) { /* yok */ }
-        };
-        const tus = (e) => { if (e.key === 'Escape' && !perde.dataset.kilit) { e.stopPropagation(); kapat(); } };
-        document.addEventListener('keydown', tus, true);
-        perde.addEventListener('click', (e) => { if (e.target === perde && !perde.dataset.kilit) kapat(); });
-        const ust = (alt) => `<p class="sk-etiket">Satış Kontrolü</p>
-            <h2 class="sk-baslik" id="skBaslik">${this.escapeHtml(this.formatTableDisplayName(tablo))}</h2>
-            <p class="sk-metin">${alt}</p>`;
-        void perde.offsetWidth;
-        perde.classList.add('is-acik');
-        const sn = (v) => this._sayiMetni(v);
-        return {
-            yukleniyor: (n, t) => {
-                const oran = t ? n / t : 0;
-                kutu.innerHTML = ust('Sayımdan sonra satış ya da giriş olan ürünler aranıyor.') +
-                    `<div class="sk-ilerleme"><div class="sk-ilerleme__ust"><span><strong>${n}</strong> / ${t} Ürün Kontrol Edildi</span><b>%${Math.round(oran * 100)}</b></div>
-                    <div class="sk-cubuk"><span style="transform:scaleX(${oran.toFixed(3)})"></span></div></div>
-                    <div class="sk-eylem"><button type="button" class="sk-dugme sk-dugme--ikincil" data-sk="kapat">Kapat</button></div>`;
-                kutu.querySelector('[data-sk="kapat"]').onclick = kapat;
-            },
-            hata: (mesaj) => {
-                kutu.innerHTML = ust('Kontrol tamamlanamadı.') +
-                    `<p class="sk-uyari">${this.escapeHtml(mesaj)}</p>
-                    <div class="sk-eylem"><button type="button" class="sk-dugme sk-dugme--ikincil" data-sk="kapat">Kapat</button>
-                    <button type="button" class="sk-dugme sk-dugme--ana" data-sk="tekrar">Tekrar Dene</button></div>`;
-                kutu.querySelector('[data-sk="kapat"]').onclick = kapat;
-                kutu.querySelector('[data-sk="tekrar"]').onclick = () => { kapat(); void this.satisKontrolu(); };
-            },
-            sonuc: (degisen, bulunamayan, toplam) => {
-                if (!degisen.length) {
-                    kutu.innerHTML = ust(`${toplam} ürün kontrol edildi.`) +
-                        `<div class="sk-bos"><span class="sk-bos__ikon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
-                        <strong>Sayımdan Sonra Değişiklik Yok</strong><span>Bütün ürünlerin sistem stoğu sayımdaki gibi.</span></div>
-                        ${bulunamayan ? `<p class="sk-not">${bulunamayan} ürünün güncel stoğu alınamadı.</p>` : ''}
-                        <div class="sk-eylem"><button type="button" class="sk-dugme sk-dugme--ana" data-sk="kapat">Tamam</button></div>`;
-                    kutu.querySelector('[data-sk="kapat"]').onclick = kapat;
-                    return;
-                }
-                const satis = degisen.filter((d) => d.fark < 0).reduce((t, d) => t - d.fark, 0);
-                const giris = degisen.filter((d) => d.fark > 0).reduce((t, d) => t + d.fark, 0);
-                const satir = (d) => {
-                    const tur = d.fark < 0 ? 'satis' : 'giris';
-                    const farkEski = this._stokFarki(d.depoEski, d.sistemEski);
-                    const farkYeni = this._stokFarki(d.depoYeni, d.sistemYeni);
-                    return `<li class="sk-satir">
-                        <img src="${this.escapeHtml(d.gorsel || '../assets/logo.png')}" alt="" loading="lazy" onerror="this.src='../assets/logo.png'">
-                        <div class="sk-satir__govde">
-                            <p class="sk-satir__ad">${this.escapeHtml(d.ad)}</p>
-                            <div class="sk-satir__degerler">
-                                <span>Sistem <b>${sn(d.sistemEski)}</b> → <b>${sn(d.sistemYeni)}</b></span>
-                                <span>Depo <b>${sn(d.depoEski)}</b> → <b>${sn(d.depoYeni)}</b></span>
-                                <span>Fark <b>${farkYeni > 0 ? '+' : ''}${sn(farkYeni)}</b>${farkEski === farkYeni ? ' · aynı' : ''}</span>
-                            </div>
-                            ${d.kirpildi ? '<p class="sk-satir__not">Depo sıfırın altına inemez; bu üründe fark değişir.</p>' : ''}
-                        </div>
-                        <span class="sk-rozet sk-rozet--${tur}">${d.fark > 0 ? '+' : '−'}${sn(Math.abs(d.fark))} ${tur === 'satis' ? 'Satış' : 'Giriş'}</span>
-                    </li>`;
-                };
-                kutu.innerHTML = ust('Sayımdan sonra stoğu değişen ürünler. Onaylarsan sistem stoğu güncellenir, depo sayısı aynı farkla düzeltilir.') +
-                    `<div class="sk-ozet"><span><strong>${degisen.length}</strong> Üründe Değişiklik</span>
-                        ${satis ? `<span class="sk-ozet--satis"><strong>${sn(satis)}</strong> Adet Satış</span>` : ''}
-                        ${giris ? `<span class="sk-ozet--giris"><strong>${sn(giris)}</strong> Adet Giriş</span>` : ''}</div>
-                    <ul class="sk-liste">${degisen.map(satir).join('')}</ul>
-                    ${bulunamayan ? `<p class="sk-not">${bulunamayan} ürünün güncel stoğu alınamadı; bunlara dokunulmadı.</p>` : ''}
-                    <div class="sk-eylem"><button type="button" class="sk-dugme sk-dugme--ikincil" data-sk="kapat">Vazgeç</button>
-                    <button type="button" class="sk-dugme sk-dugme--ana" data-sk="onay">Onayla ve Güncelle (${degisen.length})</button></div>`;
-                kutu.querySelector('[data-sk="kapat"]').onclick = kapat;
-                kutu.querySelector('[data-sk="onay"]').onclick = async (ev) => {
-                    const b = ev.currentTarget;
-                    b.disabled = true;
-                    b.textContent = 'Güncelleniyor…';
-                    perde.dataset.kilit = '1';
-                    try {
-                        const n = await this._satisDuzeltmesiUygula(tablo, degisen);
-                        delete perde.dataset.kilit;
-                        kapat();
-                        this.showToast(`${n} ürün güncellendi`, 'success', 2500);
-                    } catch (e) {
-                        delete perde.dataset.kilit;
-                        b.disabled = false;
-                        b.textContent = 'Tekrar Dene';
-                        this.showToast('Güncellenemedi, tekrar deneyin', 'error', 3000);
-                    }
-                };
-            },
-        };
-    }
+    /** Satış Kontrolü, kartta stok yenileme ve Sayım Oluştur: js/sayim-satis.js */
+    satisKontrolu() { return window.JBSayimSatis?.kontrol(); }
 
     _getFinancePasteGuideWarehouseId() {
         return this._depoKimligi(this.cachedFullData?._api_info?.warehouseId) || null;
@@ -7135,6 +6955,7 @@ class CountingSystem {
 
     _renderFinancePasteGuideHtml() {
         const tek = this.selectedFinancialTable && this.selectedFinancialTable !== 'all';
+        window.JBSayimSatis?.rehberGeriYukle(this);
         const items = this._rehberUrunleri();
         const yuk = this._financeSktYukleniyor;
         const gecerli = this._rehberSktGecerli();
@@ -7174,9 +6995,12 @@ class CountingSystem {
         } else if (this._financeSktHata) {
             durum = `<div class="rh-hata" role="alert"><span>${this.escapeHtml(this._financeSktHata)}</span><button type="button" data-rh="tekrar">Tekrar Dene</button></div>`;
         }
-        const kaynak = yapistirildi
+        const sayimSaati = yapistirildi && g.sayimZaman ? new Date(g.sayimZaman).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
+        const kaynak = sayimSaati
+            ? `${sayimSaati} sayımındaki ${items.length} ürün, sayımın sırasıyla`
+            : yapistirildi
             ? `Sayım listesindeki ${items.length} ürün, yapıştırdığın sırayla${g.unmatched ? ` · ${g.unmatched} ürün bu tabloda yok` : ''}`
-            : 'Tablonun eksik ve fazla ürünleri · sayım listesini yapıştırırsan o sırayla dizilir';
+            : 'Tablonun eksik ve fazla ürünleri · sayım oluşturursan ya da listesini yapıştırırsan o sırayla dizilir';
         const sktDugme = yuk ? 'Getiriliyor' : gecerli ? 'SKT\'leri Yenile' : 'SKT\'leri Getir';
         const asistanVar = !!window.getirExtensionHelper?.fetchExpiryProducts;
         const sktBilgi = yuk
@@ -7195,12 +7019,16 @@ class CountingSystem {
                     </div>
                 </header>
                 <div class="rh-arac">
+                    <button type="button" id="financeSayimOlusturBtn" class="rh-dugme" ${tek ? '' : 'disabled'} title="Eksik ve fazla ürünlere depo panelinde sayım aç">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M12 11v6M9 14h6"/></svg>
+                        <span>Sayım Oluştur</span>
+                    </button>
                     <button type="button" id="financePasteGuideBtn" class="rh-dugme rh-dugme--ikincil" ${tek && !yuk ? '' : 'disabled'} title="Getir'deki sayım listesini kopyalayıp buraya yapıştır">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>
-                        <span>${yapistirildi ? 'Listeyi Yeniden Yapıştır' : 'Sayım Listesini Yapıştır'}</span>
+                        <span>${yapistirildi && !sayimSaati ? 'Listeyi Yeniden Yapıştır' : 'Sayım Listesini Yapıştır'}</span>
                     </button>
-                    <button type="button" id="financePasteGuideSktBtn" class="rh-dugme" ${tek && items.length && !yuk ? '' : 'disabled'}>
-                        ${yuk ? '<span class="rh-cark rh-cark--beyaz" aria-hidden="true"></span>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>'}
+                    <button type="button" id="financePasteGuideSktBtn" class="rh-dugme rh-dugme--ikincil" ${tek && items.length && !yuk ? '' : 'disabled'}>
+                        ${yuk ? '<span class="rh-cark" aria-hidden="true"></span>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>'}
                         <span>${sktDugme}</span>
                     </button>
                     ${yapistirildi && !yuk ? '<button type="button" id="financePasteGuideClearBtn" class="rh-metin-dugme">Listeyi Kaldır</button>' : ''}
@@ -7226,7 +7054,9 @@ class CountingSystem {
         if (!container) return;
         const pasteBtn = container.querySelector('#financePasteGuideBtn');
         if (pasteBtn) pasteBtn.addEventListener('click', () => void this.importFinancePasteFromClipboard(this._lastFinanceExecutiveProducts || []));
+        container.querySelector('#financeSayimOlusturBtn')?.addEventListener('click', () => window.JBSayimSatis?.sayimOlustur());
         container.querySelector('#financePasteGuideClearBtn')?.addEventListener('click', () => {
+            window.JBSayimSatis?.rehberSil(this);
             this._financePasteGuide = null;
             this._financePasteGuideSelectedIndex = null;
             this._refreshFinancePasteGuideSection();
@@ -9052,6 +8882,7 @@ class CountingSystem {
             addedAt: this._mergeTimelineIso(local.addedAt, incoming.addedAt, 'earliest'),
             warehouseStockAt: this._mergeTimelineIso(local.warehouseStockAt, incoming.warehouseStockAt, 'latest'),
             systemStockAt: this._mergeTimelineIso(local.systemStockAt, incoming.systemStockAt, 'latest'),
+            depoAt: (remoteIsNewer ? incoming.depoAt : local.depoAt) || null,
         };
         merged.history = this._embedProductTimelineInHistory(stockHist, merged);
         if (remoteIsNewer && incoming._apiNoStruckPrice === true) merged._apiNoStruckPrice = true;
@@ -10954,6 +10785,21 @@ class CountingSystem {
 
                 const product = this.productIndex.get(this.currentCountingProduct);
                 if (!product) {
+                    return;
+                }
+
+                // Sayılmış ürün: sistem yenilenir, satış sayımdan sonraysa sayı da düşer
+                const kayit = this.countingData[this.currentCountingProduct];
+                const pencereSayisi = this._depoDegeriOku(document.getElementById('countingDepoInput')?.value, this.isKgProduct(this.currentCountingProduct));
+                if (window.JBSayimSatis && kayit && pencereSayisi !== null && kayit.systemStock !== null && kayit.systemStock !== undefined) {
+                    const pid = this.currentCountingProduct;
+                    this._beginSheetStockFetch();
+                    try {
+                        await window.JBSayimSatis.tekUrun(pid, { iptal: () => this._sheetStockFetchCancelled || this.currentCountingProduct !== pid });
+                    } finally {
+                        this._endSheetStockFetch();
+                        this.updateCorrectEntryButtonState();
+                    }
                     return;
                 }
 
@@ -14515,7 +14361,12 @@ class CountingSystem {
         const productName = product.name || 'Ürün';
         const productImage = product.image || '../assets/logo.png';
 
-        return `<div class="${iconWrapClass}">${statusIcon}</div>${stockIndicator}<div class="flex-1 flex flex-col p-1 sm:p-1.5 overflow-hidden"><div class="flex-1 flex items-center justify-center mb-0.5 sm:mb-1 min-h-0 overflow-hidden"><img src="${productImage}" alt="${product.name || ''}" class="max-w-full max-h-full w-auto h-auto object-contain" onerror="this.src='../assets/logo.png'"></div><div class="text-center flex-shrink-0 px-0.5"><p class="text-[9px] sm:text-[10px] font-semibold text-gray-900 line-clamp-1 leading-tight truncate">${productName}</p></div></div>`;
+        // Sayılmış üründe: sayımdan sonra satış oldu mu bak, sayıyı düzelt (js/sayim-satis.js)
+        const yenile = hasWarehouse && hasSystem
+            ? `<button type="button" class="rapid-yenile" aria-label="${this.escapeHtml(productName)}: satış var mı bak" title="Satış var mı bak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.2L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4.2L20 15M20 20v-5h-5"/></svg></button>`
+            : '';
+
+        return `<div class="${iconWrapClass}">${statusIcon}</div>${yenile}${stockIndicator}<div class="flex-1 flex flex-col p-1 sm:p-1.5 overflow-hidden"><div class="flex-1 flex items-center justify-center mb-0.5 sm:mb-1 min-h-0 overflow-hidden"><img src="${productImage}" alt="${product.name || ''}" class="max-w-full max-h-full w-auto h-auto object-contain" onerror="this.src='../assets/logo.png'"></div><div class="text-center flex-shrink-0 px-0.5"><p class="text-[9px] sm:text-[10px] font-semibold text-gray-900 line-clamp-1 leading-tight truncate">${productName}</p></div></div>`;
     }
 
     renderRapidCountingMode() {
@@ -15295,6 +15146,10 @@ class CountingSystem {
                 const card = e.target.closest('.rapid-product-card');
                 if (card) {
                     const productId = card.dataset.productId;
+                    if (e.target.closest('.rapid-yenile')) {
+                        void window.JBSayimSatis?.tekUrun(productId);
+                        return;
+                    }
                     if (productId) this.openCountingBottomSheet(productId);
                 }
             });
@@ -17250,7 +17105,7 @@ class CountingSystem {
                         <div class="flex flex-wrap items-center justify-end gap-2">
                         ${
                             this.selectedFinancialTable && this.selectedFinancialTable !== 'all'
-                                ? `<button type="button" id="financeSatisKontrolBtn" class="finance-barcodes-toggle inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-all hover:border-slate-300 hover:shadow-md" title="Sayımdan sonra satış ya da giriş olan ürünleri bul, depoyu aynı farkla güncelle">
+                                ? `<button type="button" id="financeSatisKontrolBtn" class="finance-barcodes-toggle inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-all hover:border-slate-300 hover:shadow-md" title="Eksik ve fazla ürünlerde satış var mı bak, sayıyı düzelt">
                             <svg class="h-4 w-4 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.3 2.3c-.6.6-.2 1.7.7 1.7H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                             <span>Satış Kontrolü</span>
                         </button>`

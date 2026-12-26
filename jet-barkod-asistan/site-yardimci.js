@@ -108,6 +108,36 @@
                 });
         },
 
+        /**
+         * Depo panelinde yapılacak iş (arka-plan/panel-is.js): 'sayim-ac', 'hareket'.
+         * @returns {Promise<{ok:boolean, sebep?:string}>} hata fırlatmaz
+         */
+        panelIs: function (is, veri, depo, sureMs) {
+            return new Promise(function (coz) {
+                var no = 'p' + Date.now() + Math.random().toString(36).slice(2, 8);
+                var bitti = false;
+                function son(v) {
+                    if (bitti) return;
+                    bitti = true;
+                    global.removeEventListener('message', dinle);
+                    clearTimeout(zaman);
+                    clearTimeout(kopru);
+                    coz(v);
+                }
+                function dinle(e) {
+                    if (e.source !== global || e.origin !== KAYNAK) return;
+                    if (!e.data || e.data.no !== no) return;
+                    if (e.data.type === 'JB_PANEL_IS_ALINDI') clearTimeout(kopru);
+                    if (e.data.type === 'JB_PANEL_IS_SONUC') son(e.data.sonuc || { ok: false, sebep: 'asistan' });
+                }
+                var zaman = setTimeout(function () { son({ ok: false, sebep: 'süre', belirsiz: true }); }, sureMs || 60000);
+                // Köprü isteği almadıysa iş hiç başlamamıştır
+                var kopru = setTimeout(function () { son({ ok: false, sebep: 'asistan' }); }, 3000);
+                global.addEventListener('message', dinle);
+                gonder({ type: 'JB_PANEL_IS', no: no, is: is, depo: depo || '', veri: veri || {} });
+            });
+        },
+
         /** Ürünlerin son kullanma tarihlerini getirir. */
         fetchExpiryProducts: function (urunler, secenekler) {
             secenekler = secenekler || {};

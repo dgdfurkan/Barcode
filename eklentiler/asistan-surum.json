@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.26",
+ "surum": "1.0.27",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -128,6 +128,11 @@
    "sha": "14dc0d6d3756f7e9affb8674f522861aad7ac2224f0445b2aabd3630b485cfe6"
   },
   {
+   "yol": "arka-plan/panel-is.js",
+   "boy": 7549,
+   "sha": "d60c635c798bef2589bd7784cae8ee2f6aed1f967a4573252ec2d9176959abcf"
+  },
+  {
    "yol": "arka-plan/pano-nobet.js",
    "boy": 4235,
    "sha": "0f3eabdca5b48cd233e0be243ce040cdc8238b53839d2f0012cc53e64a1cc8ba"
@@ -179,13 +184,13 @@
   },
   {
    "yol": "arka-plan.js",
-   "boy": 5221,
-   "sha": "ffa7d6b80980b2d2fe65007a5fddd8df0f3719c8604e8d165133a7d7ab1ccaa3"
+   "boy": 5255,
+   "sha": "f3105c5abede9355c86846f9096f3b6f641357abbc2c643b5439c58af17b7571"
   },
   {
    "yol": "manifest.json",
    "boy": 3354,
-   "sha": "40de26af2189e02337e1063ff089a91f5cbb0837c4bfc9e71647c49eafab4442"
+   "sha": "79d2a027291eb45ce13e7962bff8741e7206cd38e661f04e570397358f2e0c0a"
   },
   {
    "yol": "moduller/depo-jeton.js",
@@ -289,18 +294,18 @@
   },
   {
    "yol": "sayfa-koprusu.js",
-   "boy": 91783,
-   "sha": "613c36cf9e65df1415039b1d1d98a151cc1197595a31b401cfb79120d117ac97"
+   "boy": 101312,
+   "sha": "8f8b2eb0898949ad5a3f74b367fb78eb8fd4c66c1bd29a80b5b89bb3120540ba"
   },
   {
    "yol": "site-koprusu.js",
-   "boy": 23032,
-   "sha": "592329c5cc2df1977393bbc1f1aadbda071f6931925b083f900d6b43877bc7cf"
+   "boy": 24328,
+   "sha": "fa1d9a0575199e027cb446325f35dfb000dd8d99e2f50d45cd220a31f11c3b2e"
   },
   {
    "yol": "site-yardimci.js",
-   "boy": 5301,
-   "sha": "e6e64007f4e91fd4fc34217414b8cad4138abedfa1c5474a1a47d8f454ba2840"
+   "boy": 6887,
+   "sha": "ab469f727334bde364546ff513b7a4439ade8dc45f68a448a0d0fc951c0bef75"
   },
   {
    "yol": "varliklar/ikon128.png",
