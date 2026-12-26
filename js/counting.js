@@ -6490,7 +6490,9 @@ class CountingSystem {
         for (const p of this._lastFinanceExecutiveProducts || []) {
             if (!p?.productId || gorulen.has(p.productId)) continue;
             const f = Number(p.stockDiff);
-            if (p.stockDiff === null || p.stockDiff === undefined || Number.isNaN(f) || f === 0) continue;
+            if (p.stockDiff === null || p.stockDiff === undefined || Number.isNaN(f)) continue;
+            // Stoğu az önce yenilenip farkı kapanan ürün listede "Fark Yok" diye kalır
+            if (f === 0 && !(this._rehberTutulan?.tablo === tablo && this._rehberTutulan.ids.has(p.productId))) continue;
             gorulen.add(p.productId);
             out.push(p);
         }
@@ -6563,29 +6565,27 @@ class CountingSystem {
     /** Kartın Son Kullanma bölümü: her parti tarih, büyük adet ve kalan gün */
     _renderFinancePasteGuideSktHtml(productId, depo = null) {
         // SKT alınırken her kartta yer tutucu: kart boyu sonradan zıplamasın
+        const baslik = (sag = '') => `<div class="rh-skt__bas"><span>Son Kullanma</span>${sag}</div>`;
         if (this._financeSktYukleniyor) {
-            return '<div class="rh-skt" aria-hidden="true"><span class="rh-skt__etiket">SKT</span><div class="rh-lotlar"><span class="rh-lot rh-lot--iskelet"></span><span class="rh-lot rh-lot--iskelet"></span></div></div>';
+            return `<div class="rh-skt" aria-hidden="true">${baslik()}<ul class="rh-lotlar"><li class="rh-lot rh-lot--iskelet"></li><li class="rh-lot rh-lot--iskelet"></li></ul></div>`;
         }
         if (!this._rehberSktGecerli()) return '';
         const entries = this._getFinancePasteGuideSktEntries(productId);
-        if (!entries.length) {
-            return '<div class="rh-skt"><span class="rh-skt__etiket">SKT</span><p class="rh-skt__yok">Panelde bu ürünün SKT kaydı yok</p></div>';
-        }
+        if (!entries.length) return `<div class="rh-skt">${baslik()}<p class="rh-skt__yok">Panelde SKT kaydı yok</p></div>`;
         const lotlar = entries.map((e) => {
             const kova = this._sktKova(e);
             const gun = this._sktKalanGun(e);
-            const gunMetni = gun === null ? '' : gun <= 0 ? 'Bugün' : gun === 1 ? 'Yarın' : `${gun} gün`;
+            const gunMetni = gun === null ? '' : gun < 0 ? 'Geçti' : gun === 0 ? 'Bugün' : gun === 1 ? 'Yarın' : `${gun} gün<span> kaldı</span>`;
             const ipucu = `SKT ${e.date}${e.removeDate ? ' · satıştan kalkış ' + e.removeDate : ''}`;
-            return `<span class="rh-lot rh-lot--${kova}" title="${this.escapeHtml(ipucu)}">
-                <b>${this.escapeHtml(e.date)}</b><span>${this._sayiMetni(e.qty)} adet</span>${gunMetni ? `<i>${gunMetni}</i>` : ''}
-            </span>`;
+            return `<li class="rh-lot rh-lot--${kova}" title="${this.escapeHtml(ipucu)}">
+                <b>${this.escapeHtml(e.date)}</b><span class="rh-lot__gun"><i>${gunMetni}</i></span><span class="rh-lot__adet"><b>${this._sayiMetni(e.qty)}</b> adet</span></li>`;
         }).join('');
         const toplam = entries.reduce((t, e) => t + (Number(e.qty) || 0), 0);
         const tutmuyor = depo !== null && depo !== undefined && !Number.isNaN(Number(depo)) && Math.abs(Number(depo) - toplam) > 0.0005;
         return `<div class="rh-skt">
-            <span class="rh-skt__etiket">SKT</span>
-            <div class="rh-lotlar">${lotlar}</div>
-            ${tutmuyor ? `<p class="rh-skt__not">Partilerde ${this._sayiMetni(toplam)} adet var, depoda ${this._sayiMetni(depo)} sayıldı</p>` : ''}
+            ${baslik(tutmuyor ? `<span class="rh-skt__not" title="SKT kayıtlarının toplamı sayılan adetle aynı değil">Toplam ${this._sayiMetni(toplam)}, sayılan ${this._sayiMetni(depo)}</span>`
+                : `<span>Toplam ${this._sayiMetni(toplam)} adet</span>`)}
+            <ul class="rh-lotlar">${lotlar}</ul>
         </div>`;
     }
 
@@ -6933,21 +6933,24 @@ class CountingSystem {
             : '';
         const secili = this._financePasteGuideSelectedIndex === idx;
         return `
-            <article class="rh-kart rh-kart--${tur}${secili ? ' is-secili' : ''}" data-guide-index="${idx}" tabindex="0" aria-pressed="${secili}">
-                <div class="rh-kart__ust">
+            <article class="rh-kart${secili ? ' is-secili' : ''}" data-guide-index="${idx}" tabindex="0" aria-pressed="${secili}">
+                <div class="rh-urun">
                     <button type="button" class="rh-foto" data-rh-gorsel="${idx}" aria-label="Görseli büyüt">
                         <img src="${img}" alt="" loading="lazy" onerror="this.src='../assets/logo.png'">
                         <span class="rh-sira">${idx + 1}</span>
                     </button>
                     <div class="rh-kimlik">
                         <button type="button" class="rh-isim rh-kopya" data-rh-kopya="${this.escapeHtml(p.productName || p.name || '')}" title="Adı kopyala">${name}</button>
-                        <div class="rh-alt">
-                            ${ilkBarkod ? `<button type="button" class="rh-barkod-yazi rh-kopya" data-rh-kopya="${this.escapeHtml(ilkBarkod)}" title="Barkodu kopyala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6v12M8 6v12M11 6v12M15 6v12M18 6v12M20 6v12"/></svg>${this.escapeHtml(ilkBarkod)}</button>` : ''}
-                            <span class="rh-meta">Depo <b>${this._formatPasteGuideStock(d.warehouseStock)}</b><i aria-hidden="true">·</i>Sistem <b>${this._formatPasteGuideStock(d.systemStock)}</b></span>
-                        </div>
+                        ${ilkBarkod ? `<button type="button" class="rh-barkod-yazi rh-kopya" data-rh-kopya="${this.escapeHtml(ilkBarkod)}" title="Barkodu kopyala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6v12M8 6v12M11 6v12M15 6v12M18 6v12M20 6v12"/></svg>${this.escapeHtml(ilkBarkod)}</button>` : ''}
                         ${barcodesHtml}
                     </div>
-                    <div class="rh-fark rh-fark--${tur}"><b>${farkMetni}</b><span>${tur === 'eksik' ? 'Eksik' : tur === 'fazla' ? 'Fazla' : 'Eşit'}</span></div>
+                </div>
+                <div class="rh-sayilar">
+                    <div class="rh-sayi"><span>Depo</span><b>${this._formatPasteGuideStock(d.warehouseStock)}</b></div>
+                    <div class="rh-sayi"><span>Sistem</span><b>${this._formatPasteGuideStock(d.systemStock)}</b></div>
+                    <div class="rh-sayi rh-sayi--${tur}"><span>${tur === 'eksik' ? 'Eksik' : tur === 'fazla' ? 'Fazla' : 'Fark Yok'}</span><b>${farkMetni}</b></div>
+                    ${p?.productId && this.selectedFinancialTable !== 'all' ? `<button type="button" class="rh-yenile" data-rh-yenile="${this.escapeHtml(p.productId)}" aria-label="${name}: stok yenile" title="Satış olduysa sayıyı düzeltir">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.2L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4.2L20 15M20 20v-5h-5"/></svg><span>Stok Yenile</span></button>` : ''}
                 </div>
                 ${this._renderFinancePasteGuideSktHtml(p?.productId, d.warehouseStock)}
             </article>`;
@@ -7083,6 +7086,13 @@ class CountingSystem {
                     else bitti();
                     return;
                 }
+                // Stok Yenile: sayımdan sonra satış olduysa sayıyı düzeltir (js/sayim-satis.js)
+                const yenile = e.target.closest('[data-rh-yenile]');
+                if (yenile) {
+                    e.stopPropagation();
+                    void window.JBSayimSatis?.tekUrun(yenile.getAttribute('data-rh-yenile'), { tablo: this.selectedFinancialTable });
+                    return;
+                }
                 const foto = e.target.closest('[data-rh-gorsel]');
                 if (foto) {
                     e.stopPropagation();
@@ -7101,7 +7111,7 @@ class CountingSystem {
                 if (!ayni) { row.classList.add('is-secili'); row.setAttribute('aria-pressed', 'true'); }
             });
             list.addEventListener('keydown', (e) => {
-                if (e.key !== 'Enter' && e.key !== ' ') return;
+                if ((e.key !== 'Enter' && e.key !== ' ') || e.target.closest('button')) return;
                 const row = e.target.closest('[data-guide-index]');
                 if (!row) return;
                 e.preventDefault();
@@ -14361,12 +14371,7 @@ class CountingSystem {
         const productName = product.name || 'Ürün';
         const productImage = product.image || '../assets/logo.png';
 
-        // Sayılmış üründe: sayımdan sonra satış oldu mu bak, sayıyı düzelt (js/sayim-satis.js)
-        const yenile = hasWarehouse && hasSystem
-            ? `<button type="button" class="rapid-yenile" aria-label="${this.escapeHtml(productName)}: satış var mı bak" title="Satış var mı bak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.2L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4.2L20 15M20 20v-5h-5"/></svg></button>`
-            : '';
-
-        return `<div class="${iconWrapClass}">${statusIcon}</div>${yenile}${stockIndicator}<div class="flex-1 flex flex-col p-1 sm:p-1.5 overflow-hidden"><div class="flex-1 flex items-center justify-center mb-0.5 sm:mb-1 min-h-0 overflow-hidden"><img src="${productImage}" alt="${product.name || ''}" class="max-w-full max-h-full w-auto h-auto object-contain" onerror="this.src='../assets/logo.png'"></div><div class="text-center flex-shrink-0 px-0.5"><p class="text-[9px] sm:text-[10px] font-semibold text-gray-900 line-clamp-1 leading-tight truncate">${productName}</p></div></div>`;
+        return `<div class="${iconWrapClass}">${statusIcon}</div>${stockIndicator}<div class="flex-1 flex flex-col p-1 sm:p-1.5 overflow-hidden"><div class="flex-1 flex items-center justify-center mb-0.5 sm:mb-1 min-h-0 overflow-hidden"><img src="${productImage}" alt="${product.name || ''}" class="max-w-full max-h-full w-auto h-auto object-contain" onerror="this.src='../assets/logo.png'"></div><div class="text-center flex-shrink-0 px-0.5"><p class="text-[9px] sm:text-[10px] font-semibold text-gray-900 line-clamp-1 leading-tight truncate">${productName}</p></div></div>`;
     }
 
     renderRapidCountingMode() {
@@ -15146,10 +15151,6 @@ class CountingSystem {
                 const card = e.target.closest('.rapid-product-card');
                 if (card) {
                     const productId = card.dataset.productId;
-                    if (e.target.closest('.rapid-yenile')) {
-                        void window.JBSayimSatis?.tekUrun(productId);
-                        return;
-                    }
                     if (productId) this.openCountingBottomSheet(productId);
                 }
             });

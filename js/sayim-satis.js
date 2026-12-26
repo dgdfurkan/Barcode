@@ -1,8 +1,9 @@
 /**
- * Sayım: Satış Kontrolü, kartta stok yenileme, Sayım Oluştur
+ * Sayım: Satış Kontrolü, Stok Yenile, Sayım Oluştur
  * ============================================================================
  *
- * SATIŞ KONTROLÜ (Finans) ve karttaki yenile düğmesi aynı hesabı kullanır.
+ * SATIŞ KONTROLÜ, Finans listesindeki Stok Yenile ve sayım penceresindeki stok
+ * güncelleme aynı hesabı kullanır.
  * Sistem stoğu ürünler çekilirken okunur, raf daha sonra sayılır. Arada ve
  * sonrasında olan satış iki sayıyı farklı etkiler:
  *
@@ -443,61 +444,90 @@
     }
 
     // ------------------------------------------------------------------
-    // Sayarken: tek ürünün stoğunu yenile (kart ve sayım penceresi)
+    // Tek ürünün stoğunu yenile (Finans listesi ve sayım penceresi)
     // ------------------------------------------------------------------
 
     const suren = new Set();
 
     function dugmeleriIsaretle(pid, acik) {
-        document.querySelectorAll(`[data-product-id="${CSS.escape(pid)}"] .rapid-yenile`).forEach((b) => {
+        document.querySelectorAll(`[data-rh-yenile="${CSS.escape(pid)}"]`).forEach((b) => {
             b.classList.toggle('is-suruyor', acik);
             b.disabled = acik;
         });
     }
 
+    /** Finans yeniden çizilir; basılan kart ekranda aynı yerde kalır */
+    async function finansTazele(c, tablo, pid) {
+        if (c.selectedFinancialTable !== tablo) return;
+        if (c._rehberTutulan?.tablo !== tablo) c._rehberTutulan = { tablo, ids: new Set() };
+        c._rehberTutulan.ids.add(pid);
+        const yer = () => document.querySelector(`[data-rh-yenile="${CSS.escape(pid)}"]`)?.closest('.rh-kart')?.getBoundingClientRect().top;
+        const once = yer();
+        await c.renderSingleTableFinancialData(tablo);
+        const sonra = yer();
+        if (once !== undefined && sonra !== undefined && Math.abs(sonra - once) > 0.5) global.scrollBy({ top: sonra - once, behavior: 'instant' });
+    }
+
+    /** @param secenek.tablo  Finans'taki tablo; verilmezse açık sayım tablosu */
     async function tekUrun(pid, secenek = {}) {
         const c = cs();
         if (!pid || suren.has(pid)) return;
         suren.add(pid);
         dugmeleriIsaretle(pid, true);
+        const finans = !!secenek.tablo;
+        const tablo = secenek.tablo || c.currentTableName;
+        const vazgec = () => secenek.iptal?.() || (finans ? c.selectedFinancialTable : c.currentTableName) !== tablo;
+        const kayit = () => tabloVerisi(c, tablo)?.[pid];
+        const sn = (v) => c._sayiMetni(v);
         try {
             // Pencerede yazılan sayı henüz kaydedilmediyse önce o yazılsın
             for (let i = 0; i < 20 && c.autoSaveTimeout; i++) await bekle(100);
-            const tablo = c.currentTableName;
             const g = (await c._guncelStoklariGetir([pid])).get(pid);
             const simdi = Date.now();
-            const e = c.countingData[pid];
-            if (secenek.iptal?.() || !e || c.currentTableName !== tablo) return;
+            const e = kayit();
+            if (vazgec() || !e) return;
             if (!g) { c.showToast('Bu ürünün güncel stoğu alınamadı', 'warning', 3000); return; }
             if (!dolu(e.warehouseStock) || !dolu(e.systemStock)) {
-                await c.updateProductStock(pid, null, g.stok, null, null, g.rezerve === null ? undefined : g.rezerve);
-                c.showToast(`Sistem stoğu güncellendi: ${c._sayiMetni(g.stok)}`, 'success', 2500);
+                if (finans) {
+                    e.systemStock = g.stok;
+                    if (g.rezerve !== null) e.reservedStock = g.rezerve;
+                    e.systemStockAt = new Date(simdi).toISOString();
+                    e.lastUpdated = new Date().toISOString();
+                    await c._bulkSaveProductEntries([pid], tablo, tabloVerisi(c, tablo));
+                    c._invalidateFinanceCache(tablo);
+                    await finansTazele(c, tablo, pid);
+                } else {
+                    await c.updateProductStock(pid, null, g.stok, null, null, g.rezerve === null ? undefined : g.rezerve);
+                }
+                c.showToast(`Sistem stoğu güncellendi: ${sn(g.stok)}`, 'success', 2500);
                 return;
             }
             const sistemAyni = c._stokFarki(g.stok, e.systemStock) === 0;
             const farkVar = c._stokFarki(e.warehouseStock, e.systemStock) !== 0;
+            const eskiSayi = [e.warehouseStock, e.systemStock].join('|');
             let h = null;
             if ((!sistemAyni || farkVar) && saatliMi(saatler(e), simdi)) h = await hareketler([pid], araligBasi(saatler(e)), simdi, true);
-            if (secenek.iptal?.() || c.currentTableName !== tablo) return;
-            const son = c.countingData[pid];
-            if (!son || son.warehouseStock !== e.warehouseStock || son.systemStock !== e.systemStock) {
+            if (vazgec()) return;
+            const son = kayit();
+            if (!son || [son.warehouseStock, son.systemStock].join('|') !== eskiSayi) {
                 c.showToast('Sayı bu sırada değişti, tekrar dokun', 'info', 3000);
                 return;
             }
             const d = satirKur(c, pid, son, g, simdi, h ? h.get(String(pid).toLowerCase()) : null);
-            const sn = (v) => c._sayiMetni(v);
             if (!d.degisti) { c.showToast(`Satış yok, sistem stoğu ${sn(g.stok)}`, 'info', 2500); return; }
             const eski = { ws: son.warehouseStock, ss: son.systemStock, wa: son.warehouseStockAt, sa: son.systemStockAt, da: son.depoAt, rez: son.reservedStock };
             if (!(await yaz(c, tablo, [d])).length) return;
+            if (finans) await finansTazele(c, tablo, pid);
             const satis = toplaSatis([d]);
             const ne = satis ? `${sn(satis)} satış` : d.fark > 0 ? `${sn(d.fark)} giriş` : `${sn(Math.abs(d.fark))} değişiklik`;
-            const sayi = d.depoYeni !== d.depoEski ? `sayı ${sn(d.depoEski)} → ${sn(d.depoYeni)}`
-                : `sayı aynı kaldı (${sn(d.depoYeni)}), ${satis ? 'satış sayımdan önce' : 'yalnız sistem değişti'}`;
-            c.pushAuditEntry(`Stok yenileme · ${ne} · ${sayi}`, { cat: 'stock', productId: pid });
+            const tahmin = !d.saatli && d.belirsiz;
+            const sayi = d.depoYeni !== d.depoEski ? `depo ${sn(d.depoEski)} → ${sn(d.depoYeni)}`
+                : `depo aynı kaldı (${sn(d.depoYeni)})${satis && !tahmin ? ', satış sayımdan önce' : ''}`;
+            c.pushAuditEntry(`Stok yenileme · ${ne} · ${sayi}`, { cat: 'stock', productId: pid, tbl: tablo });
             let alindi = false;
-            c.showToast(`${ne}: ${sayi}, sistem ${sn(d.sistemEski)} → ${sn(d.sistemYeni)}`, 'success', 7000, {
+            c.showToast(`${ne}: sistem ${sn(d.sistemEski)} → ${sn(d.sistemYeni)}, ${sayi}${tahmin ? ' (saat okunamadı, tahmin)' : ''}`, 'success', 7000, {
                 actionHint: 'Geri almak için dokun',
-                onClick: () => { if (!alindi) { alindi = true; void geriAl(c, tablo, pid, d, eski); } },
+                onClick: () => { if (!alindi) { alindi = true; void geriAl(c, tablo, pid, d, eski, finans); } },
             });
         } catch (err) {
             if (!secenek.iptal?.()) c.showToast((err && err.message) || 'Stok alınamadı', 'error', 4000);
@@ -507,7 +537,7 @@
         }
     }
 
-    async function geriAl(c, tablo, pid, d, eski) {
+    async function geriAl(c, tablo, pid, d, eski, finans) {
         const veri = tabloVerisi(c, tablo);
         const e = veri && veri[pid];
         if (!e || Number(e.warehouseStock) !== d.depoYeni || Number(e.systemStock) !== d.sistemYeni) {
@@ -526,6 +556,7 @@
             c.updateStatistics();
             if (pid === c.currentCountingProduct) c._refreshOpenCountingSheetFromData();
         }
+        if (finans) await finansTazele(c, tablo, pid);
         c.showToast('Geri alındı', 'success', 2000);
     }
 

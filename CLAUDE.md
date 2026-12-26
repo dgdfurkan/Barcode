@@ -102,10 +102,11 @@ son bilinen özetiyle (`jb_dongu_ozet_<kullanıcı>`, `ozetAl`) hemen açılır 
 verilince kullanır; silme, çekme penceresi ve paylaşılan rapor gerçek veriyi bekler. Sekmeye dönünce yalnız son 48 saatte değişen satırlar istenir.
 Özeti kayıtlı olmayan tablo varken sayılar silinmez; küçük bir sorgu (`history->-1->>warehouseStockAt`) sayıları hemen getirir.
 
-**Satış Kontrolü, stok yenileme, Sayım Oluştur** (`js/sayim-satis.js`, Asistan 1.0.28 `arka-plan/panel-is.js`): sistem stoğu ürün çekilirken, raf sonra sayılır.
+**Satış Kontrolü, Stok Yenile, Sayım Oluştur** (`js/sayim-satis.js`, Asistan 1.0.28 `arka-plan/panel-is.js`): sistem stoğu ürün çekilirken, raf sonra sayılır.
 Satış sayımdan önceyse yalnız sistem, sonraysa depo da düşer; saat depo panelinin hareketlerinden (`StockReservation`, `FromPickingToPickingBasket`), önce Asistan sonra
 `/api/depo-panel` `satis`. Okunamazsa farka göre tahmin, pencerede Önce/Sonra seçimi. `depoAt` = son düzeltme anı (history `_tl` içinde), aynı satış iki kez düşmesin diye.
-Hesap `hesapla` saf fonksiyon. Karttaki yenile düğmesi (`rapid-yenile`) ve penceredeki Stok Güncelle aynı hesabı kullanır, yeni sekme açmaz (`acik`).
+Hesap `hesapla` saf fonksiyon. Finans listesindeki Stok Yenile (`data-rh-yenile`) ve sayım penceresindeki Stok Güncelle aynı hesabı kullanır, yeni sekme açmaz (`acik`).
+Sayım tablosundaki kartlara yenile düğmesi KONMAZ (kullanıcı istemedi). Liste kartı (`rh-`): solda ürün ve Depo/Sistem/Fark, sağda her SKT bir satır; yazı 12, 15, 18.
 Sayım Oluştur: `POST /gstore-inventory-checks` (kapsam 200, sebep 10), yalnız düğmeye basınca bir kez; ağ ve 5xx'te `belirsiz`, asla kendiliğinden yeniden denenmez.
 Liste sayım sırasıyla rehbere gelir, 12 saat saklanır (`jb_rehber_sayim_`), SKT kendiliğinden. `site-koprusu.js` sekmede tek kopya çalışır (`__jbaSiteKoprusu`).
 `users.counting_data` (200 KB+) canlı kanalda yalnız `ekKolon: 'counting_data'` isteyene gider (Sayım); jeton hesaba `/api/franchise-jeton` ile yazılır, kaydın
