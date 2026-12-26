@@ -742,40 +742,92 @@
         } catch (e) { /* kota dolu: bir sonraki açılış eskisi gibi bekler */ }
     }
 
-    /** @param {boolean} [ekran] yalnız gösterim için: veri inmediyse son bilinen özet */
+    // ------------------------------------------------------------------
+    // Döngü sayıları, küçük tek sorguyla (hafif). Bütün sayım satırları
+    // (fiyat, geçmiş, öbür tablolar) megabaytlarca; bağlantı kötüyken 5-10
+    // saniye sürüyor. Durumları hesaplamak için yalnız depo, sistem ve sayım
+    // zamanı yetiyor: sayfa açılırken en başta istenir, sayılar güncel gelir.
+    // Özet gibi YALNIZ GÖSTERİM; bütün satırlar inince bırakılır.
+    // ------------------------------------------------------------------
+    var hafif = null;
+    var hafifKim = '';
+    var hafifSuruyor = false;
+    function hafifYukle() {
+        var db = window.jbDb;
+        var u = kullanici();
+        var s = cs();
+        if (!db || !u || hafifSuruyor || (hafif && hafifKim === u) || (s && s._isindi)) return;
+        hafifSuruyor = true;
+        db.from('counting_items')
+            .select('table_name,warehouse_stock,system_stock,last_updated,sayildi:history->-1->>warehouseStockAt')
+            .eq('username', u)
+            .like('table_name', 'Döngü|%')
+            .then(function (r) {
+                // Sunucu bir gün satır sınırı koyarsa (100'ün katı döner) eksik liste kullanılmaz
+                if (r.error || !Array.isArray(r.data) || (r.data.length && r.data.length % 100 === 0)) return;
+                if (kullanici() !== u || (cs() && cs()._isindi)) return;
+                var m = new Map();
+                r.data.forEach(function (x) {
+                    var ad = String(x.table_name || '').slice(6);
+                    if (!ad) return;
+                    if (!m.has(ad)) m.set(ad, []);
+                    m.get(ad).push({ warehouseStock: x.warehouse_stock, systemStock: x.system_stock, warehouseStockAt: x.sayildi || null, lastUpdated: x.last_updated });
+                });
+                hafif = m;
+                hafifKim = u;
+                if (!d.cekim) ciz();
+            })
+            .catch(function () { /* büyük indirme zaten geliyor */ })
+            .finally(function () { hafifSuruyor = false; });
+    }
+    function hafifAl(ad) {
+        if (!hafif || hafifKim !== kullanici()) return null;
+        var o = ozetle(hafif.get(ad) || [], Date.parse((d.kayitlar.get(ad) || {}).cekildi_at || '') || 0);
+        o.hafif = true;
+        return o;
+    }
+
+    function ozetle(satirlar, cekildi) {
+        var o = { var: satirlar.length > 0, toplam: 0, sayilan: 0, gercek: 0, sonSayim: 0 };
+        satirlar.forEach(function (e) {
+            o.toplam++;
+            if (e.warehouseStock === null || e.warehouseStock === undefined) return;
+            o.sayilan++;
+            if (!gercekSayimMi(e, cekildi)) return;
+            var ms = Date.parse(e.warehouseStockAt || e.lastUpdated || '') || 0;
+            o.gercek++;
+            if (ms > o.sonSayim) o.sonSayim = ms;
+        });
+        return o;
+    }
+
+    /** @param {boolean} [ekran] yalnız gösterim için: satırlar inmediyse hafif sorgu, o da yoksa son bilinen özet */
     function istatistik(ad, ekran) {
         var s = cs();
         var t = tabloVerisi(ad);
         var inmedi = !!ekran && !(s && s._isindi);
+        var h = inmedi ? hafifAl(ad) : null;
         if (!t || !tabloVarMi(ad)) {
             // Tablo listesi geldiyse ve bu tablo yoksa gerçekten yoktur (silinmiş)
-            return (inmedi && !(s && s._sayimYuklendi) && ozetAl(ad)) || { var: false, toplam: 0, sayilan: 0, gercek: 0, sonSayim: 0 };
+            return (inmedi && !(s && s._sayimYuklendi) && (h || ozetAl(ad))) || { var: false, toplam: 0, sayilan: 0, gercek: 0, sonSayim: 0 };
         }
         var cekildi = Date.parse((d.kayitlar.get(ad) || {}).cekildi_at || '') || 0;
-        var toplam = 0;
-        var sayilan = 0;
-        var gercek = 0;
-        var son = 0;
-        Object.keys(t).forEach(function (k) {
-            if (s.isReservedCountingKey && s.isReservedCountingKey(k)) return;
-            var e = t[k];
-            if (!e || typeof e !== 'object') return;
-            toplam++;
-            if (e.warehouseStock === null || e.warehouseStock === undefined) return;
-            sayilan++;
-            if (!gercekSayimMi(e, cekildi)) return;
-            var ms = Date.parse(e.warehouseStockAt || e.lastUpdated || '') || 0;
-            gercek++;
-            if (ms > son) son = ms;
-        });
-        if (!toplam) {
+        var st = ozetle(Object.keys(t).filter(function (k) {
+            return !(s.isReservedCountingKey && s.isReservedCountingKey(k)) && t[k] && typeof t[k] === 'object';
+        }).map(function (k) { return t[k]; }), cekildi);
+        // Açık tablo dışında satırlar parça parça gelmiş olabilir (başka cihazın tek sayımı)
+        if (h && tabloAdi(ad) !== s.currentTableName && st.toplam < h.toplam) return h;
+        if (!st.toplam) {
             // Ürünler henüz yüklenmediyse sıra bilgisinden tahmin
             var sira = (t._productOrder && t._productOrder.length) || 0;
+            var bos = { var: sira > 0, toplam: sira, sayilan: 0, gercek: 0, sonSayim: 0 };
+            if (h) { bos.hafif = true; return bos; }
             var bilinen = inmedi && sira > 0 ? ozetAl(ad) : null;
             if (bilinen) return bilinen;
-            return { var: sira > 0, toplam: sira, sayilan: 0, gercek: 0, sonSayim: 0, yukleniyor: sira > 0 };
+            bos.yukleniyor = sira > 0 && !(s && s._isindi);
+            return bos;
         }
-        return { var: true, toplam: toplam, sayilan: sayilan, gercek: gercek, sonSayim: son };
+        return st;
     }
 
     function durumHesapla(ad) {
@@ -1785,7 +1837,7 @@
             listeCiz(liste);
             // Paylaşılan rapor varsa özet değiştiğinde sunucudaki kopya tazelenir (gecikmeli).
             // Sayımlar inmeden yazılmaz: eksik veriyle hesaplanan durum rapora gitmesin.
-            try { if (window.JBDonguPaylasim && !yukleniyorMu(liste)) window.JBDonguPaylasim.degisti(); } catch (e) { /* yan iş */ }
+            try { if (window.JBDonguPaylasim && cs() && cs()._isindi && !yukleniyorMu(liste)) window.JBDonguPaylasim.degisti(); } catch (e) { /* yan iş */ }
         }
         // Giriş hareketi: listede yalnız ilk açılışta, ayrıntıda her açılışta
         if (d.ilkCizim && !azaltilmisHareket() && (d.secili || !d.girisOynadi)) {
@@ -1819,15 +1871,14 @@
         return (liste || []).some(function (x) { return x.st && x.st.yukleniyor; });
     }
     var YER = '<span class="sd-yer" aria-hidden="true"></span>';
-    /* Yer tutucu: veri inmedi ve bu cihazın son bilinen özeti de yok */
+    /** Sayısı bilinmeyen tek tablo: yalnız kendi kartında yer tutucu */
+    function bilinmiyorMu(x) { return !!(x.st && x.st.yukleniyor && !x.st.eski) && !(cs() && cs()._isindi); }
+    /* Yer tutucu bütün ekrana yalnız hiçbir sayı bilinmiyorken konur. Eskiden
+       özeti olmayan tek bir tablo, ekrandaki bütün sayıları siliyordu. */
     function bosMu(liste) {
         if (!yukleniyorMu(liste)) return false;
-        var bilinen = false;
-        var eksik = (liste || []).some(function (x) {
-            if (x.st && x.st.eski) bilinen = true;
-            return x.st && x.st.yukleniyor && !x.st.eski;
-        });
-        return eksik || !(bilinen || (cs() && cs()._isindi));
+        if ((liste || []).some(function (x) { return x.st && (x.st.eski || x.st.hafif); })) return false;
+        return (liste || []).some(bilinmiyorMu) || !(cs() && cs()._isindi);
     }
 
     function basHtml(tum) {
@@ -1835,7 +1886,7 @@
         var tazeleniyor = !bekle && yukleniyorMu(tum);
         var liste = tum.filter(function (x) { return x.kod !== 'pasif'; });
         var say = {};
-        liste.forEach(function (x) { say[x.kod] = (say[x.kod] || 0) + 1; });
+        liste.forEach(function (x) { if (!bilinmiyorMu(x)) say[x.kod] = (say[x.kod] || 0) + 1; });
         var guncel = (say.guncel || 0) + (say.yaklasiyor || 0);
         var toplam = liste.length;
         var oran = toplam ? guncel / toplam : 0;
@@ -1875,7 +1926,7 @@
     function filtreHtml(liste) {
         var bekle = bosMu(liste);
         var say = {};
-        liste.forEach(function (x) { say[x.kod] = (say[x.kod] || 0) + 1; });
+        liste.forEach(function (x) { if (x.kod === 'pasif' || !bilinmiyorMu(x)) say[x.kod] = (say[x.kod] || 0) + 1; });
         return FILTRELER.map(function (f) {
             var n = f[2] ? f[2].reduce(function (t, k) { return t + (say[k] || 0); }, 0) : liste.length - (say.pasif || 0);
             return '<button type="button" role="tab" class="sd-filtre" aria-selected="' + (d.filtre === f[0]) + '" data-sd="filtre" data-deger="' + f[0] + '">' +
@@ -1908,7 +1959,7 @@
             el.querySelector('.sd-kart__gorsel').innerHTML = g ? '<img src="' + kacir(g) + '" alt="" loading="lazy" decoding="async">' : SVG.kutu;
             el.__g = g;
         }
-        var bekle = x.st && x.st.yukleniyor && !x.st.eski && yukleniyorMu([x]);
+        var bekle = bilinmiyorMu(x);
         var r = bekle ? 'gri' : DURUM[x.kod].renk;
         var alt = bekle ? 'Sayımlar yükleniyor' : durumAlt(x);
         var imza = r + '|' + alt;
@@ -2261,7 +2312,7 @@
             if (document.visibilityState === 'visible' && d.mod) dbYukle(true);
         });
         // Bütün tabloların sayımları indi: yer tutucular gerçek sayılara döner
-        window.addEventListener('jb:sayim-isindi', function () { ozetYaz(); gecikmeliCiz(); bantZamanla(); });
+        window.addEventListener('jb:sayim-isindi', function () { hafif = null; ozetYaz(); gecikmeliCiz(); bantZamanla(); });
         // Bir sonraki açılış bu sayılarla hemen açılsın
         window.addEventListener('pagehide', ozetYaz);
 
@@ -2274,6 +2325,7 @@
             if (ayarZaman) ayarYaz(true);
         });
         // Katalog dışı ürünler mod açılmasa da listede görünsün
+        hafifYukle();
         dbYukle(false);
         bantZamanla();
         return true;
