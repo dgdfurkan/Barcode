@@ -1403,15 +1403,15 @@
     },
     {
       "id": "559fed86f462100c00461d8b",
-      "name": "Magnum Classic (337,5 ml)",
+      "name": "Magnum Classic (100 ml)",
       "category": "Genel",
       "brand": "Magnum",
-      "description": "Magnum Classic (337,5 ml)",
+      "description": "Magnum Classic (100 ml)",
       "image": "https://cdn-image.getir.com/market/product/e54723e0-0cd0-4b57-9c32-62c6004b2137.jpg",
       "barcodes": [
         {
           "code": "8690637687419",
-          "size": "337,5 ml",
+          "size": "100 ml",
           "type": "CUSTOM",
           "variant": "Classic"
         },
@@ -7230,7 +7230,7 @@
       "category": "İçecek",
       "brand": "Berrak",
       "description": "Berrak Salatalık Turşusu (340 g)",
-      "image": "https://cdn-image.getir.com/market/product/2598ab53-74ed-42fe-9b43-ba000f9152e1.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261223073604143_68945c10-3722-4ca7-9367-b71441a73e37.jpg",
       "barcodes": [
         {
           "code": "8690531010375",
@@ -9123,7 +9123,7 @@
       "category": "İçecek",
       "brand": "Knorr",
       "description": "Knorr Tavuk Suyu Bulyon (12 x 10 g)",
-      "image": "https://cdn-image.getir.com/market/product/f97495ab-f8d8-46b8-9535-7ad55bbdeeca.png",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261221232254381_93768c02-60e6-4688-aafe-845be9992861.jpg",
       "barcodes": [
         {
           "code": "8683130143902",
@@ -17635,17 +17635,17 @@
     },
     {
       "id": "5b17e1674f8f4f0004977377",
-      "name": "Durex Intense Jel (10 ml)",
+      "name": "Durex Intense Uyarıcı Jel (10 ml)",
       "category": "Genel",
       "brand": "Durex",
-      "description": "Durex Intense Jel (10 ml)",
+      "description": "Durex Intense Uyarıcı Jel (10 ml)",
       "image": "https://cdn-image.getir.com/market/product/da6398d3-a3fa-499d-b145-9e696c5e4d39.jpg",
       "barcodes": [
         {
           "code": "8690570544961",
           "size": "10 ml",
           "type": "CUSTOM",
-          "variant": "Intense"
+          "variant": "Uyarıcı"
         }
       ],
       "shelf": "-",
@@ -32863,17 +32863,17 @@
     },
     {
       "id": "5ce65813a72a950001cc8742",
-      "name": "Sensodyne Promine 6+ Yaş Çocuk Diş Macunu - Bubble Gum (50 ml)",
+      "name": "Sensodyne Promine Çocuk Diş Macunu (50 ml)",
       "category": "Genel",
       "brand": "Sensodyne",
-      "description": "Sensodyne Promine 6+ Yaş Çocuk Diş Macunu - Bubble Gum (50 ml)",
+      "description": "Sensodyne Promine Çocuk Diş Macunu (50 ml)",
       "image": "https://cdn-image.getir.com/market/product/d6deebac-088f-42c1-b5bf-15a5ee08a41b.jpg",
       "barcodes": [
         {
           "code": "8681291342233",
           "size": "50 ml",
           "type": "CUSTOM",
-          "variant": "Gum"
+          "variant": "Çocuk"
         }
       ],
       "shelf": "-",
@@ -47157,10 +47157,10 @@
     },
     {
       "id": "5cec3a73abefc4000104b072",
-      "name": "Ülker Pötibör Bisküvi Kakaolu  (3 x 150 g)",
+      "name": "Ülker Pötibör Bisküvi Kakaolu (3 x 150 g)",
       "category": "Genel",
       "brand": "Ülker",
-      "description": "Ülker Pötibör Bisküvi Kakaolu  (3 x 150 g)",
+      "description": "Ülker Pötibör Bisküvi Kakaolu (3 x 150 g)",
       "image": "https://cdn-image.getir.com/market/product/a811785d-f3f7-4ff3-92c9-edd0e2dd1da0.jpg",
       "barcodes": [
         {
@@ -48355,6 +48355,12 @@
           "size": "400 ml",
           "type": "CUSTOM",
           "variant": "Süt"
+        },
+        {
+          "code": "8692971435619",
+          "size": "",
+          "type": "CUSTOM",
+          "variant": ""
         }
       ],
       "shelf": "-",
@@ -59097,6 +59103,12 @@
         },
         {
           "code": "8690723393507",
+          "size": "",
+          "type": "CUSTOM",
+          "variant": ""
+        },
+        {
+          "code": "8690723444049",
           "size": "",
           "type": "CUSTOM",
           "variant": ""
@@ -73740,11 +73752,11 @@
     },
     {
       "id": "5e3925be069ddf6793c5c8f2",
-      "name": "Koroplast Büzgülü Çöp Torbası Büyük Boy Vanilya Kokulu  (10'lu)",
+      "name": "Koroplast Büzgülü Çöp Torbası Büyük Boy Vanilya Kokulu (10'lu)",
       "category": "Genel",
       "brand": "Koroplast",
-      "description": "Koroplast Büzgülü Çöp Torbası Büyük Boy Vanilya Kokulu  (10'lu)",
-      "image": "https://cdn.getir.com/product/5e3925be069ddf6793c5c8f2_tr_1598733265372.jpeg",
+      "description": "Koroplast Büzgülü Çöp Torbası Büyük Boy Vanilya Kokulu (10'lu)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261223064114491_c318f193-e950-44cb-8379-e9fc7ccafb73.jpg",
       "barcodes": [
         {
           "code": "8690741700172",
@@ -85510,7 +85522,7 @@
       "category": "Süt Ürünleri",
       "brand": "Bahçıvan",
       "description": "Bahçıvan Rende Mozzarella Peyniri (200 g)",
-      "image": "https://cdn.getir.com/product/5f199bfc9e35ab6255dd54ca_tr_1595520953421.jpeg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261225071438566_1efef503-5c37-4c5c-8a44-403545f44cb1.jpg",
       "barcodes": [
         {
           "code": "8690843097019",
@@ -99885,7 +99897,7 @@
       "category": "Genel",
       "brand": "Sensodyne",
       "description": "Sensodyne Onarım ve Koruma Diş Macunu (2 x 75 ml)",
-      "image": "https://cdn-image.getir.com/market/product/bc22fe28-f0bf-4236-9d44-0684edb2b988.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261225085409393_922425c7-de6c-436f-9eeb-169d93313699.jpg",
       "barcodes": [
         {
           "code": "8681291002359",
@@ -112971,7 +112983,7 @@
       "category": "Genel",
       "brand": "Greta",
       "description": "Greta Zeytinli & Dağ Kekikli (120 g)",
-      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261214122507285_b2618fc2-e456-45f3-926d-eecb8940a549.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261218103603851_202eff9b-db36-4e0e-85fc-bd4a9890f4c7.jpg",
       "barcodes": [
         {
           "code": "8691707088075",
@@ -117448,6 +117460,12 @@
           "variant": ""
         },
         {
+          "code": "8682655004903",
+          "size": "",
+          "type": "CUSTOM",
+          "variant": ""
+        },
+        {
           "code": "8683036748010",
           "size": "",
           "type": "CUSTOM",
@@ -118089,7 +118107,7 @@
       "category": "Genel",
       "brand": "Sensodyne",
       "description": "Sensodyne Diş Eti Yumuşak Diş Fırçası (Tekli)",
-      "image": "https://cdn.getir.com/product/61dca29381823cbdd2f16677_tr_1643042070992.jpeg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261223072003428_d3b912d4-7224-478b-a8ba-48b03b9513e4.jpg",
       "barcodes": [
         {
           "code": "8681291002595",
@@ -119413,17 +119431,17 @@
     },
     {
       "id": "61ee7ab371bde952aeb6284c",
-      "name": "Sana Paket Bitkisel Margarin Tereyağı Lezzeti (250 g)",
+      "name": "Sana Lezzet Paket Margarin (250 g)",
       "category": "Genel",
       "brand": "Sana",
-      "description": "Sana Paket Bitkisel Margarin Tereyağı Lezzeti (250 g)",
-      "image": "https://cdn-image.getir.com/market/product/f59802a1-a0b0-4aa3-9e58-95c788004530.png",
+      "description": "Sana Lezzet Paket Margarin (250 g)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261224072522869_798e09c6-7cd7-4b7e-a6cc-d72616179d2a.jpg",
       "barcodes": [
         {
           "code": "8719200751569",
           "size": "250 g",
           "type": "CUSTOM",
-          "variant": "Lezzeti"
+          "variant": "Margarin"
         }
       ],
       "shelf": "-",
@@ -122508,7 +122526,7 @@
       "category": "Genel",
       "brand": "Sensodyne",
       "description": "Sensodyne Nourish Sağlıklı Beyazlık Diş Macunu (75 ml)",
-      "image": "https://cdn.getir.com/product/623042f52b66827758e08ae1_tr_1647595817616.jpeg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261225085951729_4d488113-f15b-4e15-999f-00153b0a9fe3.jpg",
       "barcodes": [
         {
           "code": "8681291003776",
@@ -142862,7 +142880,7 @@
       "category": "Süt Ürünleri",
       "brand": "Pastavilla",
       "description": "Pastavilla Mac & Cheese Peynirli Makarna (210 g)",
-      "image": "https://cdn-image.getir.com/market/product/104fc95a-d007-4c9a-8c85-e6a8da8a6d0b.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261222105437965_165890f6-383c-4d10-b273-17320eec1592.jpg",
       "barcodes": [
         {
           "code": "8690684900271",
@@ -143347,7 +143365,7 @@
       "category": "Genel",
       "brand": "Polonezköy",
       "description": "Polonezköy Tereyağı (200 g)",
-      "image": "https://cdn-image.getir.com/market/product/97273489-ff8d-43ed-be8b-e3aea71b0649.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261222102333027_598d42b8-e545-492d-83e0-e6545ad3ea03.jpg",
       "barcodes": [
         {
           "code": "8681072319140",
@@ -149744,10 +149762,10 @@
     },
     {
       "id": "6526b2b60f735dae878fe0fb",
-      "name": "L'Oréal Paris C Vitamini Serum Kağıt Maske (26 g)",
+      "name": "L'Oréal Paris Revitalift Clinical C Vitamini Serum Etkili Maske (26 g)",
       "category": "Genel",
       "brand": "L'Oréal",
-      "description": "L'Oréal Paris C Vitamini Serum Kağıt Maske (26 g)",
+      "description": "L'Oréal Paris Revitalift Clinical C Vitamini Serum Etkili Maske (26 g)",
       "image": "https://cdn-image.getir.com/market/product/78f2908e-4722-4a30-915e-0081ecfdc73e.jpg",
       "barcodes": [
         {
@@ -150128,7 +150146,7 @@
       "category": "Genel",
       "brand": "Nivea",
       "description": "Nivea Böğürtlen Dudak Bakım Kremi (4,8 g)",
-      "image": "https://cdn-image.getir.com/market/product/7dedb578-9594-41e0-a027-4e15cc2814c4.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261221132106719_246b9ba7-1d13-4f11-9f06-fb3e3b47d845.jpg",
       "barcodes": [
         {
           "code": "4006000002033",
@@ -152345,11 +152363,11 @@
     },
     {
       "id": "65686d9c32015fd044971a58",
-      "name": "Frico Maasdam Peyniri  (150 g)",
+      "name": "Frico Maasdam Peyniri (150 g)",
       "category": "Süt Ürünleri",
       "brand": "Frico",
-      "description": "Frico Maasdam Peyniri  (150 g)",
-      "image": "https://cdn-image.getir.com/market/product/4e1aad6e-b3d5-4963-bf8b-70dfd82f125b.jpg",
+      "description": "Frico Maasdam Peyniri (150 g)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261217132618097_e1763f7c-6b94-4622-bc8d-ea83a7527273.jpg",
       "barcodes": [
         {
           "code": "8681984009603",
@@ -157204,17 +157222,17 @@
     },
     {
       "id": "65b0afae12d4838eac16b348",
-      "name": "Becel Kase Margarin Tereyağı Keyfi (250 g)",
+      "name": "Becel Keyif Kase Margarin (250 g)",
       "category": "Genel",
       "brand": "Becel",
-      "description": "Becel Kase Margarin Tereyağı Keyfi (250 g)",
-      "image": "https://cdn-image.getir.com/market/product/e841c763-fd3c-44e6-989e-104753b6922e.jpg",
+      "description": "Becel Keyif Kase Margarin (250 g)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261224071258595_a834a927-8375-41ee-b797-ba1171d7893e.jpg",
       "barcodes": [
         {
           "code": "8719200750609",
           "size": "250 g",
           "type": "CUSTOM",
-          "variant": "Keyfi"
+          "variant": "Margarin"
         }
       ],
       "shelf": "-",
@@ -163321,10 +163339,10 @@
     },
     {
       "id": "666a969f745bd9185e341747",
-      "name": "Kızılay Guava Aromalı Maden Suyu  (6 x 200 ml)",
+      "name": "Kızılay Guava Aromalı Maden Suyu (6 x 200 ml)",
       "category": "İçecek",
       "brand": "Kızılay",
-      "description": "Kızılay Guava Aromalı Maden Suyu  (6 x 200 ml)",
+      "description": "Kızılay Guava Aromalı Maden Suyu (6 x 200 ml)",
       "image": "https://cdn-image.getir.com/market/product/65a700a3-9afb-4e6c-b6cb-7ee4938bcafd.jpg",
       "barcodes": [
         {
@@ -165090,17 +165108,17 @@
     },
     {
       "id": "66a255c189cfe1504e71f752",
-      "name": "LP Excellence Cool Creme 6.11 Koyu Kumral Ekstra Küllü (268 g)",
+      "name": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 6.11 Ekstra Küllü Koyu Kumral (268 g)",
       "category": "Genel",
-      "brand": "LP",
-      "description": "LP Excellence Cool Creme 6.11 Koyu Kumral Ekstra Küllü (268 g)",
+      "brand": "L’Oréal",
+      "description": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 6.11 Ekstra Küllü Koyu Kumral (268 g)",
       "image": "https://cdn-image.getir.com/market/product/9a5994d0-ee86-4814-9813-1374f3fafc26.png",
       "barcodes": [
         {
           "code": "3600524121952",
           "size": "268 g",
           "type": "CUSTOM",
-          "variant": "Küllü"
+          "variant": "Kumral"
         }
       ],
       "shelf": "-",
@@ -165109,17 +165127,17 @@
     },
     {
       "id": "66a255cb8e45a57d23e46326",
-      "name": "LP Excellence Cool Creme 7.11 Kumral Ekstra Küllü (268 g)",
+      "name": "L’Oréal Paris Excellence Cool Creme 7.11 Ekstra Küllü Kumral (268 g)",
       "category": "Genel",
-      "brand": "LP",
-      "description": "LP Excellence Cool Creme 7.11 Kumral Ekstra Küllü (268 g)",
+      "brand": "L’Oréal",
+      "description": "L’Oréal Paris Excellence Cool Creme 7.11 Ekstra Küllü Kumral (268 g)",
       "image": "https://cdn-image.getir.com/market/product/f1f624f1-3322-4b7e-853a-cdbb771f576e.png",
       "barcodes": [
         {
           "code": "3600524121969",
           "size": "268 g",
           "type": "CUSTOM",
-          "variant": "Küllü"
+          "variant": "Kumral"
         }
       ],
       "shelf": "-",
@@ -165128,10 +165146,10 @@
     },
     {
       "id": "66a255d4cc26cc8fddebd76a",
-      "name": "LP Excellence Cool Creme 5.11 Ekstra Küllü Açık Kahve (268 g)",
+      "name": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 5.11 Ekstra Küllü Açık Kahve (268 g)",
       "category": "İçecek",
-      "brand": "LP",
-      "description": "LP Excellence Cool Creme 5.11 Ekstra Küllü Açık Kahve (268 g)",
+      "brand": "L’Oréal",
+      "description": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 5.11 Ekstra Küllü Açık Kahve (268 g)",
       "image": "https://cdn-image.getir.com/market/product/724a2367-dc42-448e-a6b8-cede708f1d52.png",
       "barcodes": [
         {
@@ -165147,17 +165165,17 @@
     },
     {
       "id": "66a255db77468774e0b5950b",
-      "name": "LP Excellence Cool Creme 8.11 Sarı Ekstra Küllü Boya (268 g)",
+      "name": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 8.11 Ekstra Küllü Sarı (268 g)",
       "category": "Genel",
-      "brand": "LP",
-      "description": "LP Excellence Cool Creme 8.11 Sarı Ekstra Küllü Boya (268 g)",
+      "brand": "L’Oréal",
+      "description": "L’Oréal Paris Excellence Cool Creme Saç Boyası – 8.11 Ekstra Küllü Sarı (268 g)",
       "image": "https://cdn-image.getir.com/market/product/4588f55d-d1b5-43ff-89bf-26983c119665.jpg",
       "barcodes": [
         {
           "code": "3600524121976",
           "size": "268 g",
           "type": "CUSTOM",
-          "variant": "Boya"
+          "variant": "Sarı"
         }
       ],
       "shelf": "-",
@@ -169158,10 +169176,10 @@
     },
     {
       "id": "671a0ca577133152e5cec8cc",
-      "name": "Züber Karışık Kuruyemiş Bar  (3 x 35 g)",
+      "name": "Züber Karışık Kuruyemiş Bar (3 x 35 g)",
       "category": "Genel",
       "brand": "Züber",
-      "description": "Züber Karışık Kuruyemiş Bar  (3 x 35 g)",
+      "description": "Züber Karışık Kuruyemiş Bar (3 x 35 g)",
       "image": "https://cdn-image.getir.com/market/product/768325eb-5e01-4307-96d7-266afa4bcbc6.jpg",
       "barcodes": [
         {
@@ -170661,10 +170679,10 @@
     },
     {
       "id": "673b198c8d70df25f46a8787",
-      "name": "Efsina Sofrada Öğütme Kaya Tuzu Silindir Kutu  (500 g)",
+      "name": "Efsina Sofrada Öğütme Kaya Tuzu Silindir Kutu (500 g)",
       "category": "Genel",
       "brand": "Efsina",
-      "description": "Efsina Sofrada Öğütme Kaya Tuzu Silindir Kutu  (500 g)",
+      "description": "Efsina Sofrada Öğütme Kaya Tuzu Silindir Kutu (500 g)",
       "image": "https://cdn-image.getir.com/market/product/b259b2e9-f201-408a-b926-6fbe29b2e29d.jpg",
       "barcodes": [
         {
@@ -180973,10 +180991,10 @@
     },
     {
       "id": "68b545d4f55e38fa391a53c6",
-      "name": "Avşar Tuzlu Erik Aroma Mineralli Gazlı İçecek  (6 x 200 ml)",
+      "name": "Avşar Tuzlu Erik Aroma Mineralli Gazlı İçecek (6 x 200 ml)",
       "category": "Genel",
       "brand": "Avşar",
-      "description": "Avşar Tuzlu Erik Aroma Mineralli Gazlı İçecek  (6 x 200 ml)",
+      "description": "Avşar Tuzlu Erik Aroma Mineralli Gazlı İçecek (6 x 200 ml)",
       "image": "https://cdn-image.getir.com/market/product/20b8f737-5e5f-4bc4-adad-6bf02613e6a6.jpg",
       "barcodes": [
         {
@@ -189434,17 +189452,17 @@
     },
     {
       "id": "698355a76540c0b1b24f5e75",
-      "name": "Kızılay Plus Yeşilçay & Limon - Zindelik (6 x 200 ml)",
+      "name": "Kızılay Aromalı Plus Yeşilçay (6 x 200 ml)",
       "category": "İçecek",
       "brand": "Kızılay",
-      "description": "Kızılay Plus Yeşilçay & Limon - Zindelik (6 x 200 ml)",
+      "description": "Kızılay Aromalı Plus Yeşilçay (6 x 200 ml)",
       "image": "https://cdn-image.getir.com/market/product/0c79798a-3615-4498-9042-a200b4ef77a6.jpg",
       "barcodes": [
         {
           "code": "8692813007004",
           "size": "6 x 200 ml",
           "type": "CUSTOM",
-          "variant": "Zindelik"
+          "variant": "Yeşilçay"
         }
       ],
       "shelf": "-",
@@ -189453,10 +189471,10 @@
     },
     {
       "id": "698355b141a48959a6b29f6c",
-      "name": "Kızılay Plus Yeşil Elma Yeşil Erik - Magnezyum (6 x 200 ml)",
+      "name": "Kızılay Aromalı Yeşil Elma Yeşil Erik Magnezyum (6 x 200 ml)",
       "category": "Genel",
       "brand": "Kızılay",
-      "description": "Kızılay Plus Yeşil Elma Yeşil Erik - Magnezyum (6 x 200 ml)",
+      "description": "Kızılay Aromalı Yeşil Elma Yeşil Erik Magnezyum (6 x 200 ml)",
       "image": "https://cdn-image.getir.com/market/product/03ccd5a5-6a0a-4161-a3bc-86e354873c92.jpg",
       "barcodes": [
         {
@@ -195363,7 +195381,7 @@
           "variant": "İçecek"
         }
       ],
-      "shelf": "S1-0",
+      "shelf": "-",
       "price": null,
       "stock": null
     },
@@ -197405,6 +197423,25 @@
       "stock": null
     },
     {
+      "id": "6a3ab11fbd4da0882d9b60f6",
+      "name": "Eti Crax Patlayan Lezzet Turşu Ketçap (50 g)",
+      "category": "Genel",
+      "brand": "Eti",
+      "description": "Eti Crax Patlayan Lezzet Turşu Ketçap (50 g)",
+      "image": "https://cdn-image.getir.com/market/product/b0216953-5a9e-4c4b-a3a5-c7a62aae0916.jpg",
+      "barcodes": [
+        {
+          "code": "8690526835679",
+          "size": "50 g",
+          "type": "CUSTOM",
+          "variant": "Ketçap"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6a3ab3736ca32d2b12f8d284",
       "name": "Eti Cicibebe Şekersiz Ekmek (125 g)",
       "category": "Fırın",
@@ -198151,6 +198188,25 @@
           "size": "10 Adet",
           "type": "CUSTOM",
           "variant": "Torbası"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6a424cbeefe30e595ed0e6c9",
+      "name": "Lotus Biscoff (125 g)",
+      "category": "Genel",
+      "brand": "Lotus",
+      "description": "Lotus Biscoff (125 g)",
+      "image": "https://cdn-image.getir.com/market/product/7741a531-e43e-4cd7-86c8-a16117d844fd.jpg",
+      "barcodes": [
+        {
+          "code": "5410126006049",
+          "size": "125 g",
+          "type": "CUSTOM",
+          "variant": "Biscoff"
         }
       ],
       "shelf": "-",
@@ -201089,6 +201145,25 @@
       "stock": null
     },
     {
+      "id": "6aa7ff24a3e878aa45f8538f",
+      "name": "Eker Granolalı Çırpılmış Yoğurt (175 g)",
+      "category": "Süt Ürünleri",
+      "brand": "Eker",
+      "description": "Eker Granolalı Çırpılmış Yoğurt (175 g)",
+      "image": "https://cdn-image.getir.com/market/product/53dd4d79-ece2-445f-ae2b-d311e17141ed.jpg",
+      "barcodes": [
+        {
+          "code": "8691316524261",
+          "size": "175 g",
+          "type": "CUSTOM",
+          "variant": "Çırpılmış"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6aa921b79e1dadd56eaf842e",
       "name": "Galez Dana Etli Mini İçli Köfte (200 g)",
       "category": "Genel",
@@ -201841,7 +201916,7 @@
       "category": "Genel",
       "brand": "Knorr",
       "description": "Knorr İşkembe Çorbası (63 g)",
-      "image": "https://cdn-image.getir.com/market/product/164bbdd8-5fcf-4198-be5e-c09013308265.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261007070136323_knorr_4.jpg",
       "barcodes": [
         {
           "code": "8683130234877",
@@ -202882,10 +202957,10 @@
     },
     {
       "id": "6ad758f42776215c7ae04b0c",
-      "name": "Analizli Salatalık Paket (800 g)",
+      "name": "Salatalık Paket (800 g)",
       "category": "Genel",
-      "brand": "Analizli",
-      "description": "Analizli Salatalık Paket (800 g)",
+      "brand": "Salatalık",
+      "description": "Salatalık Paket (800 g)",
       "image": "https://cdn-image.getir.com/market/product/eac27cad-f8f0-4a08-984c-d55e68ede59d.jpg",
       "barcodes": [
         {
@@ -204147,6 +204222,25 @@
       "stock": null
     },
     {
+      "id": "6af5942b046ba8c23ba90ec0",
+      "name": "Ozmo Biblo Çikolata (67 g)",
+      "category": "Genel",
+      "brand": "Ozmo",
+      "description": "Ozmo Biblo Çikolata (67 g)",
+      "image": "https://cdn-image.getir.com/market/product/decf3b62-f0d6-427c-a8eb-f12a1bb43301.jpg",
+      "barcodes": [
+        {
+          "code": "8691707064055",
+          "size": "67 g",
+          "type": "CUSTOM",
+          "variant": "Biblo"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6af5965d6b18cfcb1ff5302d",
       "name": "Şölen Tual Yılbaşı Kutu (333 g)",
       "category": "Genel",
@@ -204298,6 +204392,25 @@
           "size": "33 g",
           "type": "CUSTOM",
           "variant": "Kutusunda"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6af6f7278c1fb3fb8166c7e6",
+      "name": "Patiswiss Yılbaşı Kakaolu Çikolata (33 g)",
+      "category": "Genel",
+      "brand": "Patiswiss",
+      "description": "Patiswiss Yılbaşı Kakaolu Çikolata (33 g)",
+      "image": "https://cdn-image.getir.com/market/product/35ee1988-772d-42e9-a3f0-6854111b9623.jpg",
+      "barcodes": [
+        {
+          "code": "8683280740167",
+          "size": "33 g",
+          "type": "CUSTOM",
+          "variant": "Kakaolu"
         }
       ],
       "shelf": "-",
@@ -204570,6 +204683,44 @@
       "stock": null
     },
     {
+      "id": "6afc4d8c3a19c563d46246ad",
+      "name": "Lambertz Gewürz-Tassenkekse Kurabiye (220 g)",
+      "category": "Genel",
+      "brand": "Lambertz",
+      "description": "Lambertz Gewürz-Tassenkekse Kurabiye (220 g)",
+      "image": "https://cdn-image.getir.com/market/product/3595059e-9c07-4900-adfc-01870fbc28e2.jpg",
+      "barcodes": [
+        {
+          "code": "5900658719406",
+          "size": "220 g",
+          "type": "CUSTOM",
+          "variant": "Kurabiye"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6afc4d97f7110b1aa4a8b669",
+      "name": "Lambertz Lebkuchenmännchen Kurabiye (200 g)",
+      "category": "Genel",
+      "brand": "Lambertz",
+      "description": "Lambertz Lebkuchenmännchen Kurabiye (200 g)",
+      "image": "https://cdn-image.getir.com/market/product/40f51200-4551-4b20-a6ca-901c24c06713.jpg",
+      "barcodes": [
+        {
+          "code": "4006894149609",
+          "size": "200 g",
+          "type": "CUSTOM",
+          "variant": "Kurabiye"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6afd484d15e8e618012a6c42",
       "name": "Ta!Da! Patlıcan Kızartma Konservesi (200 g)",
       "category": "Genel",
@@ -204666,10 +204817,10 @@
     },
     {
       "id": "6afed20ad123f4f69e105cc6",
-      "name": "Laviva Superior Fındıklı Bar (45 g)",
-      "category": "İçecek",
-      "brand": "Laviva",
-      "description": "Laviva Superior Fındıklı Bar (45 g)",
+      "name": "Ülker Laviva Selection Fındıklı Bar (45 g)",
+      "category": "Genel",
+      "brand": "Ülker",
+      "description": "Ülker Laviva Selection Fındıklı Bar (45 g)",
       "image": "https://cdn-image.getir.com/market/product/35b89aca-019d-43fe-9c91-ca4c7e692c55.jpg",
       "barcodes": [
         {
@@ -204936,7 +205087,7 @@
       "category": "Genel",
       "brand": "McVitie's",
       "description": "McVitie's Saklıköy Granola Tart (175 g)",
-      "image": "https://cdn-image.getir.com/market/product/cf5cf6f7-4cb9-4728-a31f-36582897edab.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261218103859821_0d956be8-b579-4b88-9d84-19dbb516889e.jpg",
       "barcodes": [
         {
           "code": "8690504088295",
@@ -205254,6 +205405,120 @@
       "stock": null
     },
     {
+      "id": "6b082c2c7af65eed328d5a30",
+      "name": "Corny Beyaz Çikolata Antep Fıstığı (25 g)",
+      "category": "Genel",
+      "brand": "Corny",
+      "description": "Corny Beyaz Çikolata Antep Fıstığı (25 g)",
+      "image": "https://cdn-image.getir.com/market/product/cf366626-296a-47b7-819f-c79c29b87221.jpg",
+      "barcodes": [
+        {
+          "code": "8681080901306",
+          "size": "25 g",
+          "type": "CUSTOM",
+          "variant": "Fıstığı"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b082d5b7e8f8969eca7e109",
+      "name": "Corny Kakao Kırmızı Meyve Tahıl Bar (25 g)",
+      "category": "Meyve & Sebze",
+      "brand": "Corny",
+      "description": "Corny Kakao Kırmızı Meyve Tahıl Bar (25 g)",
+      "image": "https://cdn-image.getir.com/market/product/52874a5d-29f3-4e12-b6ef-ddfeed1cf3ae.jpg",
+      "barcodes": [
+        {
+          "code": "8681080901313",
+          "size": "25 g",
+          "type": "CUSTOM",
+          "variant": "Bar"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b082d66d241114795c717d6",
+      "name": "Corny Kakao Muzlu Tahıl Bar (25 g)",
+      "category": "Genel",
+      "brand": "Corny",
+      "description": "Corny Kakao Muzlu Tahıl Bar (25 g)",
+      "image": "https://cdn-image.getir.com/market/product/f1875753-4bd9-4b47-8326-2c1e43f6a126.jpg",
+      "barcodes": [
+        {
+          "code": "8681080901320",
+          "size": "25 g",
+          "type": "CUSTOM",
+          "variant": "Bar"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b082d71dc6981228ac9a8cb",
+      "name": "Corny Tuzlu Karamel Tam Tahıl Bar (25 g)",
+      "category": "Genel",
+      "brand": "Corny",
+      "description": "Corny Tuzlu Karamel Tam Tahıl Bar (25 g)",
+      "image": "https://cdn-image.getir.com/market/product/ded6efd8-af20-40c0-aa0c-8c0d2762646e.jpg",
+      "barcodes": [
+        {
+          "code": "8681080901337",
+          "size": "25 g",
+          "type": "CUSTOM",
+          "variant": "Bar"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b082e85c1f947e028a60652",
+      "name": "Corny Fındık & Yer Fıstığı Bar (25 g)",
+      "category": "Genel",
+      "brand": "Corny",
+      "description": "Corny Fındık & Yer Fıstığı Bar (25 g)",
+      "image": "https://cdn-image.getir.com/market/product/3654a771-1f22-43c9-8ad0-63c5f0c958e1.jpg",
+      "barcodes": [
+        {
+          "code": "8681080901351",
+          "size": "25 g",
+          "type": "CUSTOM",
+          "variant": "Bar"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b082e9c31b0e8cbb64fb4bc",
+      "name": "Corny Çikolata Fındık Tam Tahıl Bar (25 g)",
+      "category": "Genel",
+      "brand": "Corny",
+      "description": "Corny Çikolata Fındık Tam Tahıl Bar (25 g)",
+      "image": "https://cdn-image.getir.com/market/product/8414db4e-6a16-48e8-872d-f3527446fb06.jpg",
+      "barcodes": [
+        {
+          "code": "8681080901344",
+          "size": "25 g",
+          "type": "CUSTOM",
+          "variant": "Bar"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6b0d5abcacffbcf6ff14fb9a",
       "name": "Yörüksüt Quark Sade (140 g)",
       "category": "Süt Ürünleri",
@@ -205464,17 +205729,93 @@
     },
     {
       "id": "6b0ffa5eb20baa62d5c88650",
-      "name": "So British Cheddar Peyniri Blok (100 g)",
+      "name": "So British Cheddar Peyniri (100 g)",
       "category": "Süt Ürünleri",
       "brand": "So",
-      "description": "So British Cheddar Peyniri Blok (100 g)",
+      "description": "So British Cheddar Peyniri (100 g)",
       "image": "https://cdn-image.getir.com/market/product/f3aaf826-7588-4a04-9825-b8c79ead40aa.jpg",
       "barcodes": [
         {
           "code": "8684830101179",
           "size": "100 g",
           "type": "CUSTOM",
-          "variant": "Blok"
+          "variant": "Cheddar"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b17b5850a045522a7867afd",
+      "name": "Mezelog Girit Ezmesi (150 g)",
+      "category": "Genel",
+      "brand": "Mezelog",
+      "description": "Mezelog Girit Ezmesi (150 g)",
+      "image": "https://cdn-image.getir.com/market/product/df316d55-38c0-4e40-a2b0-032c1ab69da2.jpg",
+      "barcodes": [
+        {
+          "code": "8699177443721",
+          "size": "150 g",
+          "type": "CUSTOM",
+          "variant": "Ezmesi"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b17b591328f96f31afd6375",
+      "name": "Mezelog Babagannuş (200 g)",
+      "category": "Genel",
+      "brand": "Mezelog",
+      "description": "Mezelog Babagannuş (200 g)",
+      "image": "https://cdn-image.getir.com/market/product/3a96a220-0145-4fc6-a2b9-82ce44054ec7.jpg",
+      "barcodes": [
+        {
+          "code": "8699177408652",
+          "size": "200 g",
+          "type": "CUSTOM",
+          "variant": "Babagannuş"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b17b90dccd593977e75d888",
+      "name": "Mezelog Acuka (200 g)",
+      "category": "Genel",
+      "brand": "Mezelog",
+      "description": "Mezelog Acuka (200 g)",
+      "image": "https://cdn-image.getir.com/market/product/397b8ae9-bfdf-4b2f-b902-7b34f1918017.jpg",
+      "barcodes": [
+        {
+          "code": "8699177480610",
+          "size": "200 g",
+          "type": "CUSTOM",
+          "variant": "Acuka"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b2240580fc6f86de3d867ab",
+      "name": "Ariste Peynir Dilimleri (150 g)",
+      "category": "Süt Ürünleri",
+      "brand": "Ariste",
+      "description": "Ariste Peynir Dilimleri (150 g)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261216074010404_5461d794-d302-42e5-9e0c-9f4a05563982.jpg",
+      "barcodes": [
+        {
+          "code": "8698686742622",
+          "size": "150 g",
+          "type": "CUSTOM",
+          "variant": "Dilimleri"
         }
       ],
       "shelf": "-",
