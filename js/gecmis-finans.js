@@ -406,6 +406,7 @@
             '</header>' +
             '<div data-gf="ozet"></div>' +
             '<div data-gf="uyari"></div>' +
+            '<section class="gf-kutu" aria-label="Alt kategoriler">' +
             '<div class="gf-arac">' +
                 '<div class="gf-suzgec" role="group" aria-label="Süzgeç">' + SUZGECLER.map(function (s) {
                     return '<button type="button" data-gf-is="suzgec" data-deger="' + s[0] + '" aria-pressed="false">' + s[1] + '</button>';
@@ -413,6 +414,7 @@
                 '<input type="search" class="gf-ara" data-gf="ara" placeholder="Ürün ya da alt kategori ara" autocomplete="off">' +
             '</div>' +
             '<div data-gf="liste"></div>' +
+            '</section>' +
             '<div class="gf-cubuk" data-gf="cubuk"></div>';
         yer.insertBefore(g.kok, yer.firstChild);
         yer.insertBefore(secim, yer.firstChild);
@@ -484,7 +486,7 @@
     }
 
     function iskeletCiz() {
-        el('ozet').innerHTML = '<div class="gf-ozet gf-iskelet"><div></div><div></div><div></div></div>';
+        el('ozet').innerHTML = '<div class="gf-ozet gf-iskelet"><div class="gf-ozet__ana"></div><div></div><div></div><div class="gf-ozet__say"></div></div>';
         el('liste').innerHTML = '<div class="gf-liste gf-iskelet"><div></div><div></div><div></div><div></div></div>';
         el('uyari').innerHTML = '';
         cubukCiz();
@@ -534,11 +536,17 @@
         if (!o.urun) { kutu.innerHTML = ''; return; }
         var tur = o.net < 0 ? 'eksik' : o.net > 0 ? 'fazla' : 'esit';
         var bek = o.bekleyen ? ' gf-bekliyor' : '';
+        var kart = function (sinif, renk, ikon, ad, deger, alt) {
+            return '<div class="gf-ozet__' + sinif + ' gf-kart--' + renk + '"><i class="gf-ozet__ikon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ikon + '"/></svg></i>' +
+                '<span>' + ad + '</span><strong class="gf-t--' + renk + '">' + deger + '</strong><small>' + alt + '</small></div>';
+        };
+        var dus = 'M13 17h8m0 0V9m0 8-8-8-4 4-6-6', cik = 'M13 7h8m0 0v8m0-8-8 8-4-4-6 6';
         kutu.innerHTML = '<div class="gf-ozet' + bek + '">' +
-            '<div class="gf-ozet__ana"><span>Kâr / Zarar</span><strong class="gf-t--' + tur + '">' + (o.net ? para(o.net) : cs().formatCurrency(0)) + '</strong>' +
-                '<small>' + s(o.sayimlar.size) + ' sayım, ' + s(o.urun) + ' ürün</small></div>' +
-            '<div><span>Eksik</span><strong class="gf-t--eksik">' + para(o.eksikT) + '</strong><small>' + s(Math.abs(o.eksikA)) + ' adet</small></div>' +
-            '<div><span>Fazla</span><strong class="gf-t--fazla">' + para(o.fazlaT) + '</strong><small>' + s(o.fazlaA) + ' adet</small></div>' +
+            kart('ana', tur, o.net < 0 ? dus : cik, 'Kâr / Zarar', o.net ? para(o.net) : cs().formatCurrency(0),
+                '<span class="gf-dar">' + s(o.sayimlar.size) + ' sayım, ' + s(o.urun) + ' ürün</span><span class="gf-genis">' + s(h.gruplar.length) + ' alt kategori</span>') +
+            kart('eksik', 'eksik', 'M5 12h14', 'Eksik', para(o.eksikT), s(Math.abs(o.eksikA)) + ' adet') +
+            kart('fazla', 'fazla', 'M12 5v14M5 12h14', 'Fazla', para(o.fazlaT), s(o.fazlaA) + ' adet') +
+            kart('say', 'esit', 'm20 7-8-4-8 4m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4', 'Sayılan Ürün', s(o.urun), s(o.sayimlar.size) + ' sayımda') +
         '</div>';
     }
 
@@ -625,7 +633,7 @@
             return '<span class="gf-hucre' + (adet ? ' gf-t--' + sinif : ' gf-hucre--yok') + '"><i>' + ad + '</i><b>' + (adet ? s(Math.abs(adet)) + ' adet' : 'Yok') + '</b><small>' + (adet ? (tutar ? para(tutar) : 'Fiyat yok') : '') + '</small></span>';
         };
         var bilgi = [gr.ust, gr.farkli ? gr.farkli + ' / ' + gr.urunler.length + ' üründe fark' : gr.urunler.length + ' ürün, fark yok'].filter(Boolean).join(' · ');
-        return '<article class="gf-alt' + (x.acik ? ' is-acik' : '') + (gr.bekleyen ? ' gf-bekliyor' : '') + '" data-ad="' + esc(gr.ad) + '">' +
+        return '<article class="gf-alt gf-kart--' + tur + (x.acik ? ' is-acik' : '') + (gr.bekleyen ? ' gf-bekliyor' : '') + '" data-ad="' + esc(gr.ad) + '">' +
             '<div class="gf-alt__bas">' +
                 '<label class="gf-sec"><input type="checkbox" data-gf="sec"' + (g.secili.has(gr.ad) ? ' checked' : '') + ' aria-label="' + esc(gr.ad) + ' seç">' + TIK + '</label>' +
                 '<button type="button" class="gf-alt__ac" data-gf-is="ac" aria-expanded="' + x.acik + '">' +
@@ -653,7 +661,7 @@
         kutu.hidden = !(g.sonHesap && g.sonHesap.ozet.urun);
         kutu.innerHTML = '<span class="gf-cubuk__metin">' + (sec.length
             ? '<b>' + sec.length + ' alt kategori</b><span class="gf-t--' + (net < 0 ? 'eksik' : net > 0 ? 'fazla' : 'esit') + '">' + (net ? para(net) : 'Fark yok') + '</span>'
-            : '<b>Alt kategori seç</b><span>Seçtiklerin Döngü tablosu olur</span>') + '</span>' +
+            : '<b>Alt kategori seç</b><span>Döngü tablosu olur</span>') + '</span>' +
             '<button type="button" class="gf-dugme gf-dugme--ana" data-gf-is="aktar"' + (sec.length ? '' : ' disabled') + '>Döngü\'ye Aktar</button>';
     }
 
