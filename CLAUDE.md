@@ -114,7 +114,8 @@ Liste sayım sırasıyla rehbere gelir, 12 saat saklanır (`jb_rehber_sayim_`), 
 tamamı okunup geri yazılmaz (`js/test-counting-db.js` canlı sayfada bunu yapıyordu, sayfalardan çıkarıldı; hiçbir sayfaya eklenmez).
 
 **Finans > Sayım Geçmişi** (`js/gecmis-finans.js` + `css/gecmis-finans.css`; `sayim/` ve `sayim-yeni/`, `sayim-v3/`'te eski pencere): panel sayımlarının alt kategori bazında kâr / zararı.
-Genişliği Sayım Tabloları ile aynıdır (kabın tamamı, sağda boşluk bırakılmaz). 1200 px üstünde üst satır tek sıra, dört özet kartı, alt kategoriler iki sütun; açılan ürünler satırın altında boydan boya durur, yandaki kart oynamaz.
+Genişliği Sayım Tabloları ile aynıdır (kabın tamamı, sağda boşluk bırakılmaz). 1000 px üstünde alt kategoriler iki sütun; açılan ürünler satırın altında boydan boya durur, yandaki kart oynamaz. Hiçbir şey listenin üstüne binmez (yapışkan çubuk yok), Döngü'ye Aktar listenin üstündeki satırda.
+**Alt kategoriler birbirini kapatmaz** (kullanıcının kuralı): fark yalnız alt kategorinin içinde kapanır. Toplam Zarar = zarar edenlerin toplamı, Fazla = fazla çıkanların toplamı, zarardan düşülmez; seçim toplamı da yalnız zararı yazar. Liste üç bölüm: zarar edenler, fazla çıkanlar, tutarı olmayanlar.
 Alt kategori: sayıldığı Döngü tablosu, yoksa `/stocks` (`productIds`, 100'erli; cihazda saklanır, fiyat günde bir). Kasa ve paletin fiyatı yok, kullanıcı girer (`asistan_ayar.sayimBirimFiyat`).
 Döngü'ye Aktar: fark "Önceki Sayım" (`ekSayim`) olur. `planla` saf fonksiyon: sistem stoğu panel sayımından sonra okunduysa fark eklenir, önce okunduysa tablodaki farkla aynıdır; ikinci aktarım hiçbir şeyi değiştirmez.
 Döngü tablosunda sayılmamış ürün Finans'ta eksik sayılmaz (`_buildFinancialDataForTable`). Bitmemiş ya da iptal edilen (durum 700) günlük sayım okunmaz; hafta sonu günlük sayım yok.

@@ -283,7 +283,8 @@
         Object.keys(kaynak).forEach(function (ad) { (kaynak[ad][2] || []).forEach(function (id) { if (!idAd[id]) idAd[id] = ad; }); });
         var yer = donguYerleri();
         var gruplar = new Map();
-        var o = { net: 0, eksikA: 0, eksikT: 0, fazlaA: 0, fazlaT: 0, urun: 0, sayimlar: new Set(), fiyatsiz: [], bekleyen: 0 };
+        // Fark yalnız alt kategorinin içinde kapanır; zararlar kendi arasında, fazlalar kendi arasında toplanır
+        var o = { zarar: 0, zararli: 0, fazla: 0, urun: 0, sayimlar: new Set(), fiyatsiz: [], bekleyen: 0 };
 
         G().urunOzetleri(a).forEach(function (u) {
             var b = g.bilgi.p[u.p];
@@ -335,12 +336,12 @@
             gr.net = kurus(gr.eksikT + gr.fazlaT);
             gr.farkli = gr.urunler.filter(function (x) { return x.u.net !== 0; }).length;
             gr.urunler.sort(function (x, y) { return Math.abs(y.tutar) - Math.abs(x.tutar) || Math.abs(y.u.net) - Math.abs(x.u.net) || (y.u.sifir - x.u.sifir) || (y.u.son - x.u.son); });
-            o.eksikA = yuv(o.eksikA + gr.eksikA); o.eksikT = kurus(o.eksikT + gr.eksikT);
-            o.fazlaA = yuv(o.fazlaA + gr.fazlaA); o.fazlaT = kurus(o.fazlaT + gr.fazlaT);
+            if (gr.net < 0) { o.zarar = kurus(o.zarar + gr.net); o.zararli++; }
+            if (gr.net > 0) o.fazla = kurus(o.fazla + gr.net);
         });
-        o.net = kurus(o.eksikT + o.fazlaT);
         var okunmamis = G().okunmamisGunler(a);
-        liste.sort(function (x, y) { return x.net - y.net || x.eksikA - y.eksikA || x.ad.localeCompare(y.ad, 'tr'); });
+        var bolum = function (x) { return x.net < 0 ? 0 : x.net > 0 ? 1 : 2; };
+        liste.sort(function (x, y) { return bolum(x) - bolum(y) || Math.abs(y.net) - Math.abs(x.net) || y.farkli - x.farkli || x.ad.localeCompare(y.ad, 'tr'); });
         return { ozet: o, gruplar: liste, aralik: a, okunmamis: okunmamis, gunsuz: a.otomatik ? gunlukEksikGunler(a, okunmamis) : [] };
     }
 
@@ -365,7 +366,7 @@
 
     var OK = '<svg class="gf-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
     var TIK = '<span class="gf-tik" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>';
-    var SUZGECLER = [['fark', 'Farklı Olanlar'], ['eksik', 'Eksik'], ['fazla', 'Fazla'], ['sifir', 'Sıfırlanan'], ['hepsi', 'Tümü']];
+    var SUZGECLER = [['fark', 'Farklı Olanlar'], ['eksik', 'Zarar'], ['fazla', 'Fazla'], ['sifir', 'Sıfırlanan'], ['hepsi', 'Tümü']];
 
     function el(ad) { return g.kok && g.kok.querySelector('[data-gf="' + ad + '"]'); }
 
@@ -413,9 +414,13 @@
                 }).join('') + '</div>' +
                 '<input type="search" class="gf-ara" data-gf="ara" placeholder="Ürün ya da alt kategori ara" autocomplete="off">' +
             '</div>' +
+            '<div class="gf-secim" data-gf="cubuk">' +
+                '<label class="gf-hepsi"><input type="checkbox" data-gf="hepsi">' + TIK + '<span>Tümünü Seç</span></label>' +
+                '<span class="gf-secim__metin" data-gf="secim" role="status"></span>' +
+                '<button type="button" class="gf-dugme gf-dugme--ana" data-gf-is="aktar" disabled>Döngü\'ye Aktar</button>' +
+            '</div>' +
             '<div data-gf="liste"></div>' +
-            '</section>' +
-            '<div class="gf-cubuk" data-gf="cubuk"></div>';
+            '</section>';
         yer.insertBefore(g.kok, yer.firstChild);
         yer.insertBefore(secim, yer.firstChild);
         g.kok.addEventListener('click', tikla);
@@ -486,7 +491,7 @@
     }
 
     function iskeletCiz() {
-        el('ozet').innerHTML = '<div class="gf-ozet gf-iskelet"><div class="gf-ozet__ana"></div><div></div><div></div><div class="gf-ozet__say"></div></div>';
+        el('ozet').innerHTML = '<div class="gf-ozet gf-iskelet"><div></div><div></div><div></div></div>';
         el('liste').innerHTML = '<div class="gf-liste gf-iskelet"><div></div><div></div><div></div><div></div></div>';
         el('uyari').innerHTML = '';
         cubukCiz();
@@ -534,19 +539,16 @@
         var s = G().sayi;
         var kutu = el('ozet');
         if (!o.urun) { kutu.innerHTML = ''; return; }
-        var tur = o.net < 0 ? 'eksik' : o.net > 0 ? 'fazla' : 'esit';
         var bek = o.bekleyen ? ' gf-bekliyor' : '';
-        var kart = function (sinif, renk, ikon, ad, deger, alt) {
-            return '<div class="gf-ozet__' + sinif + ' gf-kart--' + renk + '"><i class="gf-ozet__ikon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ikon + '"/></svg></i>' +
-                '<span>' + ad + '</span><strong class="gf-t--' + renk + '">' + deger + '</strong><small>' + alt + '</small></div>';
+        var kart = function (renk, ikon, ad, deger, alt) {
+            return '<div class="gf-kart--' + renk + '"><i class="gf-ozet__ikon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ikon + '"/></svg></i>' +
+                '<span>' + ad + '</span><strong>' + deger + '</strong><small>' + alt + '</small></div>';
         };
-        var dus = 'M13 17h8m0 0V9m0 8-8-8-4 4-6-6', cik = 'M13 7h8m0 0v8m0-8-8 8-4-4-6 6';
+        var sifir = cs().formatCurrency(0);
         kutu.innerHTML = '<div class="gf-ozet' + bek + '">' +
-            kart('ana', tur, o.net < 0 ? dus : cik, 'Kâr / Zarar', o.net ? para(o.net) : cs().formatCurrency(0),
-                '<span class="gf-dar">' + s(o.sayimlar.size) + ' sayım, ' + s(o.urun) + ' ürün</span><span class="gf-genis">' + s(h.gruplar.length) + ' alt kategori</span>') +
-            kart('eksik', 'eksik', 'M5 12h14', 'Eksik', para(o.eksikT), s(Math.abs(o.eksikA)) + ' adet') +
-            kart('fazla', 'fazla', 'M12 5v14M5 12h14', 'Fazla', para(o.fazlaT), s(o.fazlaA) + ' adet') +
-            kart('say', 'esit', 'm20 7-8-4-8 4m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4', 'Sayılan Ürün', s(o.urun), s(o.sayimlar.size) + ' sayımda') +
+            kart(o.zarar ? 'eksik' : 'esit', 'M13 17h8m0 0V9m0 8-8-8-4 4-6-6', 'Toplam Zarar', o.zarar ? para(o.zarar) : sifir, o.zararli ? s(o.zararli) + ' alt kategoride' : 'Zarar eden alt kategori yok') +
+            kart(o.fazla ? 'fazla' : 'esit', 'M12 5v14M5 12h14', 'Fazla', o.fazla ? para(o.fazla) : sifir, 'Zarardan düşülmez') +
+            kart('sayi', 'm20 7-8-4-8 4m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4', 'Sayılan Ürün', s(o.urun), s(o.sayimlar.size) + ' sayımda') +
         '</div>';
     }
 
@@ -571,7 +573,7 @@
         if (h.okunmamis.length && !G().durum.calisma) {
             satirlar.push('<li><span>' + (G().durum.okumalar.length
                 ? '<b>Panelden okunmayan günler var:</b> ' + esc(gunListesi(h.okunmamis)) + '.'
-                : '<b>Bu aralık panelden baştan sona okunmadı.</b>') + ' O günlerin sayımı eksik olabilir, kâr / zarar değişir.</span>' +
+                : '<b>Bu aralık panelden baştan sona okunmadı.</b>') + ' O günlerin sayımı eksik olabilir, zarar değişir.</span>' +
                 '<button type="button" class="gf-dugme" data-gf-is="cek">Sayımları Çek</button></li>');
         }
         if (h.ozet.fiyatsiz.length) {
@@ -590,9 +592,11 @@
         var ara = G().durum.arama.trim().toLocaleLowerCase('tr');
         var out = [];
         (g.sonHesap ? g.sonHesap.gruplar : []).forEach(function (gr) {
+            var suz = G().durum.suzgec;
+            if ((suz === 'eksik' && !(gr.net < 0)) || (suz === 'fazla' && !(gr.net > 0))) return;
             var adUygun = ara && gr.ad.toLocaleLowerCase('tr').indexOf(ara) > -1;
             var l = gr.urunler.filter(function (x) {
-                return G().suzgecUygun(x.u) && (!ara || adUygun || x.b.ad.toLocaleLowerCase('tr').indexOf(ara) > -1);
+                return (suz === 'eksik' || suz === 'fazla' ? x.u.net !== 0 : G().suzgecUygun(x.u)) && (!ara || adUygun || x.b.ad.toLocaleLowerCase('tr').indexOf(ara) > -1);
             });
             if (l.length) out.push({ gr: gr, urunler: l, acik: g.acikAlt.has(gr.ad) || (!!ara && !adUygun) });
         });
@@ -605,64 +609,83 @@
         g.kok.querySelectorAll('[data-gf-is="suzgec"]').forEach(function (b) {
             b.setAttribute('aria-pressed', String(b.getAttribute('data-deger') === G().durum.suzgec));
         });
-        g.kok.querySelector('.gf-arac').hidden = !g.sonHesap.ozet.urun;
         if (!g.sonHesap.ozet.urun) {
+            g.kok.querySelector('.gf-arac').hidden = true;
             kutu.innerHTML = '<div class="gf-bos"><strong>Bu Aralıkta Sayım Yok</strong><span>' +
                 (G().durum.kayitlar.size ? 'Tarihi değiştir ya da "Sayımları Çek" ile panelden oku.' : '"Sayımları Çek"e bas; depo panelindeki sayımlar okunur.') + '</span></div>';
-            cubukCiz();
+            cubukCiz([]);
             return;
         }
+        g.kok.querySelector('.gf-arac').hidden = false;
         var l = gorunen();
+        cubukCiz(l);
         if (!l.length) {
-            kutu.innerHTML = '<div class="gf-bos"><strong>Sonuç Yok</strong><span>Bu süzgeçte ürün bulunamadı.</span></div>';
-            cubukCiz();
+            kutu.innerHTML = '<div class="gf-bos"><strong>Sonuç Yok</strong><span>Bu süzgeçte alt kategori bulunamadı.</span></div>';
             return;
         }
-        var hepsi = l.every(function (x) { return g.secili.has(x.gr.ad); });
-        kutu.innerHTML = '<div class="gf-basliklar"><label class="gf-hepsi"><input type="checkbox" data-gf="hepsi"' + (hepsi ? ' checked' : '') + '>' + TIK + '<span>Tümünü Seç</span></label>' +
-            '<span>Eksik</span><span>Fazla</span><span>Kâr / Zarar</span></div>' +
-            '<div class="gf-liste">' + l.map(altHtml).join('') + '</div>';
-        cubukCiz();
+        kutu.innerHTML = [
+            ['eksik', 'Zarar Eden Alt Kategoriler', l.filter(function (x) { return x.gr.net < 0; })],
+            ['fazla', 'Fazla Çıkan Alt Kategoriler', l.filter(function (x) { return x.gr.net > 0; })],
+            ['esit', 'Tutarı Olmayan Alt Kategoriler', l.filter(function (x) { return !x.gr.net; })]
+        ].filter(function (b) { return b[2].length; }).map(function (b) {
+            var top = kurus(b[2].reduce(function (t, x) { return t + x.gr.net; }, 0));
+            return '<section class="gf-bolum"><div class="gf-bolum__bas"><h4>' + b[1] + '</h4><span class="gf-sayi gf-sayi--' + b[0] + '">' + G().sayi(b[2].length) + '</span>' +
+                (top ? '<b class="gf-t--' + b[0] + '">' + para(top) + '</b>' : '') + '</div>' +
+                '<div class="gf-liste">' + b[2].map(altHtml).join('') + '</div></section>';
+        }).join('');
     }
 
     function altHtml(x) {
         var gr = x.gr;
         var s = G().sayi;
         var tur = gr.net < 0 ? 'eksik' : gr.net > 0 ? 'fazla' : 'esit';
-        var hucre = function (ad, adet, tutar, sinif) {
-            return '<span class="gf-hucre' + (adet ? ' gf-t--' + sinif : ' gf-hucre--yok') + '"><i>' + ad + '</i><b>' + (adet ? s(Math.abs(adet)) + ' adet' : 'Yok') + '</b><small>' + (adet ? (tutar ? para(tutar) : 'Fiyat yok') : '') + '</small></span>';
-        };
-        var bilgi = [gr.ust, gr.farkli ? gr.farkli + ' / ' + gr.urunler.length + ' üründe fark' : gr.urunler.length + ' ürün, fark yok'].filter(Boolean).join(' · ');
+        var bilgi = gr.farkli
+            ? '<span>' + s(gr.farkli) + ' üründe fark</span>' +
+                (gr.eksikA ? '<span class="gf-t--eksik">' + s(Math.abs(gr.eksikA)) + ' eksik</span>' : '') +
+                (gr.fazlaA ? '<span class="gf-t--fazla">' + s(gr.fazlaA) + ' fazla</span>' : '')
+            : '<span>' + s(gr.urunler.length) + ' ürün sayıldı</span>';
         return '<article class="gf-alt gf-kart--' + tur + (x.acik ? ' is-acik' : '') + (gr.bekleyen ? ' gf-bekliyor' : '') + '" data-ad="' + esc(gr.ad) + '">' +
             '<div class="gf-alt__bas">' +
                 '<label class="gf-sec"><input type="checkbox" data-gf="sec"' + (g.secili.has(gr.ad) ? ' checked' : '') + ' aria-label="' + esc(gr.ad) + ' seç">' + TIK + '</label>' +
                 '<button type="button" class="gf-alt__ac" data-gf-is="ac" aria-expanded="' + x.acik + '">' +
                     '<span class="gf-alt__gorsel">' + (gr.gorsel ? '<img src="' + esc(gr.gorsel) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>' +
-                    '<span class="gf-alt__ad"><b>' + esc(gr.ad) + '</b><small>' + esc(bilgi) + (gr.guncel ? ' · <em>Döngü\'de Güncel</em>' : '') + '</small></span>' +
-                    hucre('Eksik', gr.eksikA, gr.eksikT, 'eksik') + hucre('Fazla', gr.fazlaA, gr.fazlaT, 'fazla') +
-                    '<span class="gf-net gf-t--' + tur + '">' + (gr.net ? para(gr.net) : gr.fiyatsiz ? 'Fiyat Yok' : 'Fark Yok') + '</span>' + OK +
+                    '<b class="gf-alt__ad">' + esc(gr.ad) + '</b>' +
+                    '<span class="gf-net gf-t--' + tur + '">' + netMetni(gr) + '</span>' +
+                    '<span class="gf-alt__bilgi">' + bilgi + (gr.guncel ? '<em>Döngü\'de Güncel</em>' : '') + '</span>' + OK +
                 '</button>' +
             '</div>' +
             (x.acik ? '<div class="gf-urunler">' + urunlerHtml(x) + '</div>' : '') +
         '</article>';
     }
 
+    function netMetni(gr) {
+        return gr.net ? para(gr.net) : gr.fiyatsiz ? 'Fiyat Yok' : gr.farkli ? cs().formatCurrency(0) : 'Fark Yok';
+    }
+
     function urunlerHtml(x) {
-        return x.urunler.map(function (y) {
+        var gr = x.gr;
+        // Tutar nasıl çıktı: eksik ve fazla yalnız bu alt kategorinin içinde birbirini kapatır
+        var hesap = gr.eksikT && gr.fazlaT
+            ? '<p class="gf-hesap"><span>Eksik <b class="gf-t--eksik">' + para(gr.eksikT) + '</b></span><span>Fazla <b class="gf-t--fazla">' + para(gr.fazlaT) + '</b></span><span>Kalan <b class="gf-t--' + (gr.net < 0 ? 'eksik' : gr.net > 0 ? 'fazla' : 'esit') + '">' + netMetni(gr) + '</b></span></p>'
+            : '';
+        return hesap + x.urunler.map(function (y) {
             return G().urunHtml(y.u, y.b, y.u.net === 0 ? '' : y.tutar ? para(y.tutar) : y.bekliyor ? '' : 'Fiyat yok');
         }).join('');
     }
 
-    function cubukCiz() {
+    /** Seçim satırı hep aynı yerde ve boyda durur; yalnız yazısı değişir */
+    function cubukCiz(l) {
         var kutu = el('cubuk');
         if (!kutu) return;
+        l = l || (g.sonHesap ? gorunen() : []);
+        kutu.hidden = !l.length && !!g.sonHesap;
+        el('hepsi').checked = l.length > 0 && l.every(function (x) { return g.secili.has(x.gr.ad); });
         var sec = (g.sonHesap ? g.sonHesap.gruplar : []).filter(function (x) { return g.secili.has(x.ad); });
-        var net = kurus(sec.reduce(function (t, x) { return t + x.net; }, 0));
-        kutu.hidden = !(g.sonHesap && g.sonHesap.ozet.urun);
-        kutu.innerHTML = '<span class="gf-cubuk__metin">' + (sec.length
-            ? '<b>' + sec.length + ' alt kategori</b><span class="gf-t--' + (net < 0 ? 'eksik' : net > 0 ? 'fazla' : 'esit') + '">' + (net ? para(net) : 'Fark yok') + '</span>'
-            : '<b>Alt kategori seç</b><span>Döngü tablosu olur</span>') + '</span>' +
-            '<button type="button" class="gf-dugme gf-dugme--ana" data-gf-is="aktar"' + (sec.length ? '' : ' disabled') + '>Döngü\'ye Aktar</button>';
+        var zarar = kurus(sec.reduce(function (t, x) { return t + Math.min(0, x.net); }, 0));
+        el('secim').innerHTML = sec.length
+            ? '<b>' + G().sayi(sec.length) + ' seçili</b>' + (zarar ? '<span class="gf-t--eksik">' + para(zarar) + '</span>' : '<span>Zarar yok</span>')
+            : '';
+        g.kok.querySelector('[data-gf-is="aktar"]').disabled = !sec.length;
     }
 
     // ------------------------------------------------------------------
@@ -687,8 +710,6 @@
         } else if (ne === 'sec') {
             var ad = t.closest('[data-ad]').getAttribute('data-ad');
             if (t.checked) g.secili.add(ad); else g.secili.delete(ad);
-            var h = el('hepsi');
-            if (h) h.checked = gorunen().every(function (x) { return g.secili.has(x.gr.ad); });
             cubukCiz();
         } else if (ne === 'hepsi') {
             gorunen().forEach(function (x) { if (t.checked) g.secili.add(x.gr.ad); else g.secili.delete(x.gr.ad); });
