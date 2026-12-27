@@ -544,11 +544,15 @@
             listeCiz();
         }
         else if (ne === 'kopyala') kopyala(t);
-        else if (ne === 'foto') fotoAc(t.getAttribute('data-src'), t.getAttribute('data-ad'));
+        else if (ne === 'foto') fotoAc(t.getAttribute('data-src'), t.getAttribute('data-ad'), t.getAttribute('data-barkod'));
     }
 
+    // Finans'taki Sayım Geçmişi görünümü (js/gecmis-finans.js) aynı kayıtları gösterir
+    var dinleyen = null;
+    function haberVer(ne) { try { if (dinleyen) dinleyen(ne); } catch (e) { console.warn('Sayım geçmişi görünümü:', e); } }
+
     function pencereCiz() {
-        if (!katman) return;
+        if (!katman) { haberVer('hepsi'); return; }
         ilerlemeCiz();
         sonucCiz();
         altCiz();
@@ -571,8 +575,12 @@
     }
 
     function ilerlemeCiz() {
-        var kutu = katman && katman.querySelector('[data-sg="durum"]');
-        if (!kutu) return;
+        if (!katman) { haberVer('ilerleme'); return; }
+        var kutu = katman.querySelector('[data-sg="durum"]');
+        if (kutu) kutu.innerHTML = ilerlemeHtml();
+    }
+
+    function ilerlemeHtml() {
         if (durum.calisma) {
             var c = durum.calisma;
             var oran = c.toplam ? Math.min(1, c.yapilan / c.toplam) : 0;
@@ -585,28 +593,22 @@
                 var tahmin = Math.ceil((c.toplam * GOREV_SURESI_SN) / 60);
                 kalan = ' · yaklaşık ' + tahmin + ' dk';
             }
-            kutu.innerHTML =
-                '<div class="sg-ilerleme" role="status" aria-live="polite">' +
+            return '<div class="sg-ilerleme" role="status" aria-live="polite">' +
                     '<div class="sg-ilerleme__satir"><span class="sg-ilerleme__metin">' + esc(c.mesaj || 'Okunuyor') + '</span>' +
                     '<span class="sg-ilerleme__sayi">' + (c.toplam ? sayi(c.yapilan) + ' / ' + sayi(c.toplam) + ' ürün' : '') + esc(kalan) + '</span></div>' +
                     '<div class="sg-cubuk' + (c.toplam ? '' : ' sg-cubuk--belirsiz') + '"><i style="transform:scaleX(' + oran.toFixed(4) + ')"></i></div>' +
                     '<p class="sg-not">Depo paneli arka planda açık kalır, iş bitince kapanır. Bu sayfada çalışmaya devam edebilirsin.</p>' +
                 '</div>';
-            return;
         }
-        if (durum.sonHata) {
-            kutu.innerHTML = '<div class="sg-hata" role="alert">' + esc(durum.sonHata) + '</div>';
-            return;
-        }
+        if (durum.sonHata) return '<div class="sg-hata" role="alert">' + esc(durum.sonHata) + '</div>';
         if (durum.sonOzet && durum.sonOzet.eksik) {
-            kutu.innerHTML = '<div class="sg-uyari" role="alert"><b>' + durum.sonOzet.eksik + ' sayım okunamadı.</b> ' +
+            return '<div class="sg-uyari" role="alert"><b>' + durum.sonOzet.eksik + ' sayım okunamadı.</b> ' +
                 'Panel o sırada yanıt vermedi. "Sayımları Çek"e tekrar bas; yalnız eksik kalanlar okunur.</div>';
-            return;
         }
         var not = durum.tabloVar === false
             ? 'Sonuçlar şimdilik yalnız bu tarayıcıda saklanıyor. Telefonda görmek için sunucu güncellemesi gerekiyor.'
             : 'İlk çekim bir ay için birkaç dakika sürebilir. Sonra yalnız yeni sayımlar okunur.';
-        kutu.innerHTML = '<p class="sg-not">' + esc(not) + '</p>';
+        return '<p class="sg-not">' + esc(not) + '</p>';
     }
 
     function suzgecUygun(u) {
@@ -684,32 +686,34 @@
             return;
         }
         var parca = liste.slice(0, durum.gosterilen);
-        kutu.innerHTML = parca.map(function (x) {
-            var u = x.u;
-            var sinif = u.net > 0 ? 'fazla' : u.net < 0 ? 'eksik' : 'esit';
-            var acik = !!durum.acik[u.p];
-            return '<div class="sg-urun">' +
-                '<div class="sg-urun__bas">' +
-                    (x.b.gorsel
-                        ? '<button type="button" class="sg-urun__foto-dugme" data-sg="foto" data-src="' + esc(x.b.gorsel) + '" data-ad="' + esc(x.b.ad) + '" aria-label="Görseli büyüt"><img class="sg-urun__foto" src="' + esc(x.b.gorsel) + '" alt="" loading="lazy" decoding="async"></button>'
-                        : '<span class="sg-urun__foto" aria-hidden="true"></span>') +
-                    '<span class="sg-urun__metin">' +
-                        '<button type="button" class="sg-urun__ad sg-kopya" data-sg="kopyala" data-metin="' + esc(x.b.ad) + '" title="Adı kopyala">' + esc(x.b.ad) + '</button>' +
-                        (x.b.barkod
-                            ? '<button type="button" class="sg-barkod sg-kopya" data-sg="kopyala" data-metin="' + esc(x.b.barkod) + '" title="Barkodu kopyala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6v12M8 6v12M11 6v12M15 6v12M18 6v12M20 6v12"/></svg>' + esc(x.b.barkod) + '</button>'
-                            : '') +
-                        '<span class="sg-urun__bilgi"><span>' + u.kayitlar.length + ' sayım · son ' + esc(tarihMetni(u.son)) + '</span>' +
-                        (u.sifir ? '<span class="sg-etiket sg-etiket--sifir">Sıfırlandı</span>' : '') + '</span>' +
-                    '</span>' +
-                    '<span class="sg-net sg-net--' + sinif + '">' + (u.net === 0 ? '0' : isaretli(u.net)) + '</span>' +
-                    '<button type="button" class="sg-ac" data-sg="urun" data-p="' + u.p + '" aria-expanded="' + acik + '" aria-label="Sayımları göster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
-                '</div>' +
-                (acik ? '<div class="sg-kayitlar">' + u.kayitlar.map(kayitSatiri).join('') + '</div>' : '') +
-            '</div>';
-        }).join('') +
+        kutu.innerHTML = parca.map(function (x) { return urunHtml(x.u, x.b); }).join('') +
         (liste.length > parca.length
             ? '<button type="button" class="sg-dugme sg-daha" data-sg="daha">' + sayi(liste.length - parca.length) + ' Ürün Daha Göster</button>'
             : '');
+    }
+
+    /** Ürün satırı: pencerede ve Finans görünümünde aynı. @param tutar  farkın para karşılığı (yalnız Finans) */
+    function urunHtml(u, b, tutar) {
+        var sinif = u.net > 0 ? 'fazla' : u.net < 0 ? 'eksik' : 'esit';
+        var acik = !!durum.acik[u.p];
+        return '<div class="sg-urun">' +
+            '<div class="sg-urun__bas">' +
+                (b.gorsel
+                    ? '<button type="button" class="sg-urun__foto-dugme" data-sg="foto" data-src="' + esc(b.gorsel) + '" data-ad="' + esc(b.ad) + '" data-barkod="' + esc(b.barkod) + '" aria-label="Görseli büyüt"><img class="sg-urun__foto" src="' + esc(b.gorsel) + '" alt="" loading="lazy" decoding="async"></button>'
+                    : '<span class="sg-urun__foto" aria-hidden="true"></span>') +
+                '<span class="sg-urun__metin">' +
+                    '<button type="button" class="sg-urun__ad sg-kopya" data-sg="kopyala" data-metin="' + esc(b.ad) + '" title="Adı kopyala">' + esc(b.ad) + '</button>' +
+                    (b.barkod
+                        ? '<button type="button" class="sg-barkod sg-kopya" data-sg="kopyala" data-metin="' + esc(b.barkod) + '" title="Barkodu kopyala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6v12M8 6v12M11 6v12M15 6v12M18 6v12M20 6v12"/></svg>' + esc(b.barkod) + '</button>'
+                        : '') +
+                    '<span class="sg-urun__bilgi"><span>' + u.kayitlar.length + ' sayım · son ' + esc(tarihMetni(u.son)) + '</span>' +
+                    (u.sifir ? '<span class="sg-etiket sg-etiket--sifir">Sıfırlandı</span>' : '') + '</span>' +
+                '</span>' +
+                '<span class="sg-net sg-net--' + sinif + '">' + (u.net === 0 ? '0' : isaretli(u.net)) + (tutar ? '<small>' + esc(tutar) + '</small>' : '') + '</span>' +
+                '<button type="button" class="sg-ac" data-sg="urun" data-p="' + u.p + '" aria-expanded="' + acik + '" aria-label="Sayımları göster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
+            '</div>' +
+            (acik ? '<div class="sg-kayitlar">' + u.kayitlar.map(kayitSatiri).join('') + '</div>' : '') +
+        '</div>';
     }
 
     function kayitSatiri(k) {
@@ -734,12 +738,12 @@
     }
 
     /** Sayım sayfasının büyük görsel penceresi; bu pencerenin üstünde açılır */
-    function fotoAc(src, ad) {
+    function fotoAc(src, ad, barkod) {
         var c = cs();
         if (!src || !c || typeof c.openProductImageLightbox !== 'function') return;
         var lb = document.getElementById('productImageLightbox');
         if (lb) lb.style.zIndex = '170';
-        c.openProductImageLightbox(String(src).split('?')[0], ad || '');
+        c.openProductImageLightbox(String(src).split('?')[0], ad || '', barkod || '');
     }
 
     async function tabloyaUygula() {
@@ -988,10 +992,28 @@
             menu.classList.add('hidden');
             var dugme = document.getElementById('sayimTableMenuBtn');
             if (dugme) dugme.setAttribute('aria-expanded', 'false');
-            pencereAc();
+            ac();
         });
         var sil = menu.querySelector('[data-sayim-menu-action="delete"]');
         menu.insertBefore(b, sil || null);
+        if (!finansVar()) return;
+        // Geçmiş Finans'ta açılınca açık tabloya önceki sayım yazma işi menüde kalır
+        var u = b.cloneNode(false);
+        u.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>Önceki Sayımları Uygula</span>';
+        u.addEventListener('click', function (e) {
+            e.stopPropagation();
+            menu.classList.add('hidden');
+            yukle().then(tabloyaUygula);
+        });
+        menu.insertBefore(u, sil || null);
+    }
+
+    function finansVar() { return !!document.getElementById('finansTabContent'); }
+
+    /** Finans sekmesi olan sayfada orada, alt kategori bazlı açılır; yoksa pencere */
+    function ac() {
+        if (finansVar() && global.JBGecmisFinans) global.JBGecmisFinans.ac();
+        else pencereAc();
     }
 
     /** Aktif tablo kartının altında herkesin göreceği giriş düğmesi */
@@ -1004,7 +1026,7 @@
         b.innerHTML = '<span class="sg-giris__ikon">' + IKON_GECMIS + '</span>' +
             '<span class="sg-giris__metin"><b>Sayım Geçmişi</b><small>Paneldeki sayımlar, farklar ve önceki sayım</small></span>' +
             '<svg class="sg-giris__ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-        b.addEventListener('click', pencereAc);
+        b.addEventListener('click', ac);
         kart.appendChild(b);
     }
 
@@ -1018,9 +1040,18 @@
     else kur();
 
     global.JBSayimGecmisi = {
-        ac: pencereAc,
+        ac: ac,
         yukle: yukle,
         pencereGuncelle: pencereGuncelle,
         urunOnerisi: urunOnerisi,
+        ic: {
+            durum: durum, dinle: function (f) { dinleyen = f; },
+            ayar: ayar, ayarYaz: ayarYaz, baslat: baslat, durdur: durdur,
+            aralikKayitlari: aralikKayitlari, urunOzetleri: urunOzetleri, kayitZamani: kayitZamani,
+            urunBilgisi: urunBilgisi, urunHtml: urunHtml, suzgecUygun: suzgecUygun, ilerlemeHtml: ilerlemeHtml,
+            kopyala: kopyala, fotoAc: fotoAc, kullanici: kullanici,
+            esc: esc, sayi: sayi, isaretli: isaretli, tarihMetni: tarihMetni,
+            gunIso: gunIso, gunBasi: gunBasi, gunSonu: gunSonu,
+        },
     };
 })(window);

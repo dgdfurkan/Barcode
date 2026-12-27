@@ -112,6 +112,11 @@ Liste sayım sırasıyla rehbere gelir, 12 saat saklanır (`jb_rehber_sayim_`), 
 `users.counting_data` (200 KB+) canlı kanalda yalnız `ekKolon: 'counting_data'` isteyene gider (Sayım); jeton hesaba `/api/franchise-jeton` ile yazılır, kaydın
 tamamı okunup geri yazılmaz (`js/test-counting-db.js` canlı sayfada bunu yapıyordu, sayfalardan çıkarıldı; hiçbir sayfaya eklenmez).
 
+**Finans > Sayım Geçmişi** (`js/gecmis-finans.js` + `css/gecmis-finans.css`; `sayim/` ve `sayim-yeni/`, `sayim-v3/`'te eski pencere): panel sayımlarının alt kategori bazında kâr / zararı.
+Alt kategori: sayıldığı Döngü tablosu, yoksa `/stocks` (`productIds`, 100'erli; cihazda saklanır, fiyat günde bir). Kasa ve paletin fiyatı yok, kullanıcı girer (`asistan_ayar.sayimBirimFiyat`).
+Döngü'ye Aktar: fark "Önceki Sayım" (`ekSayim`) olur. `planla` saf fonksiyon: sistem stoğu panel sayımından sonra okunduysa fark eklenir, önce okunduysa tablodaki farkla aynıdır; ikinci aktarım hiçbir şeyi değiştirmez.
+Döngü tablosunda sayılmamış ürün Finans'ta eksik sayılmaz (`_buildFinancialDataForTable`). Bitmemiş günlük sayım okunmaz, görünümde gün olarak yazar.
+
 **Veri katmanı:** `js/jb-db.js` yerel PostgREST istemcisi. **Supabase kütüphanesi kaldırıldı**, geri getirme.
 `js/db-config.js`, `js/vps-api-config.js`.
 

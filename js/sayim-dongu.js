@@ -2386,5 +2386,16 @@
         return { v: 1, sure: d.ayar.sure, ozet: ozet(), urunSayilan: urunSayilan, urunToplam: urunToplam, kategoriler: kategoriler };
     }
 
-    window.JBSayimDongu = { ac: modAc, kapat: modKapat, cek: urunleriCek, gorsel: gorselAdresi, ozet: ozet, paylasimVerisi: paylasimVerisi, ciz: gecikmeliCiz };
+    window.JBSayimDongu = { ac: modAc, kapat: modKapat, cek: urunleriCek, gorsel: gorselAdresi, ozet: ozet, paylasimVerisi: paylasimVerisi, ciz: gecikmeliCiz,
+        // Sayım Geçmişi'nden Döngü'ye aktarma (js/gecmis-finans.js) aynı istek ve adlarla çalışır
+        ic: {
+            apiBilgisi: apiBilgisi, stokIstegi: stokIstegi, stokDegeri: stokDegeri, ogren: ogren,
+            asilAltKategori: asilAltKategori, hariciUrun: hariciUrun, hariciYaz: hariciYaz,
+            kaynak: kaynak, tabloAdi: tabloAdi, tabloVarMi: tabloVarMi, tabloVerisi: tabloVerisi,
+            sayilanlar: sayilanlar, kayitYaz: kayitYaz, dbYukle: dbYukle,
+            kayit: function (ad) { return d.kayitlar.get(ad) || null; },
+            mesgul: function () { return !!(d.cekim || d.tarama); },
+            SAYFA: SAYFA, AZAMI_SAYFA: AZAMI_SAYFA, SAYFA_ARASI_MS: SAYFA_ARASI_MS,
+        },
+    };
 })();

@@ -7603,6 +7603,7 @@ class CountingSystem {
             sig +=
                 (Number(v.warehouseStock) || 0) * 10007 +
                 (Number(v.systemStock) || 0) * 1009 +
+                ((v.warehouseStock ?? null) === null ? 0 : 31) + // "sayılmadı" ile "0 sayıldı" ayrı
                 (Number(v.price) || 0) * 17 +
                 (Number(v.struckPrice) || 0) * 23;
         }
@@ -16212,6 +16213,9 @@ class CountingSystem {
         const tableData = fullData._tables[tableName];
         const products = [];
         const categoryMap = {};
+        // Döngü'de sistem stoğu baştan dolu gelir: sayılmamış ürün eksik değildir,
+        // para hesabına girmez (calculateTableProfitLoss ile aynı kural)
+        const dongu = this.isDonguTableName(tableName);
 
         for (const [productId, rawData] of Object.entries(tableData)) {
             if (this.isReservedCountingKey(productId)) continue;
@@ -16220,8 +16224,9 @@ class CountingSystem {
             if (!product) continue;
 
             const data = this._mergeEntryWithPriceCacheForFinance(productId, rawData);
-            const warehouseStock = data.warehouseStock ?? 0;
-            const systemStock = data.systemStock ?? 0;
+            const sayilmadi = dongu && ((data.warehouseStock ?? null) === null || (data.systemStock ?? null) === null);
+            const warehouseStock = sayilmadi ? data.warehouseStock ?? null : data.warehouseStock ?? 0;
+            const systemStock = sayilmadi ? data.systemStock ?? null : data.systemStock ?? 0;
             const resolvedPrice = this._resolveFinancePrice(data);
             const price = resolvedPrice ?? 0;
             const priceText = resolvedPrice
@@ -16229,10 +16234,10 @@ class CountingSystem {
                 : '—';
             const pricePending = !resolvedPrice || resolvedPrice <= 0;
 
-            const warehouseValue = (resolvedPrice ? warehouseStock : 0) * (resolvedPrice || 0);
-            const systemValue = (resolvedPrice ? systemStock : 0) * (resolvedPrice || 0);
+            const warehouseValue = sayilmadi ? 0 : (resolvedPrice ? warehouseStock : 0) * (resolvedPrice || 0);
+            const systemValue = sayilmadi ? 0 : (resolvedPrice ? systemStock : 0) * (resolvedPrice || 0);
             const difference = warehouseValue - systemValue;
-            const stockDiff = this._stokFarki(warehouseStock, systemStock);
+            const stockDiff = sayilmadi ? 0 : this._stokFarki(warehouseStock, systemStock);
             const barcodes = (product.barcodes || [])
                 .map((b) => (b && b.code != null ? String(b.code).trim() : ''))
                 .filter(Boolean);
@@ -16397,6 +16402,8 @@ class CountingSystem {
         this._syncFinancialTableFromSayim();
         this.updateFinancialTableSelector();
         await this.renderFinancialDataForSelection();
+        // Sayım Geçmişi görünümü açık kaldıysa o da taze sayılarla çizilir (js/gecmis-finans.js)
+        window.JBGecmisFinans?.ciz();
     }
 
     _closeFinancialTableSelectorDropdown() {
