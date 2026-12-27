@@ -14,6 +14,11 @@
  * o an düşer) ve raftan toplama (raf o an boşalır). Saatler okunamazsa farka
  * bakılıp tahmin edilir ve pencerede "Sayımdan Önce / Sonra" seçimi çıkar.
  *
+ * PANEL SAYIMI satış değildir: panelde sayılan ürünün sistem stoğu sayılan adede
+ * çekilir, tablodaki fark kapanmış görünür. O fark ürünün "Önceki Sayım"ına
+ * (`ekSayim`) yazılır, kâr / zarar kaybolmaz. Sayım hareketlerden, hareket
+ * okunamazsa Sayım Geçmişi'nden (js/sayim-gecmisi.js) bulunur.
+ *
  * Hareketler önce Asistan'dan (açık depo paneli), yoksa sunucudan (/api/depo-panel
  * `satis`; telefon da çalışır). Güncel stok franchise /stocks isteğinden.
  *
@@ -69,20 +74,29 @@
      * @param g.depoAt                  son Satış Kontrolü (varsa): o an iki sayı da güncellendi
      * @param g.simdi                   güncel stoğun okunduğu an
      * @param g.h                       { rezerv, toplama, giris: [[an, adet]] } ya da null
+     * @param g.sayim                   panel sayımı düzeltmeleri [[an, fark]]; sonuçta `sayimFark` olur
+     * Depo burada raftaki adettir, önceki sayım dahil değildir (satirKur ekler).
      */
     function hesapla(g) {
         const { ts, tc, simdi, h } = g;
         const fark = yuv(g.sistemYeni - g.sistemEski);
         const guncel = !!g.depoAt && g.depoAt >= tc;
-        const o = { fark, once: 0, sonra: 0, rezerveli: 0, giris: 0, onceZ: 0, sonraZ: 0, belirsiz: 0, saatli: !!(h && ts && tc) };
+        const o = { fark, sayimFark: 0, sayimZ: 0, once: 0, sonra: 0, rezerveli: 0, giris: 0, onceZ: 0, sonraZ: 0, belirsiz: 0, saatli: !!(h && ts && tc) };
         let depo = g.depoEski;
-        let kalan = fark;
+
+        // Sistem okunduktan sonra panelde sayılan ürün: fark satış değil, önceki sayımdır
+        const duzeltme = (g.sayim || []).filter((x) => x[1] && x[0] <= simdi + DK);
+        const sayimAl = (x) => { o.sayimFark = yuv(o.sayimFark + x[1]); o.sayimZ = Math.max(o.sayimZ, x[0]); };
+        duzeltme.filter((x) => x[0] > ts).forEach(sayimAl);
+        // Stok okunduktan hemen sonra, kaydedilmeden önce işlenen sayım
+        if (!o.sayimZ) duzeltme.filter((x) => x[0] > ts - PAY_MS && x[1] === fark).slice(-1).forEach(sayimAl);
+        let kalan = yuv(fark - o.sayimFark);
 
         if (o.saatli) {
             const l = esle(h.rezerv.filter((x) => x[0] <= simdi + DK), h.toplama.filter((x) => x[0] <= simdi + DK));
             l.forEach((b) => { b.yeni = b.r > ts; });
             const giris = h.giris.filter((x) => x[0] > ts && x[0] <= simdi + DK);
-            kalan = yuv(fark + l.reduce((t, b) => t + (b.yeni ? b.q : 0), 0) - giris.reduce((t, x) => t + x[1], 0));
+            kalan = yuv(kalan + l.reduce((t, b) => t + (b.yeni ? b.q : 0), 0) - giris.reduce((t, x) => t + x[1], 0));
             // Stok okunduktan hemen sonra, kaydedilmeden önce gelen satış
             for (let i = l.length - 1; i >= 0 && kalan < 0; i--) {
                 const b = l[i];
@@ -136,6 +150,13 @@
             o.belirsiz = yuv(kalan - girisPayi);
         }
 
+        // Panel bizden sonra saydı: rafta ne varsa sistem de o
+        if (o.sayimZ && o.sayimZ > Math.max(tc, guncel ? g.depoAt : 0)) {
+            depo = g.sistemYeni;
+            o.rezerveli = 0;
+            o.belirsiz = 0;
+        }
+
         // Çekilmeden önce siparişe ayrılan, sayımdan sonra toplanan: yalnız fazlayı kapatır
         if (o.rezerveli) o.rezerveli = Math.min(o.rezerveli, Math.max(0, yuv(depo - g.sistemYeni)));
         const son = (d) => yuv(d - o.rezerveli);
@@ -144,7 +165,7 @@
         o.depoYeni = Math.max(0, son(depo));
         o.kirpildi = son(depo) < 0;
         o.secenek = o.belirsiz ? { once: Math.max(0, son(once)), sonra: Math.max(0, son(sonra)) } : null;
-        o.degisti = !!fark || o.depoYeni !== g.depoEski;
+        o.degisti = !!fark || !!o.sayimFark || o.depoYeni !== g.depoEski;
         return o;
     }
 
@@ -155,9 +176,13 @@
     let okunamadi = '';         // Asistan saatleri neden okuyamadı (pencerede söylenir)
     let sunucuEski = false;     // sunucu `satis` sorusunu tanımıyor: bu oturumda bir daha sorulmaz
 
-    function hareketMap(ids, l) {
-        const m = new Map(ids.map((i) => [i, { rezerv: [], toplama: [], giris: [] }]));
-        [['rezerv', l.rezerv], ['toplama', l.toplama], ['giris', l.giris]].forEach(([ad, dizi]) => {
+    const TURLER = ['rezerv', 'toplama', 'giris', 'sayim'];
+    const bosListe = () => ({ rezerv: [], toplama: [], giris: [], sayim: [] });
+
+    /** @param sayimVar  false: kaynak panel sayımlarını bildirmiyor (eski Asistan), geçmişe bakılır */
+    function hareketMap(ids, l, sayimVar) {
+        const m = new Map(ids.map((i) => [i, { ...bosListe(), sayimVar }]));
+        TURLER.map((ad) => [ad, l[ad]]).forEach(([ad, dizi]) => {
             (dizi || []).forEach(([id, z, q]) => { const u = m.get(id); if (u) u[ad].push([z, q]); });
         });
         return m;
@@ -173,25 +198,33 @@
             const o = parca.length >> 1;
             const a = await sor(parca.slice(0, o));
             const b = a && await sor(parca.slice(o));
-            return b && { rezerv: a.rezerv.concat(b.rezerv), toplama: a.toplama.concat(b.toplama), giris: a.giris.concat(b.giris) };
+            if (!b) return null;
+            const ikisi = a.sayim && b.sayim;
+            return { ...Object.fromEntries(TURLER.map((k) => [k, (a[k] || []).concat(b[k] || [])])), sayim: ikisi ? a.sayim.concat(b.sayim) : undefined };
         };
-        const l = { rezerv: [], toplama: [], giris: [] };
+        const l = bosListe();
+        let sayimVar = true;
         for (let i = 0; i < ids.length; i += 100) {
             const r = await sor(ids.slice(i, i + 100));
             if (!r) return null;
-            Object.keys(l).forEach((k) => { l[k] = l[k].concat(r[k]); });
+            TURLER.forEach((k) => { l[k] = l[k].concat(r[k] || []); });
+            if (!Array.isArray(r.sayim)) sayimVar = false;
         }
-        return hareketMap(ids, l);
+        return hareketMap(ids, l, sayimVar);
     }
 
     async function sunucudan(ids, bas, bit) {
         if (sunucuEski || !global.depoPaneli || ids.length > 100) return null;
-        const l = { rezerv: [], toplama: [], giris: [] };
+        const l = bosListe();
         try {
             for (let offset = 0; offset < 400; offset += 100) {
                 const v = await global.depoPaneli.istek('satis', { urunler: ids, bas: new Date(bas).toISOString(), bit: new Date(bit).toISOString(), offset });
-                (v.liste || []).forEach((x) => { if (l[x.t]) l[x.t].push([x.id, ms(x.z), Math.abs(Number(x.q) || 0)]); });
-                if (!v.devam) return hareketMap(ids, l);
+                (v.liste || []).forEach((x) => {
+                    const q = Math.abs(Number(x.q) || 0);
+                    if (x.t === 'sayimEksik' || x.t === 'sayimFazla') l.sayim.push([x.id, ms(x.z), x.t === 'sayimEksik' ? -q : q]);
+                    else if (x.t !== 'sayim' && l[x.t]) l[x.t].push([x.id, ms(x.z), q]);
+                });
+                if (!v.devam) return hareketMap(ids, l, v.sayim === true);
             }
         } catch (e) {
             if (e.kod === 'kurulum' || e.ayrinti === 'gecersiz') sunucuEski = true;
@@ -205,6 +238,22 @@
         okunamadi = '';
         if (bit - bas > 30 * 864e5) return null;
         return (await asistandan(kucuk, bas, bit, hizli)) || (await sunucudan(kucuk, bas, bit));
+    }
+
+    /** Sayım Geçmişi'ndeki panel sayımları (ürün → [[an, fark]]): hareketi okunamayan ürün için */
+    async function gecmisSayimlari() {
+        const m = new Map();
+        const G = global.JBSayimGecmisi;
+        if (!G || !G.ic) return m;
+        try { await Promise.race([G.yukle(), bekle(5000)]); } catch (e) { /* geçmiş yoksa satış hesabı yine çalışır */ }
+        G.ic.durum.kayitlar.forEach((k) => {
+            const fark = yuv(k.fiz - k.sis);
+            if (!fark) return;
+            const id = String(k.p).toLowerCase();
+            if (!m.has(id)) m.set(id, []);
+            m.get(id).push([G.ic.kayitZamani(k), fark]);
+        });
+        return m;
     }
 
     // ------------------------------------------------------------------
@@ -223,11 +272,20 @@
     const SAATLI_MS = 4 * 864e5;
     const saatliMi = (s, simdi) => !!(s.ts && s.tc) && simdi - araligBasi(s) < SAATLI_MS;
 
-    function satirKur(c, pid, e, g, simdi, h) {
+    /** Hesap raftaki adetle yapılır; `depoEski` ve `depoYeni` önceki sayımı da içerir (tablodaki toplam) */
+    function satirKur(c, pid, e, g, simdi, h, gecmis) {
         const urun = c.productIndex.get(pid) || {};
         const s = saatler(e);
-        const r = hesapla({ sistemEski: Number(e.systemStock), depoEski: Number(e.warehouseStock), sistemYeni: g.stok, ...s, simdi, h });
-        return { ...r, pid, ad: urun.name || pid, gorsel: urun.image || '', sistemEski: Number(e.systemStock), depoEski: Number(e.warehouseStock), rezerve: g.rezerve, tc: s.tc, z: simdi };
+        const ek = c._ekSayim(e);
+        const sayim = h && h.sayimVar ? h.sayim : (gecmis && gecmis.get(String(pid).toLowerCase())) || [];
+        const r = hesapla({ sistemEski: Number(e.systemStock), depoEski: yuv(Number(e.warehouseStock) - ek), sistemYeni: g.stok, ...s, simdi, h, sayim });
+        const ekYeni = yuv(ek + r.sayimFark);
+        const topla = (raf) => yuv(raf + ekYeni);
+        return {
+            ...r, pid, ad: urun.name || pid, gorsel: urun.image || '', sistemEski: Number(e.systemStock), depoEski: Number(e.warehouseStock),
+            depoYeni: topla(r.depoYeni), secenek: r.secenek && { once: topla(r.secenek.once), sonra: topla(r.secenek.sonra) },
+            ek, ekYeni, rezerve: g.rezerve, tc: s.tc, z: simdi,
+        };
     }
 
     /** Sayıları yazar. Pencere açıkken başka cihazdan değişen ürüne dokunulmaz. */
@@ -244,6 +302,7 @@
             e.history.push({ warehouseStock: d.depoEski, systemStock: d.sistemEski, timestamp: e.lastUpdated });
             e.systemStock = d.sistemYeni;
             e.warehouseStock = d.depoYeni;
+            if (d.ekYeni) e.ekSayim = d.ekYeni; else delete e.ekSayim;
             if (d.rezerve !== null && d.rezerve !== undefined) e.reservedStock = d.rezerve;
             e.systemStockAt = an;
             e.depoAt = an;
@@ -264,7 +323,12 @@
         return ids;
     }
 
-    const saat = (z) => new Date(z).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    /** Bugünse "19:13", değilse "26 Ara 19:13" */
+    const saat = (z) => {
+        const d = new Date(z);
+        const gun = d.toDateString() === new Date().toDateString() ? '' : `${d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} `;
+        return gun + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    };
     const toplaSatis = (l) => yuv(l.reduce((t, d) => t + d.once + d.sonra + d.rezerveli + (d.saatli ? 0 : Math.max(0, -d.belirsiz)), 0));
 
     // ------------------------------------------------------------------
@@ -338,8 +402,9 @@
             yukleniyor('Satış saatleri okunuyor', 0.7);
             const saatli = bulunan.filter((i) => saatliMi(saatler(veri[i]), simdi));
             const h = saatli.length ? await hareketler(saatli, Math.min(...saatli.map((i) => araligBasi(saatler(veri[i])))), simdi, false) : null;
+            const gecmis = saatli.length === bulunan.length && h && [...h.values()].every((x) => x.sayimVar) ? null : await gecmisSayimlari();
             const satirlar = bulunan.filter((i) => veri[i])
-                .map((i) => satirKur(c, i, veri[i], guncel.get(i), simdi, (h && h.get(i.toLowerCase())) || null))
+                .map((i) => satirKur(c, i, veri[i], guncel.get(i), simdi, (h && h.get(i.toLowerCase())) || null, gecmis))
                 .filter((d) => d.degisti).sort((a, b) => a.fark - b.fark);
             sonucCiz(p, tablo, satirlar, ids.length - bulunan.length, ids.length, satirlar.every((d) => d.saatli));
         } catch (err) {
@@ -357,6 +422,7 @@
     function aciklama(c, d) {
         const sn = (v) => c._sayiMetni(v);
         const l = [];
+        if (d.sayimFark) l.push(`Panelde sayıldı (${saat(d.sayimZ)}), ${sn(Math.abs(d.sayimFark))} ${d.sayimFark < 0 ? 'eksik' : 'fazla'} çıktı, fark korunur`);
         if (d.once) l.push(`${sn(d.once)} satış sayımdan önce (${saat(d.onceZ)}), depo aynı kalır`);
         if (d.sonra) l.push(`${sn(d.sonra)} satış sayımdan sonra (${saat(d.sonraZ)}), depo da düşer`);
         if (d.rezerveli) l.push(`${sn(d.rezerveli)} adet siparişe ayrılmıştı, sayımdan sonra toplandı`);
@@ -383,7 +449,8 @@
         const giris = yuv(satirlar.reduce((t, d) => t + d.giris, 0));
         const fark = (v) => `<b class="sk-fark${v < 0 ? ' sk-fark--eksik' : v > 0 ? ' sk-fark--fazla' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${sn(Math.abs(v))}</b>`;
         const degerler = (d) => `<span>Sistem <b>${sn(d.sistemEski)}</b> → <b>${sn(d.sistemYeni)}</b></span>
-            <span>Depo <b>${sn(d.depoEski)}</b> → <b>${sn(d.depoYeni)}</b></span>
+            <span>Depo <b>${sn(yuv(d.depoEski - d.ek))}</b> → <b>${sn(yuv(d.depoYeni - d.ekYeni))}</b></span>
+            ${d.ekYeni ? `<span>Önceki Sayım <b>${d.ekYeni < 0 ? '−' : '+'}${sn(Math.abs(d.ekYeni))}</b></span>` : ''}
             <span>Fark ${fark(c._stokFarki(d.depoEski, d.sistemEski))} → ${fark(c._stokFarki(d.depoYeni, d.sistemYeni))}</span>`;
         const secim = (d, i) => (d.secenek ? `<div class="sk-secim" role="radiogroup" aria-label="Değişiklik ne zaman oldu">
             ${[['once', 'Sayımdan Önce'], ['sonra', 'Sayımdan Sonra']].map(([k, ad]) =>
@@ -507,22 +574,27 @@
             const eskiSayi = [e.warehouseStock, e.systemStock].join('|');
             let h = null;
             if ((!sistemAyni || farkVar) && saatliMi(saatler(e), simdi)) h = await hareketler([pid], araligBasi(saatler(e)), simdi, true);
+            const gecmis = (sistemAyni && !farkVar) || (h && [...h.values()].every((x) => x.sayimVar)) ? null : await gecmisSayimlari();
             if (vazgec()) return;
             const son = kayit();
             if (!son || [son.warehouseStock, son.systemStock].join('|') !== eskiSayi) {
                 c.showToast('Sayı bu sırada değişti, tekrar dokun', 'info', 3000);
                 return;
             }
-            const d = satirKur(c, pid, son, g, simdi, h ? h.get(String(pid).toLowerCase()) : null);
+            const hu = h ? h.get(String(pid).toLowerCase()) : null;
+            const d = satirKur(c, pid, son, g, simdi, hu, gecmis);
             if (!d.degisti) { c.showToast(`Satış yok, sistem stoğu ${sn(g.stok)}`, 'info', 2500); return; }
-            const eski = { ws: son.warehouseStock, ss: son.systemStock, wa: son.warehouseStockAt, sa: son.systemStockAt, da: son.depoAt, rez: son.reservedStock };
+            const eski = { ws: son.warehouseStock, ss: son.systemStock, wa: son.warehouseStockAt, sa: son.systemStockAt, da: son.depoAt, rez: son.reservedStock, ek: son.ekSayim };
             if (!(await yaz(c, tablo, [d])).length) return;
             if (finans) await finansTazele(c, tablo, pid);
             const satis = toplaSatis([d]);
-            const ne = satis ? `${sn(satis)} satış` : d.fark > 0 ? `${sn(d.fark)} giriş` : `${sn(Math.abs(d.fark))} değişiklik`;
+            const isaretli = (v) => `${v < 0 ? '−' : '+'}${sn(Math.abs(v))}`;
+            const ne = [d.sayimFark && `Panel sayımı ${isaretli(d.sayimFark)}`, satis && `${sn(satis)} satış`].filter(Boolean).join(', ')
+                || (d.fark > 0 ? `${sn(d.fark)} giriş` : `${sn(Math.abs(d.fark))} değişiklik`);
             const tahmin = !d.saatli && d.belirsiz;
-            const sayi = d.depoYeni !== d.depoEski ? `depo ${sn(d.depoEski)} → ${sn(d.depoYeni)}`
-                : `depo aynı kaldı (${sn(d.depoYeni)})${satis && !tahmin ? ', satış sayımdan önce' : ''}`;
+            const sayi = d.sayimFark ? `fark ${isaretli(yuv(d.depoYeni - d.sistemYeni))} olarak kaldı`
+                : d.depoYeni !== d.depoEski ? `depo ${sn(yuv(d.depoEski - d.ek))} → ${sn(yuv(d.depoYeni - d.ekYeni))}`
+                : `depo aynı kaldı (${sn(yuv(d.depoYeni - d.ekYeni))})${satis && !tahmin ? ', satış sayımdan önce' : ''}`;
             c.pushAuditEntry(`Stok yenileme · ${ne} · ${sayi}`, { cat: 'stock', productId: pid, tbl: tablo });
             let alindi = false;
             c.showToast(`${ne}: sistem ${sn(d.sistemEski)} → ${sn(d.sistemYeni)}, ${sayi}${tahmin ? ' (saat okunamadı, tahmin)' : ''}`, 'success', 7000, {
@@ -546,6 +618,7 @@
         }
         e.warehouseStock = eski.ws; e.systemStock = eski.ss;
         e.warehouseStockAt = eski.wa; e.systemStockAt = eski.sa; e.depoAt = eski.da || null; e.reservedStock = eski.rez;
+        if (eski.ek) e.ekSayim = eski.ek; else delete e.ekSayim;
         if (Array.isArray(e.history)) e.history.pop();
         e.lastUpdated = new Date().toISOString();
         await c._bulkSaveProductEntries([pid], tablo, veri);
@@ -620,13 +693,16 @@
         }
         const sira = new Map((tabloVerisi(c, tablo)?._productOrder || []).map((id, i) => [id, i]));
         const gorulen = new Set();
+        // Farkı panelde sayılıp düzeltilmiş ürüne (Önceki Sayım) yeniden sayım açılmaz
+        const rafFarki = (d) => (d.ek ? c._stokFarki(d.raf, d.systemStock) : Number(d.stockDiff));
+        let panelde = 0;
         const urunler = (c._lastFinanceExecutiveProducts || []).filter((x) => {
-            const f = x?.productId && !gorulen.has(x.productId) ? Number(c._getFinancePasteGuideItemDisplay(x).stockDiff) : 0;
-            if (!f) return false;
+            const d = x?.productId && !gorulen.has(x.productId) ? c._getFinancePasteGuideItemDisplay(x) : null;
+            if (!d || !rafFarki(d)) { if (d && d.stockDiff) panelde++; return false; }
             gorulen.add(x.productId);
             return true;
         }).sort((a, b) => (sira.get(a.productId) ?? 1e9) - (sira.get(b.productId) ?? 1e9));
-        if (!urunler.length) { c.showToast('Bu tabloda eksik ya da fazla ürün yok', 'info', 2500); return; }
+        if (!urunler.length) { c.showToast(panelde ? 'Eksik ve fazla ürünlerin hepsi panelde sayılmış' : 'Bu tabloda eksik ya da fazla ürün yok', 'info', 3000); return; }
 
         // Finans, sayılmamış ürünü depo 0 sayıp eksik gösterir; o seçili gelmez
         const veri = tabloVerisi(c, tablo) || {};
@@ -636,14 +712,15 @@
         const p = pencere('Sayım Oluştur', tablo);
         const satir = (x) => {
             const d = c._getFinancePasteGuideItemDisplay(x);
-            const eksik = d.stockDiff < 0;
+            const f = rafFarki(d);
+            const eksik = f < 0;
             return `<li><label class="sk-satir sk-satir--sec">
                 <input type="checkbox" value="${c.escapeHtml(x.productId)}"${secili.has(x.productId) ? ' checked' : ''}>
                 <span class="sk-tik" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
                 ${gorsel(c, x.imageUrl)}
                 <span class="sk-satir__govde"><span class="sk-satir__ad">${c.escapeHtml(x.productName || x.name || '')}</span>
-                <span class="sk-satir__degerler"><span>${sayildi(x) ? `Depo <b>${c._sayiMetni(d.warehouseStock)}</b>` : 'Sayılmadı'}</span><span>Sistem <b>${c._sayiMetni(d.systemStock)}</b></span></span></span>
-                <span class="sk-rozet sk-rozet--${eksik ? 'satis' : 'giris'}">${eksik ? '−' : '+'}${c._sayiMetni(Math.abs(d.stockDiff))} ${eksik ? 'Eksik' : 'Fazla'}</span></label></li>`;
+                <span class="sk-satir__degerler"><span>${sayildi(x) ? `Depo <b>${c._sayiMetni(d.raf)}</b>` : 'Sayılmadı'}</span><span>Sistem <b>${c._sayiMetni(d.systemStock)}</b></span></span></span>
+                <span class="sk-rozet sk-rozet--${eksik ? 'satis' : 'giris'}">${eksik ? '−' : '+'}${c._sayiMetni(Math.abs(f))} ${eksik ? 'Eksik' : 'Fazla'}</span></label></li>`;
         };
         p.kutu.innerHTML = p.ust('Seçili ürünlere depo panelinde sayım açılır. Sonra ürünler sayımın sırasıyla rehbere dizilir, SKT\'leri gelir.') +
             `<label class="sk-hepsi"><input type="checkbox" checked data-sk="hepsi"><span class="sk-tik" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/><path d="M6 12h12"/></svg></span>

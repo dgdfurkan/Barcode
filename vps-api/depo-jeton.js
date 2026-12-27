@@ -50,8 +50,11 @@ function jwtYuk(jeton) {
 
 const PANEL = 'https://warehouse-panel-api-gateway.getirapi.com';
 const ACIKLAMALAR = ['IncomingTransferAcceptance-IncreaseStock', 'PickingBasketDeliver'];
-// Satış Kontrolü: sistemin düştüğü an, rafın boşaldığı an, mal girişi
-const SATIS_TUR = { StockReservation: 'rezerv', FromPickingToPickingBasket: 'toplama', 'IncomingTransferAcceptance-IncreaseStock': 'giris' };
+// Satış Kontrolü: sistemin düştüğü an, rafın boşaldığı an, mal girişi, panel sayımının düzeltmesi
+const SATIS_TUR = {
+    StockReservation: 'rezerv', FromPickingToPickingBasket: 'toplama', 'IncomingTransferAcceptance-IncreaseStock': 'giris',
+    FromPickingToInventoryCounting: 'sayimEksik', FromInventoryCountingToPicking: 'sayimFazla'
+};
 const GUN_MS = 86400000;
 const { katalogAl } = require('./katalog');
 const urunAra = require('./urun-ara');
@@ -164,6 +167,7 @@ function sade(islem, j) {
     if (islem === 'satis') {
         const k = data && data.stockMovementLogs;
         return {
+            sayim: true,
             devam: !!(k && k.hasNext),
             liste: (k && Array.isArray(k.data) ? k.data : [])
                 .map((x) => ({ id: String((x && x.product && x.product.id) || '').toLowerCase(), t: SATIS_TUR[x && x.description], z: x && x.createdAt, q: Number(x && x.quantity) || 0 }))

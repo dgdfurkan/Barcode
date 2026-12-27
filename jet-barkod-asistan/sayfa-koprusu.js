@@ -1775,10 +1775,12 @@
         if (!idler.length || !isFinite(bas) || bit <= bas || bit - bas > 31 * 864e5) return Promise.resolve({ ok: false, sebep: 'aralık' });
         var govde = {
             startDate: new Date(bas).toISOString(), endDate: new Date(bit).toISOString(), warehouses: [depoKimligi()],
-            descriptions: ['StockReservation', 'FromPickingToPickingBasket', 'IncomingTransferAcceptance-IncreaseStock'], products: idler
+            descriptions: ['StockReservation', 'FromPickingToPickingBasket', 'IncomingTransferAcceptance-IncreaseStock',
+                'FromPickingToInventoryCounting', 'FromInventoryCountingToPicking'], products: idler
         };
         var LIMIT = 100;
-        var o = { ok: true, rezerv: [], toplama: [], giris: [] };
+        // sayim: panelde sayılan üründe sistemin çekildiği fark (eksik çıkan eksi)
+        var o = { ok: true, rezerv: [], toplama: [], giris: [], sayim: [] };
         function sayfa(offset) {
             return panelIste('/stock-movement-logs/filter?offset=' + offset + '&limit=' + LIMIT, govde).then(function (j) {
                 var k = j && j.data && j.data.stockMovementLogs;
@@ -1790,6 +1792,8 @@
                     var q = Math.abs(Number(x && x.quantity) || 0);
                     if (!PANEL_KIMLIK.test(id) || !isFinite(z) || !q) return;
                     var t = String(x.description || '');
+                    if (t === 'FromPickingToInventoryCounting') { o.sayim.push([id, z, -q]); return; }
+                    if (t === 'FromInventoryCountingToPicking') { o.sayim.push([id, z, q]); return; }
                     var hedef = t === 'StockReservation' ? o.rezerv : t === 'FromPickingToPickingBasket' ? o.toplama
                         : t === 'IncomingTransferAcceptance-IncreaseStock' ? o.giris : null;
                     if (hedef) hedef.push([id, z, q]);

@@ -105,7 +105,8 @@ verilince kullanır; silme, çekme penceresi ve paylaşılan rapor gerçek veriy
 **Satış Kontrolü, Stok Yenile, Sayım Oluştur** (`js/sayim-satis.js`, Asistan 1.0.28 `arka-plan/panel-is.js`): sistem stoğu ürün çekilirken, raf sonra sayılır.
 Satış sayımdan önceyse yalnız sistem, sonraysa depo da düşer; saat depo panelinin hareketlerinden (`StockReservation`, `FromPickingToPickingBasket`), önce Asistan sonra
 `/api/depo-panel` `satis`. Okunamazsa farka göre tahmin, pencerede Önce/Sonra seçimi. `depoAt` = son düzeltme anı (history `_tl` içinde), aynı satış iki kez düşmesin diye.
-Hesap `hesapla` saf fonksiyon. Finans listesindeki Stok Yenile (`data-rh-yenile`) ve sayım penceresindeki Stok Güncelle aynı hesabı kullanır, yeni sekme açmaz (`acik`).
+Panel sayımının düzeltmesi satış değildir (`FromPickingToInventoryCounting` eksik, `FromInventoryCountingToPicking` fazla; Asistan 1.0.29, okunamazsa Sayım Geçmişi): sistem sayılan adede çekilince fark `ekSayim`'e geçer, kâr / zarar korunur (önceden siliniyordu).
+Hesap `hesapla` saf fonksiyon, raftaki adetle çalışır (önceki sayım hariç). Finans listesindeki Stok Yenile (`data-rh-yenile`) ve sayım penceresindeki Stok Güncelle aynı hesabı kullanır, yeni sekme açmaz (`acik`).
 Sayım tablosundaki kartlara yenile düğmesi KONMAZ (kullanıcı istemedi). Liste kartı (`rh-`), her genişlikte tek sütun ve solda: ad, altında Depo / Sistem / Eksik ve Stok Yenile, onun altında SKT'ler (adet, tarih, kalan gün); barkod kartta yok, fotoğrafa dokununca. Tarihler sağa atılmaz (kullanıcı reddetti).
 Sayım Oluştur: `POST /gstore-inventory-checks` (kapsam 200, sebep 10), yalnız düğmeye basınca bir kez; ağ ve 5xx'te `belirsiz`, asla kendiliğinden yeniden denenmez.
 Liste sayım sırasıyla rehbere gelir, 12 saat saklanır (`jb_rehber_sayim_`), SKT kendiliğinden. `site-koprusu.js` sekmede tek kopya çalışır (`__jbaSiteKoprusu`).
@@ -276,7 +277,7 @@ Arayüze dokunan her işte üçü sırayla kullanılır:
   başka siteden gelen tarayıcı isteğini 503'le kesiyor. Jeton 15 dk yaşıyor, panel yalnız istek attıkça yenileniyor;
   depo paneli açık bilgisayar şart. Mal Kabul form doldurma Asistan 0.60.0 (`arka-plan/talep-formu.js`); GÖNDER'e asla basılmaz.
 - `vps-api/urun-ara.js` (`/api/depo-panel` `urun`: raf etiketi araması sunucudan, Asistan'ı cevap vermeyen cihaz ve telefon için) VPS'e gönderilecek; SQL yok. Gönderilene kadar sayfa yalnız Asistan'la arar. Seçim kuralları `sayfa-koprusu.js` `urunSec` ile aynı kalmalı.
-- `vps-api/depo-jeton.js` `satis` işlemi (Satış Kontrolü'nde satış saati, telefon ve Asistan'sız cihaz için) VPS'e gönderilecek; SQL yok. Gönderilene kadar orada tahmin + Önce/Sonra seçimi çalışır.
+- `vps-api/depo-jeton.js` `satis` işlemi (Satış Kontrolü'nde satış saati ve panel sayımı, telefon ve Asistan'sız cihaz için) VPS'e gönderilecek; SQL yok. Gönderilene kadar orada tahmin + Önce/Sonra seçimi çalışır.
 - Anlık red/iptal kuyruğu bellekte: servis tam o 2 dk içinde yeniden başlarsa o redler gitmez.
 - `sw.js` (kök) sürümlü dosyaları telefonda saklıyor. Bir sorun olursa dosyanın başındaki "KAPATMAK
   GEREKİRSE" bloğu yayınlanır.

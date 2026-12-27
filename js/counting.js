@@ -6423,7 +6423,11 @@ class CountingSystem {
         const difference =
             stockDiff !== null && resolvedPrice && resolvedPrice > 0 ? stockDiff * resolvedPrice : null;
 
-        return { warehouseStock, systemStock, price, priceText, stockDiff, difference };
+        // Panelde sayılmış fark (Önceki Sayım) toplamın içinde; kartta raftaki adet ve o fark ayrı yazar
+        const ek = warehouseStock === null ? 0 : this._ekSayim(entry);
+        const raf = ek ? Math.round((warehouseStock - ek) * 1000) / 1000 : warehouseStock;
+
+        return { warehouseStock, systemStock, price, priceText, stockDiff, difference, ek, raf };
     }
 
     _getFinancePasteGuideSktEntries(productId) {
@@ -6941,11 +6945,12 @@ class CountingSystem {
                     ${barcodesHtml}
                 </div>
                 <div class="rh-sayilar">
-                    <span class="rh-sayi">Depo <b>${this._formatPasteGuideStock(d.warehouseStock)}</b></span>
+                    <span class="rh-sayi">Depo <b>${this._formatPasteGuideStock(d.raf)}</b></span>
                     <span class="rh-sayi">Sistem <b>${this._formatPasteGuideStock(d.systemStock)}</b></span>
                     <span class="rh-fark rh-fark--${tur}">${fark === null ? 'Sayılmadı' : fark === 0 ? 'Fark Yok' : `<b>${this._sayiMetni(Math.abs(fark))}</b> ${fark < 0 ? 'Eksik' : 'Fazla'}`}</span>
                     ${p?.productId && this.selectedFinancialTable !== 'all' ? `<button type="button" class="rh-yenile" data-rh-yenile="${this.escapeHtml(p.productId)}" aria-label="${name}: stok yenile" title="Satış olduysa sayıyı düzeltir">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.2L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4.2L20 15M20 20v-5h-5"/></svg><span>Stok Yenile</span></button>` : ''}
+                    ${d.ek ? `<span class="rh-onceki">Önceki sayımda ${this._sayiMetni(Math.abs(d.ek))} ${d.ek < 0 ? 'eksik' : 'fazla'} çıkmış</span>` : ''}
                 </div>
                 ${this._renderFinancePasteGuideSktHtml(p?.productId, d.systemStock)}
             </article>`;
@@ -7720,7 +7725,7 @@ class CountingSystem {
             this._financeBgEnrichRunner = null;
         }
         if (changed && this.currentTab === 'finans') {
-            this._scheduleFinanceRefresh(tableName);
+            this._scheduleFinanceRefresh();
         }
     }
 
