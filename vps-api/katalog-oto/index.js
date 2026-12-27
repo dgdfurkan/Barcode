@@ -10,7 +10,7 @@
  *      /parca ile buraya bırakır, /bitir der.
  *   4. Liste burada denetlenir (denetle.js). Sakınca varsa bekletilir, site
  *      eski listeyle kalır. Yoksa /son'da görünür.
- *   5. GitHub'daki iş (.github/workflows/urun-listesi.yml) saatte bir /son'a
+ *   5. GitHub'daki iş (.github/workflows/urun-listesi.yml) 15 dakikada bir /son'a
  *      bakar; yeni liste varsa bir kez daha denetleyip siteye koyar.
  *   6. Burası siteyi yoklar; liste gerçekten yayına girince Telegram'a yazar.
  *

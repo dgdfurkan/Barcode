@@ -6,7 +6,7 @@ name: Ürün Listesi
 
 on:
   schedule:
-    - cron: '47 * * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
     inputs:
       deneme:
@@ -29,7 +29,7 @@ jobs:
     env:
       TZ: Europe/Istanbul
     steps:
-      # Çoğu saatte iş burada biter: depo indirilmez
+      # Çoğu turda iş burada biter: depo indirilmez
       - name: Yeni liste var mı
         id: bak
         run: |

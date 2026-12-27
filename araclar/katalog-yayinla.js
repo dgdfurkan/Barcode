@@ -5,7 +5,7 @@
  * katalog-yayinla.js
  * ============================================================================
  * Kendiliğinden çekilen ürün listesini siteye koyar. GitHub'daki iş çalıştırır
- * (.github/workflows/urun-listesi.yml, saatte bir); elle de çalışır.
+ * (.github/workflows/urun-listesi.yml, 15 dakikada bir); elle de çalışır.
  *
  *   1. Sunucudaki son listenin kimliği veri/katalog-surum.json'dakiyle aynıysa
  *      hiçbir şey yapmadan biter.

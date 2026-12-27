@@ -3,8 +3,8 @@
  * ============================================================================
  *
  * Gün, saat ve çeken hesap admin sayfasında (sunucu: vps-api/katalog-oto).
- * Burası iki dakikada bir "sıra bende mi" diye Jet Barkod'a sorar; çeken hesap
- * değilse yarım saatte bir. Sıra gelince açık depo paneli sekmesinden Raf
+ * Burası dakikada bir "sıra bende mi" diye Jet Barkod'a sorar; çeken hesap
+ * değilse beş dakikada bir. Sıra gelince açık depo paneli sekmesinden Raf
  * Etiketi sayfasının kendi isteği sayfa sayfa yinelenir ve liste sunucuya
  * bırakılır. Denetim ve yayın sunucuda, burada karar verilmez.
  *
@@ -21,6 +21,8 @@ const KO_SONRAKI = 'jbaKatalogSonraki';
 const KO_LIMIT = 100;
 const KO_ARA_MS = 700;
 const KO_PARCA_BAYT = 150000;       // sunucunun gövde sınırı 256 KB
+const KO_SIRADA_SN = 60;            // çeken hesap: "Şimdi Çek" bir dakikada başlasın
+const KO_UZAK_SN = 300;             // öbür hesaplar: hesap sonradan seçilirse geç kalmasın
 const KO_BEKLE = [4000, 15000, 40000];
 
 let koCalisiyor = false;
@@ -84,10 +86,10 @@ async function koCek(id, sekme) {
         throw new Error(sebep);
     }
     async function birak() {
-        if (!bekleyen.length) return;
-        await koYolla('parca', { id, toplam, urunler: bekleyen });
+        const l = bekleyen;
         bekleyen = [];
         boy = 0;
+        await koYolla('parca', { id, toplam, urunler: l });
     }
 
     // Çekilirken listeye ürün girerse satırlar kayar, bir ürün atlanabilir: ikinci tur
@@ -102,11 +104,10 @@ async function koCek(id, sekme) {
                 boy += new TextEncoder().encode(JSON.stringify(u)).length + 1;
                 if (boy > KO_PARCA_BAYT) await birak();
             }
-            // Sunucu ses çıkmayan işi dört dakikada bırakıyor: uzun boşluk olmasın
-            if (offset % 1000 === 900) await birak();
-            await koBekle(KO_ARA_MS);
+            // Her sayfa hemen bırakılır: admin sayfasında ilerleme sayfa sayfa görünür,
+            // sunucu da işin sürdüğünü bilir. Aradaki bekleme sırasında gider, uzatmaz.
+            await Promise.all([birak(), koBekle(KO_ARA_MS)]);
         }
-        await birak();
         if (goruldu.size >= toplam) break;
     }
     if (goruldu.size < toplam) throw new Error('eksik');
@@ -119,11 +120,10 @@ async function koTur() {
     try {
         const s = (await chrome.storage.local.get(KO_SONRAKI))[KO_SONRAKI] || 0;
         const simdi = Date.now();
-        if (s > simdi && s - simdi < 3600 * 1000) return;
+        if (s > simdi && s - simdi < KO_UZAK_SN * 1000) return;
         const sekme = typeof globalThis.jbaPanelSekme === 'function' ? await globalThis.jbaPanelSekme('') : null;
         const c = await koApi('gorev', { surum: chrome.runtime.getManifest().version, panel: !!sekme });
-        // Sunucu henüz güncellenmedi (404) ya da hak yok: yarım saat sonra
-        const sn = c.kod === 200 ? Number(c.j.sonraSn) || 120 : c.kod === 0 ? 120 : 1800;
+        const sn = c.kod === 200 && !(Number(c.j.sonraSn) > 120) ? KO_SIRADA_SN : KO_UZAK_SN;
         // Alarmla aynı ana denk gelip bir tur kaçmasın diye 15 sn erken
         await chrome.storage.local.set({ [KO_SONRAKI]: Date.now() + sn * 1000 - 15000 });
         if (c.kod !== 200 || c.j.cek !== true || !/^[0-9a-f]{16}$/.test(String(c.j.id || ''))) return;
@@ -139,5 +139,5 @@ async function koTur() {
     }
 }
 
-chrome.alarms.get(KO_ALARM).then((a) => { if (!a) chrome.alarms.create(KO_ALARM, { periodInMinutes: 2, delayInMinutes: 1 }); }).catch(() => {});
+chrome.alarms.get(KO_ALARM).then((a) => { if (!a || a.periodInMinutes !== 1) chrome.alarms.create(KO_ALARM, { periodInMinutes: 1, delayInMinutes: 1 }); }).catch(() => {});
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === KO_ALARM) koTur(); });
