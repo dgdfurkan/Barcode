@@ -23,7 +23,7 @@
     <script src="js/db-config.js?v=20260828i"></script>
     <script src="js/jb-db.js?v=20261224a"></script>
     <link rel="stylesheet" href="css/motion.css?v=20260909a">
-    <link rel="stylesheet" href="css/admin-panel.css?v=20261227b">
+    <link rel="stylesheet" href="css/admin-panel.css?v=20261227c">
     <style>
         .glass-effect {
             background: rgba(255, 255, 255, 0.1);
@@ -1689,6 +1689,19 @@
         </div>
     </div>
 
+    <!-- Ürün listesi: yeni, değişen, düşen ürünler (js/admin-katalog-oto.js) -->
+    <div id="katalogFark" class="adm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="katalogFarkBaslik">
+        <div class="adm-modal-zemin" data-adm-kapat></div>
+        <div class="adm-modal-panel adm-modal-panel--genis">
+            <div class="adm-modal-bas">
+                <h3 id="katalogFarkBaslik">Listede Değişenler</h3>
+                <button type="button" class="adm-modal-kapat" data-adm-kapat aria-label="Kapat"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+            </div>
+            <div class="ko-fark-sekme"></div>
+            <div class="adm-modal-govde ko-fark-govde"><div class="ko-fark-liste"></div></div>
+        </div>
+    </div>
+
     <!-- Onay Tabakası -->
     <div id="admOnayModal" class="adm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="admOnayBaslik" data-odak="admOnayVazgec">
         <div class="adm-modal-zemin" data-adm-kapat></div>
@@ -1721,7 +1734,7 @@
     <script src="js/feature-manager.js?v=20260828i"></script>
     <script src="js/admin-updates.js?v=20260828i"></script>
     <script src="js/admin-product-importer.js?v=20261015a"></script>
-    <script src="js/admin-katalog-oto.js?v=20261227b"></script>
+    <script src="js/admin-katalog-oto.js?v=20261227c"></script>
     <!-- Manuel HTML Girme Modalı -->
     <div id="manualHtmlModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
         <div class="bg-white rounded-lg shadow-xl w-11/12 max-w-4xl max-h-[90vh] flex flex-col">

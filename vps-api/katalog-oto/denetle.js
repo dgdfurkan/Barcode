@@ -86,6 +86,34 @@ function karsilastir(eski, yeni) {
 }
 
 /**
+ * Neler değişti: admin sayfasındaki "17 yeni, 37 değişen" penceresi.
+ * Ölçü `karsilastir` ile aynı; sayılar birbirini tutar.
+ */
+function farklar(eski, yeni) {
+    const e = new Map((eski || []).filter((u) => u && u.id).map((u) => [String(u.id).toLowerCase(), u]));
+    const kod = (u) => (Array.isArray(u.barcodes) ? u.barcodes : []).map((b) => String((b && b.code) || '')).filter(Boolean);
+    const kisa = (u) => ({ id: String(u.id).toLowerCase(), ad: String(u.name || ''), gorsel: String(u.image || ''), kod: kod(u) });
+    const o = { yeni: [], degisen: [], dusen: [] };
+    const var_ = new Set();
+    yeni.forEach((u) => {
+        var_.add(u.id);
+        const x = e.get(u.id);
+        if (!x) { o.yeni.push(kisa(u)); return; }
+        const k = kisa(u);
+        if (String(x.name || '') !== u.name) k.eskiAd = String(x.name || '');
+        if (String(x.image || '') !== u.image) k.eskiGorsel = String(x.image || '');
+        if (kodlari(x) !== kodlari(u)) {
+            const a = kod(x), b = kod(u);
+            k.eklenen = b.filter((c) => !a.includes(c));
+            k.silinen = a.filter((c) => !b.includes(c));
+        }
+        if ('eskiAd' in k || 'eskiGorsel' in k || k.eklenen) o.degisen.push(k);
+    });
+    e.forEach((u, id) => { if (!var_.has(id)) o.dusen.push(kisa(u)); });
+    return o;
+}
+
+/**
  * Korumalar. Boş dizi: yayınlanabilir. Doluysa liste bekletilir, site eski
  * listeyle çalışmaya devam eder; admin isterse yine de yayınlar.
  */
@@ -114,4 +142,4 @@ function bicimHatasi(liste) {
     return '';
 }
 
-module.exports = { donustur, karsilastir, sakincalar, bicimHatasi, KIMLIK };
+module.exports = { donustur, karsilastir, farklar, sakincalar, bicimHatasi, KIMLIK };

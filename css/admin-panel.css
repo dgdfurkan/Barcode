@@ -2324,3 +2324,32 @@ body.adm-shell ::selection { background: var(--adm-accent-100); color: var(--adm
     .ko-kart { min-height: 887px; }
     .ko-kart .adm-anahtar-metin span { min-height: 33px; }   /* gün adı iki satıra iniyor */
 }
+
+/* Sayılar tıklanır; dokunma alanı yazıdan büyük */
+.ko-link { position: relative; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--adm-accent-2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ko-link::after { content: ''; position: absolute; inset: -14px -2px; }
+.ko-link:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; border-radius: var(--adm-radius-xs); }
+
+/* Pencere: sekme değişince boyu oynamaz, yalnız liste kayar */
+.ko-fark-sekme { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--adm-border); }
+.ko-fark-sekme b { font-variant-numeric: tabular-nums; }
+.adm-modal-govde.ko-fark-govde { flex: 0 1 auto; display: block; height: 520px; padding: 0 16px; scrollbar-gutter: stable; }
+.ko-fark-liste ul { margin: 0; padding: 0; list-style: none; }
+.ko-fark-liste li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--adm-border); font-size: var(--adm-yazi-13); }
+.ko-fark-liste li:last-child { border-bottom: 0; }
+.ko-fark-liste strong { display: block; font-weight: 600; line-height: 20px; color: var(--adm-fg); overflow-wrap: anywhere; }
+.ko-fark-liste p { margin: 4px 0 0; line-height: 20px; color: var(--adm-fg-mid); overflow-wrap: anywhere; }
+.ko-fark-liste p b { font-weight: 600; font-size: var(--adm-yazi-11); color: #b45309; margin-right: 4px; }
+.ko-kod { display: flex; flex-wrap: wrap; gap: 4px 12px; line-height: 20px; color: var(--adm-muted-fg); font-variant-numeric: tabular-nums; }
+.ko-kod i { font-style: normal; }
+.ko-foto { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--adm-radius-sm); background: var(--adm-muted); overflow: hidden; }
+.ko-foto img { width: 100%; height: 100%; object-fit: contain; }
+.ko-foto-satir { display: flex; align-items: center; }
+.ko-foto--eski { width: 32px; height: 32px; }
+.ko-fark-liste .ko-fark-bos { display: grid; place-items: center; height: 480px; margin: 0; text-align: center; font-size: var(--adm-yazi-13); color: var(--adm-muted-fg); }
+.ko-fark-liste .ko-fark-iskelet li { display: block; height: 48px; margin: 12px 0; padding: 0; border: 0; border-radius: var(--adm-radius); background: var(--adm-muted); }
+.ko-fark-liste > .adm-btn { width: 100%; margin: 12px 0; }
+@media (min-width: 768px) {
+    .ko-fark-sekme { padding: 12px 20px; }
+    .adm-modal-govde.ko-fark-govde { padding: 0 20px; }
+}

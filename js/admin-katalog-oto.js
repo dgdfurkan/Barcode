@@ -136,6 +136,12 @@
         if (!o) return '';
         return say(o.sayi) + ' ürün' + (o.yeni || o.degisen || o.dusen ? ': ' + say(o.yeni) + ' yeni, ' + say(o.degisen) + ' değişen' + (o.dusen ? ', ' + say(o.dusen) + ' düşen' : '') : '');
     }
+    /** Sayılar tıklanır: "17 yeni" o listeyi açar. Dönen metin HTML */
+    function sayilar(g) {
+        const o = g.ozet;
+        return [['yeni', o.yeni, 'yeni'], ['degisen', o.degisen, 'değişen'], ['dusen', o.dusen, 'düşen']].filter((x) => x[1])
+            .map(([tur, n, ad]) => '<button type="button" class="ko-link" data-ko="fark:' + kac(g.id) + ':' + tur + '" aria-haspopup="dialog">' + say(n) + ' ' + ad + '</button>').join(', ');
+    }
     function durumYazi() {
         if (D.is) return 'Çekiliyor';
         if (D.istek) return 'Bilgisayar bekleniyor';
@@ -215,7 +221,8 @@
         else if (g.durum === 'vazgecildi') l[3] = ['uyari', 'Listeyi attın, site eski listeyle çalışıyor'];
         else if (g.durum === 'ayni') { l[3][1] = 'Değişen ürün yok'; l[4] = ['bos', 'Yüklemeye gerek kalmadı']; }
         else {
-            l[3][1] = say(g.ozet.yeni) + ' yeni, ' + say(g.ozet.degisen) + ' değişen' + (g.ozet.dusen ? ', ' + say(g.ozet.dusen) + ' düşen' : '');
+            l[3][1] = ozet(g.ozet);
+            l[3][2] = sayilar(g);
             l[4] = g.durum === 'yayinda' ? ['ok', 'Liste sitede']
                 : g.sebep ? ['uyari', g.sebep.charAt(0).toLocaleUpperCase('tr-TR') + g.sebep.slice(1)] : ['surer', '15 dakikada bir yüklenir, birazdan girer'];
         }
@@ -229,7 +236,7 @@
                 '<li><i></i><div><strong></strong><span></span>' + (i === 2 ? '<div class="ko-cubuk" role="progressbar" aria-label="Okunan ürün" aria-valuemin="0" aria-valuemax="100"><i></i></div>' : '') + '</div></li>').join('') + '</ol>';
         }
         const oran = D.is && D.is.toplam ? Math.min(1, D.is.alinan / D.is.toplam) : 0;
-        adimlar().forEach(([hal, yazi], i) => {
+        adimlar().forEach(([hal, yazi, html], i) => {
             const li = yer.querySelectorAll('li')[i];
             if (li.dataset.hal !== hal) {
                 li.dataset.hal = hal;
@@ -238,7 +245,8 @@
                 li.setAttribute('aria-label', li.querySelector('strong').textContent + ', ' + HALYAZI[hal]);
             }
             const s = li.querySelector('span');
-            if (s.textContent !== yazi) s.textContent = yazi;
+            const yeni = html || kac(yazi);
+            if (s._html !== yeni) { s._html = yeni; s.innerHTML = yeni; }
             if (i === 2) {
                 const c = li.querySelector('.ko-cubuk');
                 c.setAttribute('aria-valuenow', Math.round(oran * 100));
@@ -278,16 +286,81 @@
         adimCiz(kok.querySelector('[data-yer="adim"]'));
         yerCiz('gecmis', '<div><h5>Son Sonuçlar</h5>' + (D.gecmis.length ? '<ul class="ko-gecmis">' + D.gecmis.slice(0, 5).map((g) => {
                 const s = SONUC[g.durum] || ['', g.durum];
-                return '<li><time>' + kac(gunSaat(g.z)) + '</time><b data-t="' + s[0] + '">' + kac(s[1]) + '</b><span>' + kac([ozet(g.ozet), g.sebep].filter(Boolean).join('. ')) + '</span></li>';
+                return '<li><time>' + kac(gunSaat(g.z)) + '</time><b data-t="' + s[0] + '">' + kac(s[1]) + '</b><span>' + (g.ozet && sayilar(g) ? say(g.ozet.sayi) + ' ürün: ' + sayilar(g) + (g.sebep ? '. ' + kac(g.sebep) : '') : kac([ozet(g.ozet), g.sebep].filter(Boolean).join('. '))) + '</span></li>';
             }).join('') + '</ul>' : '<p class="ko-not">Henüz çekilmedi.</p>') + '</div>');
         if (odak) { const o = kok.querySelector('[data-ko="' + odak + '"]'); if (o && !o.disabled) o.focus({ preventScroll: true }); }
     }
+
+    // ------------------------------------------------------------------
+    // Yeni, değişen ve düşen ürünler penceresi
+    // ------------------------------------------------------------------
+    const pen = document.getElementById('katalogFark');
+    const penGovde = pen.querySelector('.ko-fark-liste');
+    const TUR = [['yeni', 'Yeni'], ['degisen', 'Değişen'], ['dusen', 'Düşen']];
+    const EN_COK_SATIR = 100;
+    const farkBellek = new Map();
+    let F = { id: '', tur: 'yeni', v: null, hata: '', kadar: EN_COK_SATIR };
+
+    async function farkAl(id) {
+        if (farkBellek.has(id)) return farkBellek.get(id);
+        // Siteye giren listenin farkı sitede; bekletilen ya da yüklenenin farkı sunucuda
+        let r = await fetch('veri/katalog-degisim/' + id + '.json').catch(() => null);
+        if (!r || !r.ok) r = await window.jetbarkodAuth.apiFetch(YOL + 'fark/' + id).catch(() => null);
+        if (!r) throw new Error('Bağlantı kurulamadı.');
+        if (!r.ok) throw new Error('Bu listenin ayrıntısı yok. Liste siteye girince burada görünür.');
+        const v = await r.json();
+        farkBellek.set(id, v);
+        return v;
+    }
+    async function farkAc(id, tur) {
+        F = { id, tur, v: null, hata: '', kadar: EN_COK_SATIR };
+        farkCiz();
+        pen.classList.remove('hidden');
+        let v = null, h = '';
+        try { v = await farkAl(id); } catch (e) { h = e.message; }
+        if (F.id !== id) return;
+        F.v = v;
+        F.hata = h;
+        farkCiz();
+    }
+    const foto = (u, sinif) => '<span class="ko-foto' + (sinif || '') + '">' + (/^https:\/\//.test(u) ? '<img src="' + kac(u) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>';
+    function farkSatir(u) {
+        const s = [];
+        if (u.eskiAd !== undefined) s.push('<p><b>Eski Ad</b> ' + kac(u.eskiAd || 'yok') + '</p>');
+        if (u.eklenen && u.eklenen.length) s.push('<p><b>Eklenen Barkod</b> ' + kac(u.eklenen.join(', ')) + '</p>');
+        if (u.silinen && u.silinen.length) s.push('<p><b>Silinen Barkod</b> ' + kac(u.silinen.join(', ')) + '</p>');
+        if (u.eskiGorsel !== undefined) s.push('<p class="ko-foto-satir"><b>Eski Fotoğraf</b> ' + (u.eskiGorsel ? foto(u.eskiGorsel, ' ko-foto--eski') : 'yok') + '</p>');
+        return '<li>' + foto(u.gorsel) + '<div><strong>' + kac(u.ad) + '</strong><span class="ko-kod">' + (u.kod.length ? u.kod.map((k) => '<i>' + kac(k) + '</i>').join('') : 'Barkod yok') + '</span>' + s.join('') + '</div></li>';
+    }
+    function farkCiz() {
+        pen.querySelectorAll('[data-fark]').forEach((b) => {
+            const t = b.getAttribute('data-fark');
+            b.classList.toggle('secili', t === F.tur);
+            b.setAttribute('aria-pressed', t === F.tur);
+            b.querySelector('b').textContent = F.v ? say(F.v[t].length) : '';
+        });
+        if (F.hata) { penGovde.innerHTML = '<p class="ko-fark-bos">' + kac(F.hata) + '</p>'; return; }
+        if (!F.v) { penGovde.innerHTML = '<ul class="ko-fark-iskelet" aria-label="Yükleniyor">' + '<li></li>'.repeat(6) + '</ul>'; return; }
+        const l = F.v[F.tur];
+        penGovde.innerHTML = l.length
+            ? '<ul>' + l.slice(0, F.kadar).map(farkSatir).join('') + '</ul>' + (l.length > F.kadar ? '<button type="button" class="adm-btn adm-btn-ghost" data-fark-devam>Devamını Göster (' + say(l.length - F.kadar) + ')</button>' : '')
+            : '<p class="ko-fark-bos">' + { yeni: 'Yeni ürün yok.', degisen: 'Değişen ürün yok.', dusen: 'Listeden düşen ürün yok.' }[F.tur] + '</p>';
+    }
+    pen.querySelector('.ko-fark-sekme').innerHTML = TUR.map(([t, ad]) => '<button type="button" class="adm-cip" data-fark="' + t + '">' + ad + ' <b></b></button>').join('');
+    pen.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-fark]');
+        if (b) { F.tur = b.getAttribute('data-fark'); F.kadar = EN_COK_SATIR; farkCiz(); penGovde.parentNode.scrollTop = 0; return; }
+        if (e.target.closest('[data-fark-devam]')) { F.kadar += EN_COK_SATIR; farkCiz(); }
+    });
+    // Açılmayan fotoğraf kırık simge göstermesin
+    pen.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
 
     kok.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-ko]');
         if (!b || b.disabled) return;
         const k = b.getAttribute('data-ko');
         if (k === 'yenile') { hata = ''; ciz(); yukle(); return; }
+        if (k.startsWith('fark:')) { farkAc(k.split(':')[1], k.split(':')[2]); return; }
         if (k === 'cek' || k === 'yayinla' || k === 'vazgec') { eylem(k); return; }
         if (k.startsWith('gun')) {
             const g = Number(k.slice(3));

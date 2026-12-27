@@ -222,7 +222,7 @@ panel boyu hiçbir genişlikte oynamaz. Bu kuralı bozma.
 admin sayfasında seçilen gün, saat (varsayılan Pzt, Çar, Cum 23:30) ve hesapla raf etiketleri çekilir, `products.json` ve `temp_products.js` kendiliğinden yenilenir. Mac gerekmez; çeken hesabın bilgisayarında depo paneli açık olmalı.
 Asistan açık panel sekmesinden sayfa sayfa okur (0,7 sn ara, sekme açmaz), sunucuya bırakır; sunucu denetler (`denetle.js`), GitHub işi 15 dakikada bir bakıp ikinci kez denetler (`araclar/katalog-yayinla.js`) ve yayınlar. Sunucuda GitHub anahtarı yoktur.
 Panelin toplamından bir ürün eksikse sayılmaz; çok ürün düşmüş, barkodu boşalmış ya da değişmişse bekletilir, site eski listeyle kalır, admin "Yine de Yayınla" diyebilir. Raf kodu hiç alınmaz (`shelf` "-").
-Admin kartı beş adımı ve okunan sayfayı canlı gösterir (Asistan her sayfayı ayrı bırakır). Kaçan gün, bilgisayar açılınca tamamlanır. Haber Telegram'a ancak liste gerçekten sitedeyken gider. Depoya artık robot da commit atıyor: **işe başlamadan `git pull --rebase`**.
+Admin kartı beş adımı ve okunan sayfayı canlı gösterir (Asistan her sayfayı ayrı bırakır). Kartta "17 yeni, 37 değişen" tıklanır, pencerede ürünler, barkodları ve neyin değiştiği (`veri/katalog-degisim/<kimlik>.json`, son 20 liste; yayın betiği yazar). Kaçan gün, bilgisayar açılınca tamamlanır. Haber Telegram'a ancak liste gerçekten sitedeyken gider. Depoya artık robot da commit atıyor: **işe başlamadan `git pull --rebase`**.
 
 **Chrome eklentileri** (kök dizin, hepsi MV3): `getir-warehouse-html-copy-extension` (Toplu Kopyalama),
 `getir-stock-barcodes-extension` (Stok Barkodları), `getir-stock-sync-extension` (Sayım Hazırlığı, en büyüğü,
@@ -293,6 +293,7 @@ Arayüze dokunan her işte üçü sırayla kullanılır:
   GEREKİRSE" bloğu yayınlanır.
 - VPS'te apt upgrade + reboot bekliyor.
 - İtiraz raporu taze okuma ve kalan hak (`vps-api/gece-raporu`, `vps-api/itiraz/hak.js`, Asistan 1.0.14) VPS'e gönderilecek; SQL yok (`asistan_ayar.itirazHak`).
+- `vps-api/katalog-oto/` `fark` ucu (bekletilen listenin ayrıntısı siteye girmeden görünsün) VPS'e gönderilecek; SQL yok, acelesi yok. Gönderilene kadar yalnız siteye giren listelerin ayrıntısı açılır.
 - `vps-api/duyuru/` (Duyurular, Asistan 1.0.2) VPS'e gönderilecek; SQL yok (`asistan_ayar` kullanıyor). Önce VPS, sonra Asistan güncellemesi.
 - Asistan 1.0.0 geçişi: sahadaki 0.63 kendini yenileyemez. Klasör `/asistan/`'dan seçilip
   güncellendikten sonra chrome://extensions'ta bir kez yeniden yüklenmeli; sonrası kendiliğinden.

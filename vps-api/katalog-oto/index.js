@@ -17,7 +17,7 @@
  * Sunucuda GitHub anahtarı YOK: sunucu yalnız listeyi sunar, yayını GitHub
  * kendisi yapar. Getir'e sunucudan istek gitmez.
  *
- * Kayıt: veri/katalog-oto/ (durum.json, liste-<id>.json). SQL gerekmez.
+ * Kayıt: veri/katalog-oto/ (durum.json, liste-<id>.json, fark-<id>.json). SQL gerekmez.
  * Liste zaten sitede herkese açık products.json'la aynı alanları taşır;
  * raf bilgisi alınmaz.
  * ============================================================================
@@ -27,7 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { donustur, karsilastir, sakincalar } = require('./denetle');
+const { donustur, karsilastir, farklar, sakincalar } = require('./denetle');
 const telegram = require('../sayim-raporu/telegram');
 
 const KLASOR = process.env.KATALOG_OTO_KLASOR || path.join(__dirname, '..', 'veri', 'katalog-oto');
@@ -117,6 +117,8 @@ function kur(app, { pool, verifyToken, bearerOf, saatAl = Date.now, telegramYoll
     }
     function listeTemizle() {
         const kalan = new Set([D.son && D.son.id, D.bekleyen && D.bekleyen.id].filter(Boolean).map((id) => 'liste-' + id + '.json'));
+        const anilan = new Set(D.gecmis.map((g) => 'fark-' + g.id + '.json'));
+        fs.readdirSync(KLASOR).filter((f) => /^fark-[0-9a-z]{16}\.json$/.test(f) && !anilan.has(f)).forEach((f) => fs.unlinkSync(dosya(f)));
         fs.readdirSync(KLASOR).filter((f) => /^liste-[0-9a-z]{16}\.json$/.test(f) && !kalan.has(f)).forEach((f) => fs.unlinkSync(dosya(f)));
     }
     function gecmiseYaz(k) {
@@ -271,12 +273,16 @@ function kur(app, { pool, verifyToken, bearerOf, saatAl = Date.now, telegramYoll
             const urunler = [];
             let gecersiz = 0;
             m.forEach((s) => { const u = donustur(s); if (u) urunler.push(u); else gecersiz++; });
-            const o = karsilastir(await sitedekiListe(), urunler);
+            const sitede = await sitedekiListe();
+            const o = karsilastir(sitede, urunler);
             const s = sakincalar(o, gecersiz);
             const metin = JSON.stringify({ products: urunler });
             const kayit = { id: is.id, z: saatAl(), tur: is.tur, sayi: urunler.length, ozet: o, sha: crypto.createHash('sha256').update(metin).digest('hex') };
             const ayni = !o.yeni && !o.degisen && !o.dusen;
-            if (!ayni) yaz('liste-' + is.id + '.json', metin);
+            if (!ayni) {
+                yaz('liste-' + is.id + '.json', metin);
+                if (o.eski) yaz('fark-' + is.id + '.json', JSON.stringify(farklar(sitede, urunler)));
+            }
             if (D.is && D.is.id === is.id) D.is = null;
             if (is.tur === 'elle') D.istek = null; else D.slot.tamam = true;
             if (ayni) {
@@ -390,6 +396,11 @@ function kur(app, { pool, verifyToken, bearerOf, saatAl = Date.now, telegramYoll
         };
     };
     app.get('/api/katalog-oto/ayar', admin, (req, res) => res.json(gorunum()));
+    app.get('/api/katalog-oto/fark/:id', admin, (req, res) => {
+        const id = String(req.params.id);
+        if (!IS_KIMLIK.test(id)) return res.status(404).json({ ok: false, error: 'yok' });
+        res.type('application/json').sendFile(dosya('fark-' + id + '.json'), (e) => { if (e && !res.headersSent) res.status(404).json({ ok: false, error: 'yok' }); });
+    });
     app.post('/api/katalog-oto/ayar', admin, (req, res) => {
         const a = ayarDuzelt(req.body, D.adaylar);
         if (!a) return res.status(400).json({ ok: false, error: 'gecersiz' });
