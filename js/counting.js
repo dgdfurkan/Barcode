@@ -6562,31 +6562,32 @@ class CountingSystem {
         void this.fetchFinanceGuideSkt({ sessiz: true });
     }
 
-    /** Kartın Son Kullanma bölümü: her parti tarih, büyük adet ve kalan gün */
-    _renderFinancePasteGuideSktHtml(productId, depo = null) {
+    /**
+     * Kartta sayıların hemen altı: her parti bir satır (adet, tarih, kalan gün).
+     * Paneldeki SKT toplamı sistem stoğuna eşit olmalı; değilse altta yazılır.
+     * Stok, tarihlerden sonra yenilendiyse karşılaştırılmaz: aradaki satış
+     * tarihlere henüz yansımadı (yukarıda "SKT ... alındı" yazıyor).
+     */
+    _renderFinancePasteGuideSktHtml(productId, sistem = null) {
         // SKT alınırken her kartta yer tutucu: kart boyu sonradan zıplamasın
-        const baslik = (sag = '') => `<div class="rh-skt__bas"><span>Son Kullanma</span>${sag}</div>`;
         if (this._financeSktYukleniyor) {
-            return `<div class="rh-skt" aria-hidden="true">${baslik()}<ul class="rh-lotlar"><li class="rh-lot rh-lot--iskelet"></li><li class="rh-lot rh-lot--iskelet"></li></ul></div>`;
+            return '<ul class="rh-skt" aria-hidden="true"><li class="rh-lot rh-lot--iskelet"></li><li class="rh-lot rh-lot--iskelet"></li></ul>';
         }
         if (!this._rehberSktGecerli()) return '';
         const entries = this._getFinancePasteGuideSktEntries(productId);
-        if (!entries.length) return `<div class="rh-skt">${baslik()}<p class="rh-skt__yok">Panelde SKT kaydı yok</p></div>`;
+        if (!entries.length) return '<p class="rh-skt rh-skt__not">Panelde son kullanma tarihi yok</p>';
         const lotlar = entries.map((e) => {
-            const kova = this._sktKova(e);
             const gun = this._sktKalanGun(e);
-            const gunMetni = gun === null ? '' : gun < 0 ? 'Geçti' : gun === 0 ? 'Bugün' : gun === 1 ? 'Yarın' : `${gun} gün<span> kaldı</span>`;
-            const ipucu = `SKT ${e.date}${e.removeDate ? ' · satıştan kalkış ' + e.removeDate : ''}`;
-            return `<li class="rh-lot rh-lot--${kova}" title="${this.escapeHtml(ipucu)}">
-                <b>${this.escapeHtml(e.date)}</b><span class="rh-lot__gun"><i>${gunMetni}</i></span><span class="rh-lot__adet"><b>${this._sayiMetni(e.qty)}</b> adet</span></li>`;
+            const gunMetni = gun === null ? '' : gun < 0 ? 'Geçti' : gun === 0 ? 'Bugün' : gun === 1 ? 'Yarın' : `${gun} gün kaldı`;
+            const ipucu = `Son kullanma ${e.date}${e.removeDate ? ' · satıştan kalkış ' + e.removeDate : ''}`;
+            return `<li class="rh-lot rh-lot--${this._sktKova(e)}" title="${this.escapeHtml(ipucu)}"><span class="rh-lot__adet"><b>${this._sayiMetni(e.qty)}</b> adet</span><b class="rh-lot__tarih">${this.escapeHtml(e.date)}</b><span class="rh-lot__gun">${gunMetni}</span></li>`;
         }).join('');
         const toplam = entries.reduce((t, e) => t + (Number(e.qty) || 0), 0);
-        const tutmuyor = depo !== null && depo !== undefined && !Number.isNaN(Number(depo)) && Math.abs(Number(depo) - toplam) > 0.0005;
-        return `<div class="rh-skt">
-            ${baslik(tutmuyor ? `<span class="rh-skt__not" title="SKT kayıtlarının toplamı sayılan adetle aynı değil">Toplam ${this._sayiMetni(toplam)}, sayılan ${this._sayiMetni(depo)}</span>`
-                : `<span>Toplam ${this._sayiMetni(toplam)} adet</span>`)}
-            <ul class="rh-lotlar">${lotlar}</ul>
-        </div>`;
+        const tablo = this.selectedFinancialTable;
+        const veri = tablo === this.currentTableName ? this.countingData : this.cachedFullData?._tables?.[tablo];
+        const stokSonra = Date.parse(veri?.[productId]?.systemStockAt || '') > (this._financeSktZaman || 0);
+        const tutmuyor = !stokSonra && sistem !== null && sistem !== undefined && !Number.isNaN(Number(sistem)) && Math.abs(Number(sistem) - toplam) > 0.0005;
+        return `<ul class="rh-skt">${lotlar}${tutmuyor ? `<li class="rh-skt__not">Tarihlerin toplamı ${this._sayiMetni(toplam)}, sistem ${this._sayiMetni(sistem)}</li>` : ''}</ul>`;
     }
 
     /** Asistan ile warehouse panelinden SKT: yalnız rehberdeki (eksik / fazla) ürünler */
@@ -6922,37 +6923,31 @@ class CountingSystem {
         const d = this._getFinancePasteGuideItemDisplay(p);
         const fark = d.stockDiff;
         const tur = fark === null || fark === 0 ? 'esit' : fark < 0 ? 'eksik' : 'fazla';
-        const farkMetni = fark === null ? '—' : fark === 0 ? '0' : `${fark > 0 ? '+' : '−'}${this._sayiMetni(Math.abs(fark))}`;
         const barcodeList = Array.isArray(p.barcodes) && p.barcodes.length ? p.barcodes : p.barcode ? [p.barcode] : [];
-        const barkodlar = barcodeList
-            .map((b) => String(b && typeof b === 'object' ? (b.code ?? '') : (b ?? '')).trim())
-            .filter(Boolean);
-        const ilkBarkod = barkodlar[0] || '';
-        const barcodesHtml = barkodlar.length
+        const barkodVar = barcodeList.some((b) => String(b && typeof b === 'object' ? (b.code ?? '') : (b ?? '')).trim());
+        const barcodesHtml = barkodVar
             ? `<div class="finance-barcodes-block rh-barkod ${this._financeBarcodesVisible ? '' : 'hidden'}" aria-hidden="${this._financeBarcodesVisible ? 'false' : 'true'}">${this.renderFinanceScannableBarcodesHtml(barcodeList, { maxVisible: 1, width: 150, height: 36, ekGizle: true })}</div>`
             : '';
         const secili = this._financePasteGuideSelectedIndex === idx;
+        // Yukarıdan aşağı tek bakış: ad, depo / sistem / fark, hemen altında tarihler. Barkod fotoğrafa dokununca.
         return `
             <article class="rh-kart${secili ? ' is-secili' : ''}" data-guide-index="${idx}" tabindex="0" aria-pressed="${secili}">
-                <div class="rh-urun">
-                    <button type="button" class="rh-foto" data-rh-gorsel="${idx}" aria-label="Görseli büyüt">
-                        <img src="${img}" alt="" loading="lazy" onerror="this.src='../assets/logo.png'">
-                        <span class="rh-sira">${idx + 1}</span>
-                    </button>
-                    <div class="rh-kimlik">
-                        <button type="button" class="rh-isim rh-kopya" data-rh-kopya="${this.escapeHtml(p.productName || p.name || '')}" title="Adı kopyala">${name}</button>
-                        ${ilkBarkod ? `<button type="button" class="rh-barkod-yazi rh-kopya" data-rh-kopya="${this.escapeHtml(ilkBarkod)}" title="Barkodu kopyala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6v12M8 6v12M11 6v12M15 6v12M18 6v12M20 6v12"/></svg>${this.escapeHtml(ilkBarkod)}</button>` : ''}
-                        ${barcodesHtml}
-                    </div>
+                <button type="button" class="rh-foto" data-rh-gorsel="${idx}" aria-label="Görseli ve barkodu göster">
+                    <img src="${img}" alt="" loading="lazy" onerror="this.src='../assets/logo.png'">
+                    <span class="rh-sira">${idx + 1}</span>
+                </button>
+                <div class="rh-ust">
+                    <button type="button" class="rh-isim rh-kopya" data-rh-kopya="${this.escapeHtml(p.productName || p.name || '')}" title="Adı kopyala">${name}</button>
+                    ${barcodesHtml}
                 </div>
                 <div class="rh-sayilar">
-                    <div class="rh-sayi"><span>Depo</span><b>${this._formatPasteGuideStock(d.warehouseStock)}</b></div>
-                    <div class="rh-sayi"><span>Sistem</span><b>${this._formatPasteGuideStock(d.systemStock)}</b></div>
-                    <div class="rh-sayi rh-sayi--${tur}"><span>${tur === 'eksik' ? 'Eksik' : tur === 'fazla' ? 'Fazla' : 'Fark Yok'}</span><b>${farkMetni}</b></div>
+                    <span class="rh-sayi">Depo <b>${this._formatPasteGuideStock(d.warehouseStock)}</b></span>
+                    <span class="rh-sayi">Sistem <b>${this._formatPasteGuideStock(d.systemStock)}</b></span>
+                    <span class="rh-fark rh-fark--${tur}">${fark === null ? 'Sayılmadı' : fark === 0 ? 'Fark Yok' : `<b>${this._sayiMetni(Math.abs(fark))}</b> ${fark < 0 ? 'Eksik' : 'Fazla'}`}</span>
                     ${p?.productId && this.selectedFinancialTable !== 'all' ? `<button type="button" class="rh-yenile" data-rh-yenile="${this.escapeHtml(p.productId)}" aria-label="${name}: stok yenile" title="Satış olduysa sayıyı düzeltir">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.2L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4.2L20 15M20 20v-5h-5"/></svg><span>Stok Yenile</span></button>` : ''}
                 </div>
-                ${this._renderFinancePasteGuideSktHtml(p?.productId, d.warehouseStock)}
+                ${this._renderFinancePasteGuideSktHtml(p?.productId, d.systemStock)}
             </article>`;
     }
 
@@ -7098,7 +7093,9 @@ class CountingSystem {
                     e.stopPropagation();
                     const p = this._rehberUrunleri()[parseInt(foto.getAttribute('data-rh-gorsel'), 10)];
                     const src = String(p?.imageUrl || '').split('?')[0];
-                    if (src) this.openProductImageLightbox(src, p?.productName || '');
+                    const ilk = (Array.isArray(p?.barcodes) && p.barcodes.length ? p.barcodes : [p?.barcode])[0];
+                    const barkod = String(ilk && typeof ilk === 'object' ? (ilk.code ?? '') : (ilk ?? '')).trim();
+                    this.openProductImageLightbox(src || '../assets/logo.png', p?.productName || '', barkod);
                     return;
                 }
                 const row = e.target.closest('[data-guide-index]');
@@ -11341,12 +11338,37 @@ class CountingSystem {
         });
     }
 
-    openProductImageLightbox(imageSrc, alt = '') {
+    openProductImageLightbox(imageSrc, alt = '', barkod = '') {
         const lightbox = document.getElementById('productImageLightbox');
         const lightboxImage = document.getElementById('lightboxProductImage');
         if (!lightbox || !lightboxImage || !imageSrc) return;
         lightboxImage.src = imageSrc;
         lightboxImage.alt = alt || '';
+        // Finans listesi: barkod görselin altında, dokununca kopyalanır
+        let kutu = document.getElementById('lightboxBarkod');
+        if (!kutu && barkod) {
+            kutu = document.createElement('button');
+            kutu.type = 'button';
+            kutu.id = 'lightboxBarkod';
+            kutu.title = 'Barkodu kopyala';
+            kutu.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const bitti = () => {
+                    kutu.classList.add('is-kopyalandi');
+                    clearTimeout(kutu.__z);
+                    kutu.__z = setTimeout(() => kutu.classList.remove('is-kopyalandi'), 1200);
+                };
+                if (navigator.clipboard?.writeText) navigator.clipboard.writeText(kutu.dataset.barkod || '').then(bitti, bitti);
+                else bitti();
+            });
+            lightbox.appendChild(kutu);
+        }
+        if (kutu) {
+            kutu.hidden = !barkod;
+            kutu.classList.remove('is-kopyalandi');
+            kutu.dataset.barkod = barkod || '';
+            kutu.innerHTML = barkod ? `<span>${this.escapeHtml(alt || '')}</span><b>${this.escapeHtml(barkod)}</b>` : '';
+        }
         lightbox.classList.remove('hidden');
         document.body.classList.add('lightbox-open');
         requestAnimationFrame(() => lightbox.classList.add('show'));
