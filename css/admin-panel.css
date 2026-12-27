@@ -2357,14 +2357,6 @@ button.ko-foto:hover img { opacity: 0.8; }
 .ko-foto img { width: 100%; height: 100%; object-fit: contain; }
 .ko-foto-satir { display: flex; align-items: center; }
 .ko-foto--eski { width: 44px; height: 44px; }
-
-/* Büyük fotoğraf: solda yeni, sağda eski; kutu kare, fotoğraf inerken yer oynamaz */
-.ko-kiyas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.ko-kiyas--tek { grid-template-columns: minmax(0, 480px); justify-content: center; }
-.ko-kiyas figure { margin: 0; }
-.ko-kiyas figcaption { margin-bottom: 8px; font-size: var(--adm-yazi-13); font-weight: 600; color: var(--adm-fg-mid); }
-.ko-kiyas figure > div { display: grid; place-items: center; aspect-ratio: 1; max-height: 60vh; width: 100%; border: 1px solid var(--adm-border); border-radius: var(--adm-radius); background: #fff; overflow: hidden; font-size: var(--adm-yazi-13); color: var(--adm-muted-fg); }
-.ko-kiyas img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .ko-fark-liste .ko-fark-bos { display: grid; place-items: center; height: 480px; margin: 0; text-align: center; font-size: var(--adm-yazi-13); color: var(--adm-muted-fg); }
 .ko-fark-liste .ko-fark-iskelet li { display: block; height: 48px; margin: 12px 0; padding: 0; border: 0; border-radius: var(--adm-radius); background: var(--adm-muted); }
 .ko-fark-liste > .adm-btn { width: 100%; margin: 12px 0; }

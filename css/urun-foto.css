@@ -409,3 +409,31 @@
 @media (prefers-reduced-motion: reduce) {
     .uf-ok, .uf-kucuk { transition: none; }
 }
+
+/* ---- Karşılaştırma: iki fotoğraf yan yana ----
+   Tek fotoğrafta yarı kutusu yok sayılır (contents), yerleşim aynı kalır. */
+.uf-yari { display: contents; }
+.uf-yari[hidden], .uf-yari__ad, .uf-yari__yok { display: none; }
+.uf-perde--kiyas .uf-kart { width: min(960px, 100%); }
+.uf-sahne.is-kiyas .uf-yari { display: block; position: absolute; top: 0; bottom: 0; left: 0; width: 50%; overflow: hidden; }
+.uf-sahne.is-kiyas .uf-yari--iki { left: 50%; }
+.uf-sahne.is-kiyas .uf-yari--iki::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; width: 1px; background: var(--uf-cizgi); }
+.uf-sahne.is-kiyas .uf-resim { inset: 48px 16px 16px; height: calc(100% - 64px); }
+.uf-sahne.is-kiyas .uf-yari__ad {
+    display: block;
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    z-index: 2;
+    transform: translateX(-50%);
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(17, 24, 39, 0.72);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+}
+.uf-sahne.is-kiyas .uf-yari.is-hatali .uf-yari__yok { display: grid; position: absolute; inset: 0; place-items: center; font-size: 13px; color: var(--uf-sonuk); }
+.uf-sahne.is-kiyas > .uf-durum[data-uf="hata"] { right: 50%; }

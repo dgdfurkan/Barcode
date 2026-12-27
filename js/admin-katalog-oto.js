@@ -352,27 +352,14 @@
         b._zaman = setTimeout(() => b.classList.remove('kopyalandi'), 1500);
     }
 
-    // Fotoğraf penceresi: eskisi varsa solda yeni, sağda eski
-    const fotoPen = document.getElementById('katalogFoto');
-    let fotoDugme = null;
+    /** Sitenin her yerindeki fotoğraf penceresi (js/urun-foto.js); eskisi varsa solda yeni, sağda eski */
     function fotoAc(b) {
         const u = F.v[F.tur][Number(b.getAttribute('data-foto'))];
-        const kutu = (ad, g) => '<figure><figcaption>' + ad + '</figcaption><div>' + (adresMi(g) ? '<img src="' + kac(g) + '" alt="' + kac(u.ad) + ', ' + ad.toLocaleLowerCase('tr-TR') + '">' : 'Fotoğraf yok') + '</div></figure>';
-        const ikili = u.eskiGorsel !== undefined;
-        document.getElementById('katalogFotoBaslik').textContent = u.ad;
-        const y = fotoPen.querySelector('.ko-kiyas');
-        y.classList.toggle('ko-kiyas--tek', !ikili);
-        y.innerHTML = ikili ? kutu('Yeni Fotoğraf', u.gorsel) + kutu('Eski Fotoğraf', u.eskiGorsel) : kutu('Fotoğraf', u.gorsel);
-        fotoDugme = b;
-        fotoPen.classList.remove('hidden');
+        window.JBUrunFoto.ac(u.gorsel, u.ad, {
+            barkodlar: u.kod,
+            kiyas: u.eskiGorsel ? { url: u.eskiGorsel, adlar: ['Yeni Fotoğraf', 'Eski Fotoğraf'] } : null
+        });
     }
-    fotoPen.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.parentNode.textContent = 'Fotoğraf açılmadı'; }, true);
-    // Kapanınca odak basılan fotoğrafa döner (altta liste penceresi açık kalıyor)
-    new MutationObserver(() => {
-        if (!fotoPen.classList.contains('hidden') || !fotoDugme) return;
-        if (document.contains(fotoDugme)) fotoDugme.focus({ preventScroll: true });
-        fotoDugme = null;
-    }).observe(fotoPen, { attributes: true, attributeFilter: ['class'] });
 
     function farkSatir(u, i) {
         const s = [];

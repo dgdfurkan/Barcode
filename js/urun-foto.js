@@ -9,6 +9,8 @@
  *  - Galeri (birden çok fotoğraf): sağ/sol ok, klavye okları, yana kaydırma,
  *    alttaki küçük resimler. Yakınken kaydırma fotoğrafı gezer, geçiş yapmaz.
  *  - Açıkken arka sayfa kaymaz.
+ *  - Karşılaştırma (secenek.kiyas): iki fotoğraf yan yana, yakınlaştırma ve
+ *    gezme ikisinde birlikte; hangi yarıya basılırsa oraya yakınlaşır.
  *
  * Sayfalar eski adlarla çağırıyor: showImageModal(url, ad), closeImageModal().
  */
@@ -88,7 +90,8 @@
                     '</div>' +
                 '</div>' +
                 '<div class="uf-sahne">' +
-                    '<img class="uf-resim" alt="" decoding="async" draggable="false">' +
+                    '<div class="uf-yari"><img class="uf-resim" alt="" decoding="async" draggable="false"><span class="uf-yari__ad"></span></div>' +
+                    '<div class="uf-yari uf-yari--iki" hidden><img class="uf-resim" alt="" decoding="async" draggable="false"><span class="uf-yari__ad"></span><span class="uf-yari__yok">Görsel yüklenemedi</span></div>' +
                     '<div class="uf-kose" hidden></div>' +
                     '<div class="uf-durum" data-uf="yukleniyor"><span class="uf-cark" aria-hidden="true"></span></div>' +
                     '<button type="button" class="uf-ok uf-ok--sol" data-uf="onceki" aria-label="Önceki fotoğraf" hidden>' + ikon('<path d="M15 6l-6 6 6 6"/>') + '</button>' +
@@ -114,6 +117,10 @@
             baslik: perde.querySelector('.uf-baslik'),
             sahne: perde.querySelector('.uf-sahne'),
             resim: perde.querySelector('.uf-resim'),
+            yari2: perde.querySelector('.uf-yari--iki'),
+            resim2: perde.querySelector('.uf-yari--iki .uf-resim'),
+            yariAdlari: perde.querySelectorAll('.uf-yari__ad'),
+            kiyas: null,          // karşılaştırma açıksa { url, adlar }
             yukleniyor: perde.querySelector('[data-uf="yukleniyor"]'),
             hata: perde.querySelector('[data-uf="hata"]'),
             oran: perde.querySelector('.uf-oran'),
@@ -148,10 +155,6 @@
             kapaniyor: false
         };
 
-        d.ipucu.textContent = dokunmatikMi()
-            ? 'İki parmakla ya da çift dokunarak yakınlaştır'
-            : 'Tekerlek ya da çift tıkla yakınlaştır';
-
         baglan(d);
         return d;
     }
@@ -175,6 +178,7 @@
         sinirla(d);
         d.sahne.classList.toggle('is-yumusak', !!yumusak && !hareketAzMi());
         d.resim.style.transform = 'translate3d(' + d.x + 'px,' + d.y + 'px,0) scale(' + d.s + ')';
+        if (d.kiyas) d.resim2.style.transform = d.resim.style.transform;
         d.sahne.classList.toggle('is-yakin', d.s > 1.001);
         d.oran.textContent = '%' + Math.round(d.s * 100);
         d.uzak.disabled = d.s <= EN_AZ + 0.001;
@@ -182,9 +186,19 @@
         d.sigdir.disabled = d.s <= EN_AZ + 0.001;
     }
 
+    /* Karşılaştırmada iki resim aynı boyda ve aynı dönüşümde; noktanın
+       altındaki yarı hangisiyse hesap ona göre yapılır. */
+    function alttaki(d, istemciX) {
+        return d.kiyas && istemciX >= d.yari2.getBoundingClientRect().left ? d.resim2 : d.resim;
+    }
+
+    function hazirMi(d) {
+        return d.resim.classList.contains('is-yuklendi') || (!!d.kiyas && d.resim2.classList.contains('is-yuklendi'));
+    }
+
     /* Sahne içindeki (ekran) noktayı resim kutusu koordinatına çevir */
     function noktaya(d, istemciX, istemciY) {
-        var r = d.resim.getBoundingClientRect();
+        var r = alttaki(d, istemciX).getBoundingClientRect();
         // getBoundingClientRect dönüşümü içerir; kutunun dönüşümsüz başlangıcı:
         var solUst = { x: r.left - d.x, y: r.top - d.y };
         return { x: istemciX - solUst.x, y: istemciY - solUst.y };
@@ -246,7 +260,7 @@
         }, { passive: false });
 
         sahne.addEventListener('wheel', function (e) {
-            if (!d.resim.classList.contains('is-yuklendi')) return;
+            if (!hazirMi(d)) return;
             e.preventDefault();
             var p = noktaya(d, e.clientX, e.clientY);
             var carpan = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
@@ -256,14 +270,14 @@
         sahne.addEventListener('dblclick', function (e) {
             if (e.target.closest('.uf-ok, .uf-kose')) return;
             if (d.sonIsaretTuru === 'touch') return; // dokunmada kendi çift dokunmamız var
-            if (!d.resim.classList.contains('is-yuklendi')) return;
+            if (!hazirMi(d)) return;
             ciftVurus(d, e.clientX, e.clientY);
         });
 
         sahne.addEventListener('pointerdown', function (e) {
             d.sonIsaretTuru = e.pointerType;
             if (e.target.closest('.uf-ok, .uf-kose')) return; // ok ve köşe düğmeleri kendi tıklamasını alsın
-            if (!d.resim.classList.contains('is-yuklendi')) return;
+            if (!hazirMi(d)) return;
             try { sahne.setPointerCapture(e.pointerId); } catch (err) {}
             d.isaretler.set(e.pointerId, { x: e.clientX, y: e.clientY, ilkX: e.clientX, ilkY: e.clientY });
 
@@ -274,6 +288,7 @@
                     mesafe: Math.hypot(n[0].x - n[1].x, n[0].y - n[1].y) || 1,
                     s: d.s,
                     orta: noktaya(d, (n[0].x + n[1].x) / 2, (n[0].y + n[1].y) / 2),
+                    resim: alttaki(d, (n[0].x + n[1].x) / 2),
                     x: d.x, y: d.y
                 };
             } else if (d.isaretler.size === 1) {
@@ -291,7 +306,7 @@
                 var mesafe = Math.hypot(n[0].x - n[1].x, n[0].y - n[1].y) || 1;
                 var yeni = Math.min(EN_COK, Math.max(EN_AZ, d.sikistirma.s * mesafe / d.sikistirma.mesafe));
                 var ortaEkran = { x: (n[0].x + n[1].x) / 2, y: (n[0].y + n[1].y) / 2 };
-                var r = d.resim.getBoundingClientRect();
+                var r = d.sikistirma.resim.getBoundingClientRect();
                 var kokX = r.left - d.x, kokY = r.top - d.y;
                 // İlk orta nokta parmakların yeni ortasının altında kalsın
                 var o = yeni / d.sikistirma.s;
@@ -380,7 +395,15 @@
             d.yukleniyor.hidden = true;
             d.hata.hidden = false;
             d.resim.classList.remove('is-yuklendi');
-            [d.uzak, d.yakin, d.sigdir].forEach(function (b) { b.disabled = true; });
+            if (!hazirMi(d)) [d.uzak, d.yakin, d.sigdir].forEach(function (b) { b.disabled = true; });
+        });
+        d.resim2.addEventListener('load', function () {
+            if (!d.kiyas) return;
+            d.resim2.classList.add('is-yuklendi');
+            uygula(d, false);
+        });
+        d.resim2.addEventListener('error', function () {
+            if (d.kiyas) d.yari2.classList.add('is-hatali');
         });
     }
 
@@ -512,6 +535,27 @@
         barkodSayaci(d);
     }
 
+    /* Karşılaştırma yarısını aç ya da kapat. Kapalıyken pencere eskisiyle aynı. */
+    function kiyasYaz(d, k) {
+        d.kiyas = k && typeof k.url === 'string' ? { url: k.url } : null;
+        var adlar = d.kiyas && Array.isArray(k.adlar) ? k.adlar : [];
+        d.yari2.hidden = !d.kiyas;
+        d.yari2.classList.remove('is-hatali');
+        d.resim2.classList.remove('is-yuklendi');
+        d.resim2.style.transform = '';
+        d.sahne.classList.toggle('is-kiyas', !!d.kiyas);
+        d.perde.classList.toggle('uf-perde--kiyas', !!d.kiyas);
+        d.yariAdlari[0].textContent = adlar[0] || '';
+        d.yariAdlari[1].textContent = adlar[1] || '';
+        d.ipucu.textContent = d.kiyas
+            ? (dokunmatikMi() ? 'İkisi birlikte yakınlaşır' : 'Tekerlek ya da çift tık, ikisi birlikte yakınlaşır')
+            : (dokunmatikMi() ? 'İki parmakla ya da çift dokunarak yakınlaştır' : 'Tekerlek ya da çift tıkla yakınlaştır');
+        if (!d.kiyas) { d.resim2.removeAttribute('src'); return; }
+        d.resim2.alt = adlar[1] || '';
+        if (d.kiyas.url) d.resim2.src = d.kiyas.url;
+        else { d.resim2.removeAttribute('src'); d.yari2.classList.add('is-hatali'); }
+    }
+
     function resimYukle(d, url) {
         d.resim.classList.remove('is-yuklendi');
         d.yukleniyor.hidden = false;
@@ -588,6 +632,7 @@
      *   kose       Fotoğrafın sol üst köşesine konan HTML (Siparişler: stok düğmesi).
      *              Her açılışta yeniden yazılır, kapanınca silinir.
      *   sira       Galeride açılacak fotoğraf (0'dan).
+     *   kiyas      Yan yana karşılaştırma: { url: sağdaki, adlar: ['Yeni', 'Eski'] }.
      */
     function ac(url, ad, secenek) {
         secenek = secenek || {};
@@ -614,6 +659,7 @@
         d.kose.innerHTML = typeof secenek.kose === 'string' ? secenek.kose : '';
         d.kose.hidden = !d.kose.innerHTML;
         galeriYaz(d, secenek.galeri, secenek.sira);
+        kiyasYaz(d, secenek.kiyas);
         resimYukle(d, url || d.galeri[d.galeriSira] || '');
 
         if (yeni) {

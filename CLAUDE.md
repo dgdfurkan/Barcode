@@ -245,6 +245,9 @@ jetbarkod.com.tr'de 3 eklenti aynı anda çalışıyor.
 `:root`'ta. Hareket token'ları `css/motion.css` içinde (`--motion-micro/fast/normal/panel`,
 `--motion-ease-out/standard`). Yeni değer uydurulmaz, buradan seçilir.
 
+**Ürün fotoğrafı büyütme** her yerde aynı pencere: `js/urun-foto.js` + `css/urun-foto.css` (`JBUrunFoto.ac(adres, ad, secenek)`; barkod, galeri, `kiyas` ile yan yana karşılaştırma,
+yakınlaştırma ikisinde birlikte). Hiçbir sayfaya ayrı fotoğraf penceresi yazılmaz.
+
 ## 5. Arayüz işlerinde skill sırası
 
 Arayüze dokunan her işte üçü sırayla kullanılır:
