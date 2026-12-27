@@ -2339,13 +2339,32 @@ body.adm-shell ::selection { background: var(--adm-accent-100); color: var(--adm
 .ko-fark-liste li:last-child { border-bottom: 0; }
 .ko-fark-liste strong { display: block; font-weight: 600; line-height: 20px; color: var(--adm-fg); overflow-wrap: anywhere; }
 .ko-fark-liste p { margin: 4px 0 0; line-height: 20px; color: var(--adm-fg-mid); overflow-wrap: anywhere; }
-.ko-fark-liste p b { font-weight: 600; font-size: var(--adm-yazi-11); color: #b45309; margin-right: 4px; }
-.ko-kod { display: flex; flex-wrap: wrap; gap: 4px 12px; line-height: 20px; color: var(--adm-muted-fg); font-variant-numeric: tabular-nums; }
-.ko-kod i { font-style: normal; }
+.ko-fark-liste p b, .ko-kod-satir b { font-weight: 600; font-size: var(--adm-yazi-11); color: #b45309; margin-right: 4px; }
+.ko-kod-satir { display: grid; gap: 4px; margin-top: 8px; }
+.ko-kod { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; line-height: 20px; color: var(--adm-muted-fg); }
+.ko-kod button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px; border: 1px solid var(--adm-border); border-radius: var(--adm-radius-xs); background: var(--adm-card); color: var(--adm-fg-mid); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; transition: background var(--motion-micro) var(--motion-ease-standard), border-color var(--motion-micro) var(--motion-ease-standard), color var(--motion-micro) var(--motion-ease-standard); }
+.ko-kod button:hover { background: var(--adm-muted); border-color: var(--adm-border-strong); }
+.ko-kod svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
+.ko-kod svg + svg, .ko-kod .kopyalandi svg { display: none; }
+.ko-kod .kopyalandi svg + svg { display: block; opacity: 1; }
+.ko-kod button.kopyalandi { border-color: var(--adm-ok); background: var(--adm-ok-50); color: #067a54; }
+@media (pointer: coarse) { .ko-kod button { min-height: 44px; } }
+button.ko-foto { position: relative; padding: 0; border: 0; cursor: zoom-in; }
+button.ko-foto:disabled { cursor: default; }
+button.ko-foto:hover img { opacity: 0.8; }
+.ko-fark-liste button:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; }
 .ko-foto { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--adm-radius-sm); background: var(--adm-muted); overflow: hidden; }
 .ko-foto img { width: 100%; height: 100%; object-fit: contain; }
 .ko-foto-satir { display: flex; align-items: center; }
-.ko-foto--eski { width: 32px; height: 32px; }
+.ko-foto--eski { width: 44px; height: 44px; }
+
+/* Büyük fotoğraf: solda yeni, sağda eski; kutu kare, fotoğraf inerken yer oynamaz */
+.ko-kiyas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ko-kiyas--tek { grid-template-columns: minmax(0, 480px); justify-content: center; }
+.ko-kiyas figure { margin: 0; }
+.ko-kiyas figcaption { margin-bottom: 8px; font-size: var(--adm-yazi-13); font-weight: 600; color: var(--adm-fg-mid); }
+.ko-kiyas figure > div { display: grid; place-items: center; aspect-ratio: 1; max-height: 60vh; width: 100%; border: 1px solid var(--adm-border); border-radius: var(--adm-radius); background: #fff; overflow: hidden; font-size: var(--adm-yazi-13); color: var(--adm-muted-fg); }
+.ko-kiyas img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .ko-fark-liste .ko-fark-bos { display: grid; place-items: center; height: 480px; margin: 0; text-align: center; font-size: var(--adm-yazi-13); color: var(--adm-muted-fg); }
 .ko-fark-liste .ko-fark-iskelet li { display: block; height: 48px; margin: 12px 0; padding: 0; border: 0; border-radius: var(--adm-radius); background: var(--adm-muted); }
 .ko-fark-liste > .adm-btn { width: 100%; margin: 12px 0; }

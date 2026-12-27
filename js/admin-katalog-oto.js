@@ -323,14 +323,64 @@
         F.hata = h;
         farkCiz();
     }
-    const foto = (u, sinif) => '<span class="ko-foto' + (sinif || '') + '">' + (/^https:\/\//.test(u) ? '<img src="' + kac(u) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>';
-    function farkSatir(u) {
+    const adresMi = (u) => /^https:\/\//.test(u || '');
+    const foto = (u, i, eski) => adresMi(u)
+        ? '<button type="button" class="ko-foto' + (eski ? ' ko-foto--eski' : '') + '" data-foto="' + i + '" aria-label="' + (eski ? 'Eski fotoğrafı yenisiyle karşılaştır' : 'Fotoğrafı büyüt') + '" aria-haspopup="dialog"><img src="' + kac(u) + '" alt="" loading="lazy" decoding="async"></button>'
+        : '<span class="ko-foto' + (eski ? ' ko-foto--eski' : '') + '"></span>';
+    const KOPYA_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v11H9zM5 15V4h10"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l5 5 9-11"/></svg>';
+    const kodlar = (l) => '<span class="ko-kod">' + l.map((k) => '<button type="button" data-kopya="' + kac(k) + '" aria-label="' + kac(k) + ' barkodunu kopyala">' + kac(k) + KOPYA_SVG + '</button>').join('') + '</span>';
+
+    async function kopyala(b) {
+        const kod = b.getAttribute('data-kopya');
+        let oldu = false;
+        try { await navigator.clipboard.writeText(kod); oldu = true; } catch (e) {
+            // Pano izni yoksa eski yol; alan pencerenin içinde olmalı, odak dışarı çıkamıyor
+            const t = document.createElement('textarea');
+            t.value = kod;
+            t.setAttribute('readonly', '');
+            t.style.cssText = 'position:absolute;width:1px;height:1px;min-height:0;padding:0;opacity:0';
+            b.after(t);
+            t.select();
+            try { oldu = document.execCommand('copy'); } catch (x) { /* desteklenmiyor */ }
+            t.remove();
+            b.focus({ preventScroll: true });
+        }
+        window.admBildir(oldu ? kod + ' kopyalandı.' : 'Kopyalanamadı.', oldu ? 'ok' : 'hata');
+        if (!oldu) return;
+        b.classList.add('kopyalandi');
+        clearTimeout(b._zaman);
+        b._zaman = setTimeout(() => b.classList.remove('kopyalandi'), 1500);
+    }
+
+    // Fotoğraf penceresi: eskisi varsa solda yeni, sağda eski
+    const fotoPen = document.getElementById('katalogFoto');
+    let fotoDugme = null;
+    function fotoAc(b) {
+        const u = F.v[F.tur][Number(b.getAttribute('data-foto'))];
+        const kutu = (ad, g) => '<figure><figcaption>' + ad + '</figcaption><div>' + (adresMi(g) ? '<img src="' + kac(g) + '" alt="' + kac(u.ad) + ', ' + ad.toLocaleLowerCase('tr-TR') + '">' : 'Fotoğraf yok') + '</div></figure>';
+        const ikili = u.eskiGorsel !== undefined;
+        document.getElementById('katalogFotoBaslik').textContent = u.ad;
+        const y = fotoPen.querySelector('.ko-kiyas');
+        y.classList.toggle('ko-kiyas--tek', !ikili);
+        y.innerHTML = ikili ? kutu('Yeni Fotoğraf', u.gorsel) + kutu('Eski Fotoğraf', u.eskiGorsel) : kutu('Fotoğraf', u.gorsel);
+        fotoDugme = b;
+        fotoPen.classList.remove('hidden');
+    }
+    fotoPen.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.parentNode.textContent = 'Fotoğraf açılmadı'; }, true);
+    // Kapanınca odak basılan fotoğrafa döner (altta liste penceresi açık kalıyor)
+    new MutationObserver(() => {
+        if (!fotoPen.classList.contains('hidden') || !fotoDugme) return;
+        if (document.contains(fotoDugme)) fotoDugme.focus({ preventScroll: true });
+        fotoDugme = null;
+    }).observe(fotoPen, { attributes: true, attributeFilter: ['class'] });
+
+    function farkSatir(u, i) {
         const s = [];
         if (u.eskiAd !== undefined) s.push('<p><b>Eski Ad</b> ' + kac(u.eskiAd || 'yok') + '</p>');
-        if (u.eklenen && u.eklenen.length) s.push('<p><b>Eklenen Barkod</b> ' + kac(u.eklenen.join(', ')) + '</p>');
-        if (u.silinen && u.silinen.length) s.push('<p><b>Silinen Barkod</b> ' + kac(u.silinen.join(', ')) + '</p>');
-        if (u.eskiGorsel !== undefined) s.push('<p class="ko-foto-satir"><b>Eski Fotoğraf</b> ' + (u.eskiGorsel ? foto(u.eskiGorsel, ' ko-foto--eski') : 'yok') + '</p>');
-        return '<li>' + foto(u.gorsel) + '<div><strong>' + kac(u.ad) + '</strong><span class="ko-kod">' + (u.kod.length ? u.kod.map((k) => '<i>' + kac(k) + '</i>').join('') : 'Barkod yok') + '</span>' + s.join('') + '</div></li>';
+        if (u.eklenen && u.eklenen.length) s.push('<div class="ko-kod-satir"><b>Eklenen Barkod</b>' + kodlar(u.eklenen) + '</div>');
+        if (u.silinen && u.silinen.length) s.push('<div class="ko-kod-satir"><b>Silinen Barkod</b>' + kodlar(u.silinen) + '</div>');
+        if (u.eskiGorsel !== undefined) s.push('<p class="ko-foto-satir"><b>Eski Fotoğraf</b> ' + (u.eskiGorsel ? foto(u.eskiGorsel, i, true) : 'yok') + '</p>');
+        return '<li>' + foto(u.gorsel, i) + '<div><strong>' + kac(u.ad) + '</strong>' + (u.kod.length ? kodlar(u.kod) : '<span class="ko-kod">Barkod yok</span>') + s.join('') + '</div></li>';
     }
     function farkCiz() {
         pen.querySelectorAll('[data-fark]').forEach((b) => {
@@ -350,10 +400,19 @@
     pen.addEventListener('click', (e) => {
         const b = e.target.closest('[data-fark]');
         if (b) { F.tur = b.getAttribute('data-fark'); F.kadar = EN_COK_SATIR; farkCiz(); penGovde.parentNode.scrollTop = 0; return; }
+        const kopya = e.target.closest('[data-kopya]');
+        if (kopya) { kopyala(kopya); return; }
+        const fotograf = e.target.closest('[data-foto]');
+        if (fotograf) { fotoAc(fotograf); return; }
         if (e.target.closest('[data-fark-devam]')) { F.kadar += EN_COK_SATIR; farkCiz(); }
     });
     // Açılmayan fotoğraf kırık simge göstermesin
-    pen.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
+    pen.addEventListener('error', (e) => {
+        if (e.target.tagName !== 'IMG') return;
+        const b = e.target.closest('button');
+        if (b && !b.classList.contains('ko-foto--eski')) b.disabled = true;
+        e.target.remove();
+    }, true);
 
     kok.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-ko]');
