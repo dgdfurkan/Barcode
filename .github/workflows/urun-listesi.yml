@@ -1,0 +1,79 @@
+# Ürün listesini siteye koyar: sunucuda yeni liste varsa denetler, yazar, yayınlar.
+# Anlatımı: vps-api/katalog-oto/index.js ve araclar/katalog-yayinla.js
+# Anahtar gerekmez: liste herkese açık adresten okunur, yayını GitHub'ın kendi
+# geçici yetkisi yapar.
+name: Ürün Listesi
+
+on:
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+    inputs:
+      deneme:
+        description: Yeni liste olmasa da adımları çalıştır, siteyi yeniden kur
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: urun-listesi
+  cancel-in-progress: false
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/Istanbul
+    steps:
+      # Çoğu saatte iş burada biter: depo indirilmez
+      - name: Yeni liste var mı
+        id: bak
+        run: |
+          son=$(curl -fsS --max-time 20 https://api.flowcobalt.com/api/katalog-oto/son | jq -r '.id // empty' || true)
+          site=$(curl -fsS --max-time 20 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/veri/katalog-surum.json" | jq -r '.id // empty' || true)
+          if [ -n "$son" ] && [ "$son" != "$site" ]; then
+            echo "Yeni liste var."
+            echo "var=evet" >> "$GITHUB_OUTPUT"
+          else
+            echo "Yeni liste yok."
+          fi
+
+      - name: Depoyu indir
+        if: steps.bak.outputs.var == 'evet' || inputs.deneme
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # eski görsel dizini products.json'un geçmişinden kurulur
+
+      # Denetimden geçmezse hiçbir dosya değişmez, site eski listeyle kalır
+      - name: Denetle ve yaz
+        id: yaz
+        if: steps.bak.outputs.var == 'evet' || inputs.deneme
+        continue-on-error: true
+        run: node araclar/katalog-yayinla.js
+
+      - name: Yayınla
+        if: steps.yaz.outputs.yeni == 'evet'
+        env:
+          OZET: ${{ steps.yaz.outputs.ozet }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git add veri/katalog-surum.json
+          git commit -q -m "🗂️ Ürün listesi kendiliğinden güncellendi: $OZET"
+          for i in 1 2 3; do
+            git push origin HEAD:main && break
+            [ "$i" = 3 ] && exit 1
+            git pull --rebase origin main
+          done
+
+      # GitHub'ın kendi yetkisiyle yapılan push siteyi yeniden kurmuyor, ayrıca istenir
+      - name: Siteyi yeniden kur
+        if: steps.yaz.outputs.yeni == 'evet' || inputs.deneme
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

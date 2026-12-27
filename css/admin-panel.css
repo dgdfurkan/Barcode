@@ -2223,3 +2223,77 @@ body.adm-shell ::selection { background: var(--adm-accent-100); color: var(--adm
     --tw-gradient-from: #2563eb !important;
     --tw-gradient-to: #1d4ed8 !important;
 }
+
+/* ── Ürün listesi otomatik güncelleme (js/admin-katalog-oto.js) ── */
+.ko-kart {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding: 16px;
+    border: 1px solid var(--adm-border);
+    border-radius: var(--adm-radius);
+    background: var(--adm-card);
+    min-height: 486px;   /* yüklenirken de dolu hâlin boyu */
+    align-content: start;
+}
+.ko-kart h5 { margin: 0 0 8px; font-size: var(--adm-yazi-11); font-weight: 600; color: var(--adm-muted-fg); }
+.ko-kart .adm-cip:disabled, .ko-kart .adm-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+.ko-kart .adm-cip:focus-visible, .ko-kart .adm-btn:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; }
+.ko-kart .adm-anahtar:has(input:disabled) { cursor: default; }
+.ko-kart .adm-anahtar-metin span { font-variant-numeric: tabular-nums; }
+.ko-not { margin: 0; font-size: var(--adm-yazi-11); line-height: 16px; color: var(--adm-muted-fg); }
+
+/* Yeri hep durur: çekme başlayınca alttakiler oynamaz */
+.ko-cubuk { height: 4px; margin: -8px 0; border-radius: var(--adm-radius-hap); background: var(--adm-border); overflow: hidden; }
+.ko-cubuk[data-bos] { visibility: hidden; }
+.ko-cubuk i { display: block; height: 100%; background: var(--adm-accent); transform-origin: left; }
+
+.ko-alanlar { display: grid; gap: 16px; }
+.ko-gunler { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ko-gunler .adm-cip { padding: 0; }
+.ko-saat { display: flex; align-items: center; gap: 8px; }
+.ko-saat b { font-size: var(--adm-yazi-15); }
+.ko-sayac { display: grid; grid-template-columns: 44px 32px 44px; align-items: center; }
+.ko-sayac output { text-align: center; font-size: var(--adm-yazi-15); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.ko-hesaplar { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; min-height: 48px; align-items: center; }
+.ko-hesaplar .adm-cip { display: grid; gap: 0; padding: 6px 12px; text-align: left; }
+.ko-hesaplar .adm-cip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ko-hesaplar small { font-size: var(--adm-yazi-11); font-weight: 400; color: var(--adm-muted-fg); }
+
+.ko-dugmeler { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.ko-dugmeler > p { flex: 1; min-width: 0; }
+.ko-dugmeler .adm-btn { flex: none; min-width: 112px; }
+
+.ko-bekleyen { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--adm-warn); border-radius: var(--adm-radius); background: var(--adm-warn-50); font-size: var(--adm-yazi-13); color: var(--adm-fg); }
+.ko-bekleyen p { margin: 0; }
+
+.ko-gecmis { margin: 0; padding: 0; list-style: none; }
+.ko-gecmis li { display: grid; grid-template-columns: 116px 128px minmax(0, 1fr); gap: 8px; padding: 8px 0; border-top: 1px solid var(--adm-border); font-size: var(--adm-yazi-13); color: var(--adm-fg-mid); font-variant-numeric: tabular-nums; }
+.ko-gecmis time { color: var(--adm-muted-fg); }
+.ko-gecmis b { font-weight: 600; color: var(--adm-fg); }
+.ko-gecmis b[data-t="ok"] { color: #067a54; }
+.ko-gecmis b[data-t="uyari"] { color: #b45309; }
+.ko-gecmis b[data-t="bekle"] { color: var(--adm-accent-2); }
+
+.ko-bos { display: grid; gap: 12px; place-content: center; justify-items: center; min-height: 452px; text-align: center; font-size: var(--adm-yazi-13); color: var(--adm-muted-fg); }
+.ko-iskelet { display: grid; gap: 16px; }
+.ko-iskelet i { display: block; height: 64px; border-radius: var(--adm-radius); background: var(--adm-muted); }
+
+
+@media (min-width: 900px) {
+    .ko-kart { min-height: 402px; }
+    .ko-bos { min-height: 368px; }
+    .ko-alanlar { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@media (max-width: 374px) {
+    .ko-kart { min-height: 522px; }
+    .ko-kart .adm-anahtar-metin span { min-height: 33px; }   /* gün adı iki satıra iniyor */
+}
+@media (max-width: 560px) {
+    .ko-gecmis li { grid-template-columns: minmax(0, 1fr) auto; }
+    .ko-gecmis b { grid-column: 2; grid-row: 1; }
+    .ko-gecmis time { grid-column: 1; grid-row: 1; }
+    .ko-gecmis span { grid-column: 1 / -1; }
+    .ko-gecmis span:empty { display: none; }
+}

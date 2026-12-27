@@ -995,6 +995,9 @@ require('./performans').kur(app, { pool, verifyToken, bearerOf });
 // Franchise duyuruları: stokta ürünü olan yeni duyuru Telegram'a (veri Asistan'dan)
 require('./duyuru').kur(app, { pool, verifyToken, bearerOf });
 
+// Ürün listesinin seçilen günlerde raf etiketlerinden yenilenmesi (katalog-oto/)
+require('./katalog-oto').kur(app, { pool, verifyToken, bearerOf });
+
 // Hesaplama kilidi: açılış şifresinin özeti hesapta
 require('./hesaplama-kilit').kur(app, { pool, verifyToken, bearerOf });
 

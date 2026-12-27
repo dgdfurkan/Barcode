@@ -1662,6 +1662,8 @@
     //              gelmezse kendiliğinden yeniden denenmez (iki sayım açılmasın).
     //   sayim-oku  Açılan sayımın ürünleri, sayımın kendi sırasıyla, sayfa sayfa
     //   hareket    Satış Kontrolü: rezervasyon, raftan toplama ve mal girişi saatleri
+    //   raf-sayfa  Ürün listesi (arka-plan/katalog-oto.js): Raf Etiketi sayfasının
+    //              attığı istek, 100 ürünlük tek sayfa. Raf bilgisi alınmaz.
     // ==================================================================
 
     var PANEL_KIMLIK = /^[a-f0-9]{24}$/;
@@ -1807,11 +1809,30 @@
         return sayfa(0);
     }
 
+    function panelRafSayfa(v) {
+        var offset = Number(v.offset);
+        if (!(offset >= 0 && offset < 40000 && offset % 100 === 0)) return Promise.resolve({ ok: false, sebep: 'sayfa' });
+        return panelIste('/warehouse-product-shelves/filter?offset=' + offset + '&limit=100', { warehouseId: depoKimligi() }).then(function (j) {
+            var ps = j && j.data && j.data.productShelves;
+            if (!ps || !Array.isArray(ps.data) || typeof ps.total !== 'number') return { ok: false, sebep: 'biçim' };
+            return {
+                ok: true, toplam: ps.total,
+                urunler: ps.data.map(function (k) {
+                    var p = (k && k.product) || {};
+                    var pic = p.picURL && typeof p.picURL === 'object' ? (p.picURL.tr || p.picURL.en || '') : (p.picURL || '');
+                    return [String(p.id || p._id || ''), urunAdi(p), String(pic), (Array.isArray(p.barcodes) ? p.barcodes : []).map(function (b) {
+                        return String(b && typeof b === 'object' ? (b.barcode || b.code || '') : b);
+                    })];
+                }).filter(function (x) { return x[0]; })
+            };
+        });
+    }
+
     function panelIsi(is, v) {
         if (is === 'var') return Promise.resolve({ ok: jetonVarMi() && !!asilFetch, depo: depoKimligi(), omur: panelJetonOmru() });
         if (!depoKimligi()) return Promise.resolve({ ok: false, sebep: 'depo' });
         if (!jetonVarMi() || !asilFetch) return Promise.resolve({ ok: false, sebep: 'oturum' });
-        var f = is === 'sayim-ac' ? panelSayimAc : is === 'sayim-oku' ? panelSayimOku : is === 'hareket' ? panelHareket : null;
+        var f = is === 'sayim-ac' ? panelSayimAc : is === 'sayim-oku' ? panelSayimOku : is === 'hareket' ? panelHareket : is === 'raf-sayfa' ? panelRafSayfa : null;
         if (!f) return Promise.resolve({ ok: false, sebep: 'iş' });
         return Promise.resolve().then(function () { return f(v || {}); }).catch(function (e) {
             return { ok: false, sebep: String(e && e.message || 'hata').slice(0, 40), mesaj: String(e && e.mesaj || ''), belirsiz: !!(e && e.belirsiz) };

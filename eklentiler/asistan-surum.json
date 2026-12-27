@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.29",
+ "surum": "1.0.30",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -113,6 +113,11 @@
    "sha": "9a4b6883c3fc0b47ed762664960befa43e09dd04b99cf7c5fa305db0ca5d0bc4"
   },
   {
+   "yol": "arka-plan/katalog-oto.js",
+   "boy": 6098,
+   "sha": "55de611d2fce9e209cd76f4354f7660c8a937253458503d35ab1ddec276a9506"
+  },
+  {
    "yol": "arka-plan/kendini-guncelle.js",
    "boy": 3689,
    "sha": "a82df52efdaf3417a133f450a9116cfbf3bf9fd3bb16c3dac87876cc70028c32"
@@ -129,8 +134,8 @@
   },
   {
    "yol": "arka-plan/panel-is.js",
-   "boy": 7549,
-   "sha": "d60c635c798bef2589bd7784cae8ee2f6aed1f967a4573252ec2d9176959abcf"
+   "boy": 7711,
+   "sha": "8baffb0b399174602d3e1046af64c3a973407722b99a03d7528402a50ef31777"
   },
   {
    "yol": "arka-plan/pano-nobet.js",
@@ -184,13 +189,13 @@
   },
   {
    "yol": "arka-plan.js",
-   "boy": 5255,
-   "sha": "f3105c5abede9355c86846f9096f3b6f641357abbc2c643b5439c58af17b7571"
+   "boy": 5292,
+   "sha": "31d5baa534681444ec556731bec2cc65aecb390b5e39b549b677430dc192ac24"
   },
   {
    "yol": "manifest.json",
    "boy": 3354,
-   "sha": "19a4df0972721a0aae7577955485a7361f0252e5817f2f5677f7b45ebd831f5b"
+   "sha": "58ab3b8a28d08e685f4e0cc19b7299eaa14ef2c66de508d5b3eb052e9ad4e2fd"
   },
   {
    "yol": "moduller/depo-jeton.js",
@@ -294,8 +299,8 @@
   },
   {
    "yol": "sayfa-koprusu.js",
-   "boy": 101703,
-   "sha": "751ce271082425aab9c0dc323bf890c9ce412778a23be6ba7859381aeffb6363"
+   "boy": 103092,
+   "sha": "7df9cfed3f51781e873f529ff67a5c2059aac16f5aa827b275d4c6e848050df2"
   },
   {
    "yol": "site-koprusu.js",

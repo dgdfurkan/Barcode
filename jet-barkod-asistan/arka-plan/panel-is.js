@@ -61,6 +61,10 @@ async function piAcikSekme(depo) {
     return i < 0 ? null : sekmeler[i].id;
 }
 
+// Ürün listesi işi (katalog-oto.js) aynı köprüyü kullanır; kendisi sekme açmaz
+globalThis.jbaPanelSor = piSor;
+globalThis.jbaPanelSekme = piAcikSekme;
+
 /** Arkada panel sekmesi: panel oturumunu kendisi tazeler, hazır olunca döner */
 async function piYeniSekme(depo, pencere) {
     const tab = await chrome.tabs.create({
