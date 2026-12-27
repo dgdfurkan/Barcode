@@ -453,6 +453,12 @@
         yer.insertBefore(secim, yer.firstChild);
         g.kok.addEventListener('click', tikla);
         g.kok.addEventListener('change', degis);
+        g.kok.addEventListener('keydown', function (e) {
+            var acik = e.key === 'Escape' && !e.target.matches('input') && el('liste').matches('.gf-odak') && el('liste').querySelector('.gf-alt.is-acik');
+            if (!acik) return;
+            acKapat(acik.getAttribute('data-ad'));
+            acik.querySelector('.gf-alt__ac').focus({ preventScroll: true });
+        });
         g.kok.addEventListener('input', function (e) {
             if (!e.target.matches('[data-gf="ara"]')) return;
             G().durum.arama = e.target.value;
@@ -664,6 +670,7 @@
                 (top ? '<b class="gf-t--' + b[0] + '">' + para(top) + '</b>' : '') + '</div>' +
                 '<div class="gf-liste">' + b[2].map(altHtml).join('') + '</div></section>';
         }).join('');
+        odakCiz();
     }
 
     function altHtml(x) {
@@ -700,7 +707,12 @@
             ? '<p class="gf-hesap"><span>Eksik <b class="gf-t--eksik">' + para(gr.eksikT) + '</b></span><span>Fazla <b class="gf-t--fazla">' + para(gr.fazlaT) + '</b></span><span>Kalan <b class="gf-t--' + (gr.net < 0 ? 'eksik' : gr.net > 0 ? 'fazla' : 'esit') + '">' + netMetni(gr) + '</b></span></p>'
             : '';
         return hesap + x.urunler.map(function (y) {
-            return G().urunHtml(y.u, y.b, y.u.net === 0 ? '' : y.tutar ? para(y.tutar) : y.bekliyor ? '' : 'Fiyat yok');
+            var n = y.u.net;
+            var tur = n < 0 ? 'eksik' : n > 0 ? 'fazla' : 'esit';
+            return G().urunHtml(y.u, y.b, '', '<div class="gf-serit">' +
+                '<b class="gf-t--' + tur + '">' + (n ? G().sayi(Math.abs(n)) + ' adet ' + tur : 'Fark yok') + '</b>' +
+                '<span>' + (y.fiyat ? 'Birim <b>' + cs().formatCurrency(y.fiyat) + '</b>' : y.bekliyor ? 'Fiyat okunuyor' : 'Birim fiyatı yok') + '</span>' +
+                '<b class="gf-t--' + tur + '">' + (y.tutar ? para(y.tutar) : '') + '</b></div>');
         }).join('');
     }
 
@@ -768,9 +780,39 @@
         else if (ne === 'fiyat') fiyatPenceresi();
         else if (ne === 'aktar') void aktarPenceresi();
         else if (ne === 'ac') {
-            var ad = t.closest('[data-ad]').getAttribute('data-ad');
-            if (g.acikAlt.has(ad)) g.acikAlt.delete(ad); else g.acikAlt.add(ad);
-            altTazele(ad, true);
+            acKapat(t.closest('[data-ad]').getAttribute('data-ad'));
+        }
+    }
+
+    /** Açık alt kategori öne çıkar, gerisi flulaşır. Aramada birden çok kategori açılır, orada flu yok. */
+    function odakCiz() {
+        var kutu = el('liste');
+        var acik = G().durum.arama.trim() ? null : kutu.querySelector('.gf-alt.is-acik');
+        kutu.classList.toggle('gf-odak', !!acik);
+        return acik;
+    }
+
+    /** Tek seferde tek alt kategori: basılan açılır, açık olan kapanır; basılan satır ekranda yerinden oynamaz */
+    function acKapat(ad) {
+        var bul = function (x) { return g.kok.querySelector('.gf-alt[data-ad="' + CSS.escape(x) + '"]'); };
+        var bas = bul(ad) && bul(ad).querySelector('.gf-alt__bas');
+        if (!bas) return;
+        var once = bas.getBoundingClientRect().top;
+        if (bul(ad).classList.contains('is-acik')) g.acikAlt.delete(ad);
+        else {
+            if (!G().durum.arama.trim()) {
+                Array.from(g.acikAlt).forEach(function (x) { g.acikAlt.delete(x); if (bul(x)) altTazele(x, true); });
+            }
+            g.acikAlt.add(ad);
+        }
+        altTazele(ad, true);
+        odakCiz();
+        var kay = bas.getBoundingClientRect().top - once;
+        if (Math.abs(kay) > 0.5) global.scrollBy({ top: kay, behavior: 'instant' });
+        // Ürünler ekranın altında kaldıysa satır yukarı alınır
+        var u = bul(ad).querySelector('.gf-urunler');
+        if (u && u.getBoundingClientRect().top > global.innerHeight - Math.min(240, u.offsetHeight)) {
+            global.scrollBy({ top: bas.getBoundingClientRect().top - 88, behavior: global.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
         }
     }
 

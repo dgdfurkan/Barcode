@@ -747,10 +747,10 @@
     }
 
     /** Ürün satırı: pencerede ve Finans görünümünde aynı. @param tutar  farkın para karşılığı (yalnız Finans) */
-    function urunHtml(u, b, tutar) {
+    function urunHtml(u, b, tutar, serit) {
         var sinif = u.net > 0 ? 'fazla' : u.net < 0 ? 'eksik' : 'esit';
         var acik = !!durum.acik[u.p];
-        return '<div class="sg-urun">' +
+        return '<div class="sg-urun sg-urun--' + sinif + '">' +
             '<div class="sg-urun__bas">' +
                 (b.gorsel
                     ? '<button type="button" class="sg-urun__foto-dugme" data-sg="foto" data-src="' + esc(b.gorsel) + '" data-ad="' + esc(b.ad) + '" data-barkod="' + esc(b.barkod) + '" aria-label="Görseli büyüt"><img class="sg-urun__foto" src="' + esc(b.gorsel) + '" alt="" loading="lazy" decoding="async"></button>'
@@ -763,9 +763,10 @@
                     '<span class="sg-urun__bilgi"><span>' + u.kayitlar.length + ' sayım · son ' + esc(tarihMetni(u.son)) + '</span>' +
                     (u.sifir ? '<span class="sg-etiket sg-etiket--sifir">Sıfırlandı</span>' : '') + '</span>' +
                 '</span>' +
-                '<span class="sg-net sg-net--' + sinif + '">' + (u.net === 0 ? '0' : isaretli(u.net)) + (tutar ? '<small>' + esc(tutar) + '</small>' : '') + '</span>' +
+                (serit ? '' : '<span class="sg-net sg-net--' + sinif + '">' + (u.net === 0 ? '0' : isaretli(u.net)) + (tutar ? '<small>' + esc(tutar) + '</small>' : '') + '</span>') +
                 '<button type="button" class="sg-ac" data-sg="urun" data-p="' + u.p + '" aria-expanded="' + acik + '" aria-label="Sayımları göster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
             '</div>' +
+            (serit || '') +
             (acik ? '<div class="sg-kayitlar">' + u.kayitlar.map(kayitSatiri).join('') + '</div>' : '') +
         '</div>';
     }
