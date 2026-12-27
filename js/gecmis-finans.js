@@ -339,12 +339,13 @@
             o.fazlaA = yuv(o.fazlaA + gr.fazlaA); o.fazlaT = kurus(o.fazlaT + gr.fazlaT);
         });
         o.net = kurus(o.eksikT + o.fazlaT);
+        var okunmamis = G().okunmamisGunler(a);
         liste.sort(function (x, y) { return x.net - y.net || x.eksikA - y.eksikA || x.ad.localeCompare(y.ad, 'tr'); });
-        return { ozet: o, gruplar: liste, aralik: a, gunsuz: a.otomatik ? gunlukEksikGunler(a) : [] };
+        return { ozet: o, gruplar: liste, aralik: a, okunmamis: okunmamis, gunsuz: a.otomatik ? gunlukEksikGunler(a, okunmamis) : [] };
     }
 
-    /** Aralıkta bitmiş günlük sayımı olmayan günler (bugün hariç) */
-    function gunlukEksikGunler(a) {
+    /** Panelden okunduğu hâlde bitmiş günlük sayımı olmayan hafta içi günler (hafta sonu günlük sayım açılmıyor) */
+    function gunlukEksikGunler(a, okunmamis) {
         var var_ = new Set();
         G().aralikKayitlari(a).forEach(function (k) { if (k.o) var_.add(G().gunIso(new Date(k.sa))); });
         if (!var_.size) return [];
@@ -353,7 +354,7 @@
         for (var t = new Date(G().gunBasi(a.bas)); G().gunIso(t) <= a.son; t.setDate(t.getDate() + 1)) {
             var gun = G().gunIso(t);
             if (gun >= bugun) break;
-            if (!var_.has(gun)) out.push(gun);
+            if (!var_.has(gun) && t.getDay() % 6 && okunmamis.indexOf(gun) < 0) out.push(gun);
         }
         return out;
     }
@@ -559,6 +560,12 @@
 
     function uyariCiz(h) {
         var satirlar = [];
+        if (h.okunmamis.length && !G().durum.calisma) {
+            satirlar.push('<li><span>' + (G().durum.okumalar.length
+                ? '<b>Panelden okunmayan günler var:</b> ' + esc(gunListesi(h.okunmamis)) + '.'
+                : '<b>Bu aralık panelden baştan sona okunmadı.</b>') + ' O günlerin sayımı eksik olabilir, kâr / zarar değişir.</span>' +
+                '<button type="button" class="gf-dugme" data-gf-is="cek">Sayımları Çek</button></li>');
+        }
         if (h.ozet.fiyatsiz.length) {
             satirlar.push('<li><span><b>' + h.ozet.fiyatsiz.length + ' ürünün satış fiyatı yok</b>, tutara girmedi (kasa, palet gibi). Birim fiyatını yazarsan hesaba katılır.</span>' +
                 '<button type="button" class="gf-dugme" data-gf-is="fiyat">Fiyatları Gir</button></li>');
@@ -566,7 +573,7 @@
             satirlar.push('<li><span>Birim fiyatını elle yazdığın ' + Object.keys(g.birim).length + ' ürün var.</span><button type="button" class="gf-dugme" data-gf-is="fiyat">Fiyatları Düzenle</button></li>');
         }
         if (h.gunsuz.length) {
-            satirlar.push('<li><span><b>' + h.gunsuz.length + ' günün günlük sayımı yok:</b> ' + esc(gunListesi(h.gunsuz)) + '. Panelde bitirilmemiş ya da henüz okunmamış.</span></li>');
+            satirlar.push('<li><span><b>' + h.gunsuz.length + ' günün günlük sayımı yok:</b> ' + esc(gunListesi(h.gunsuz)) + '. Panelde bitirilmemiş ya da iptal edilmiş.</span></li>');
         }
         el('uyari').innerHTML = satirlar.length ? '<ul class="gf-uyari">' + satirlar.join('') + '</ul>' : '';
     }
@@ -843,6 +850,7 @@
         };
         var p = pencere('<h2 class="sd-pencere__baslik" id="gfPencereBaslik">' + sec.length + ' Alt Kategoriyi Döngü\'ye Aktar</h2>' +
             '<p class="sd-pencere__metin" data-metin>Paneldeki sayımın eksiği ve fazlası her ürüne Önceki Sayım olarak yazılır. Kalan ürünler sayılmamış gelir.</p>' +
+            (g.sonHesap.okunmamis.length ? '<p class="gf-okunmamis">Aralığın bir kısmı panelden okunmadı. Önce Sayımları Çek, yoksa tutar eksik kalabilir.</p>' : '') +
             '<ul class="gf-aktar" data-liste>' + satirlar + '</ul>' +
             '<div class="sd-anahtarlar" data-secenekler>' +
                 anahtar('sifir', 'Stoğu Olmayanları Alma', 'Farkı olan ürün stoğu 0 olsa da gelir.', false) +

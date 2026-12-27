@@ -115,7 +115,8 @@ tamamı okunup geri yazılmaz (`js/test-counting-db.js` canlı sayfada bunu yap�
 **Finans > Sayım Geçmişi** (`js/gecmis-finans.js` + `css/gecmis-finans.css`; `sayim/` ve `sayim-yeni/`, `sayim-v3/`'te eski pencere): panel sayımlarının alt kategori bazında kâr / zararı.
 Alt kategori: sayıldığı Döngü tablosu, yoksa `/stocks` (`productIds`, 100'erli; cihazda saklanır, fiyat günde bir). Kasa ve paletin fiyatı yok, kullanıcı girer (`asistan_ayar.sayimBirimFiyat`).
 Döngü'ye Aktar: fark "Önceki Sayım" (`ekSayim`) olur. `planla` saf fonksiyon: sistem stoğu panel sayımından sonra okunduysa fark eklenir, önce okunduysa tablodaki farkla aynıdır; ikinci aktarım hiçbir şeyi değiştirmez.
-Döngü tablosunda sayılmamış ürün Finans'ta eksik sayılmaz (`_buildFinancialDataForTable`). Bitmemiş günlük sayım okunmaz, görünümde gün olarak yazar.
+Döngü tablosunda sayılmamış ürün Finans'ta eksik sayılmaz (`_buildFinancialDataForTable`). Bitmemiş ya da iptal edilen (durum 700) günlük sayım okunmaz; hafta sonu günlük sayım yok.
+Baştan sona okunan aralıklar `asistan_ayar.sayimOkuma`'da; okunmamış gün varsa görünüm ve aktarma penceresi uyarır (arada okunmamış günler kâr / zararı sessizce eksiltiyordu).
 
 **Veri katmanı:** `js/jb-db.js` yerel PostgREST istemcisi. **Supabase kütüphanesi kaldırıldı**, geri getirme.
 `js/db-config.js`, `js/vps-api-config.js`.

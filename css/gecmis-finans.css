@@ -138,6 +138,7 @@
 /* Pencereler */
 .sd-perde .gf-pencere--genis { display: flex; flex-direction: column; width: min(520px, 100%); max-height: min(720px, calc(100dvh - 32px)); }
 .gf-pencere .sd-pencere__metin { font-size: 13px; line-height: 18px; min-height: 36px; color: #475467; }
+.gf-okunmamis { flex: none; margin: 0 0 12px; padding: 12px; border-radius: 9px; background: #fff6e8; color: #7a4100; font-size: 13px; line-height: 18px; }
 .gf-hata-metin { color: #b42318 !important; }
 .gf-aktar, .gf-fiyatlar { flex: 1 1 auto; min-height: 120px; margin: 0 0 12px; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; border: 1px solid #e4e7ec; border-radius: 12px; }
 .gf-aktar li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px 12px; }

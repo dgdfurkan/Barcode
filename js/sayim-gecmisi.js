@@ -33,6 +33,7 @@
     var durum = {
         kayitlar: new Map(),      // gorev_id -> kayıt
         tam: new Set(),           // eksiksiz okunmuş sayım kimlikleri
+        okumalar: [],             // baştan sona okunmuş aralıklar: { b, s, z, o } (z: okuma anı, o: günlükler dahil)
         yuklendi: false,
         yukleniyor: null,
         tabloVar: null,           // null bilinmiyor, false kurulmamış
@@ -224,12 +225,63 @@
                 durum.tabloVar = true;
                 (r.data || []).forEach(function (row) { var k = kayitAl(row); if (k) durum.kayitlar.set(k.g, k); });
             } catch (e) { /* ağ yok: yerel kopya kalır */ }
-        })().then(function () {
+        })().then(okumalariYukle).then(function () {
             tamlariHesapla();
             durum.yuklendi = true;
             durum.yukleniyor = null;
         });
         return durum.yukleniyor;
+    }
+
+    // Hangi günler panelden okundu: arada okunmamış gün varsa kâr / zarar eksik çıkar,
+    // bunu ekranda söyleyebilmek için hesapta tutulur (asistan_ayar.sayimOkuma)
+    var OKUMA_ANAHTAR = 'sayimOkuma';
+
+    function okumaTemiz(l) {
+        var esik = Date.now() - SAKLAMA_GUN * 86400000;
+        l = (Array.isArray(l) ? l : []).filter(function (x) {
+            return x && /^\d{4}-\d{2}-\d{2}$/.test(x.b) && /^\d{4}-\d{2}-\d{2}$/.test(x.s) && x.z > esik;
+        }).sort(function (x, y) { return y.z - x.z; });
+        // Daha yeni ve daha geniş bir okumanın içinde kalan düşer
+        return l.filter(function (x, i) {
+            return !l.slice(0, i).some(function (y) { return y.b <= x.b && y.s >= x.s && (y.o || !x.o); });
+        }).slice(0, 40);
+    }
+
+    async function okumalariYukle() {
+        var u = kullanici();
+        if (!u) return;
+        try { durum.okumalar = okumaTemiz(JSON.parse(localStorage.getItem('jb_sg_okuma_' + u) || '[]')); } catch (e) { /* bozuk kopya */ }
+        if (!global.jbDb) return;
+        try {
+            var r = await global.jbDb.from('asistan_ayar').select('veri').eq('username', u).eq('anahtar', OKUMA_ANAHTAR).maybeSingle();
+            if (!r.error && r.data && r.data.veri) durum.okumalar = okumaTemiz(durum.okumalar.concat(r.data.veri.v || []));
+        } catch (e) { /* ağ yok */ }
+    }
+
+    async function okumaYaz(x) {
+        var u = kullanici();
+        if (!u) return;
+        await okumalariYukle(); // başka cihazın yazdığı silinmesin
+        durum.okumalar = okumaTemiz([x].concat(durum.okumalar));
+        try { localStorage.setItem('jb_sg_okuma_' + u, JSON.stringify(durum.okumalar)); } catch (e) { /* kota */ }
+        try {
+            await global.jbDb.from('asistan_ayar').upsert(
+                { username: u, anahtar: OKUMA_ANAHTAR, veri: { v: durum.okumalar }, guncellendi_at: new Date().toISOString() },
+                { onConflict: 'username,anahtar' });
+        } catch (e) { /* yerelde duruyor */ }
+    }
+
+    /** Aralığın panelden okunmamış günleri; gün bitmeden yapılan okuma o günü tamamlamaz (bugün hariç) */
+    function okunmamisGunler(a) {
+        var out = [];
+        var bugun = gunIso(new Date());
+        for (var t = new Date(gunBasi(a.bas)); gunIso(t) <= a.son && gunIso(t) <= bugun; t.setDate(t.getDate() + 1)) {
+            var gun = gunIso(t);
+            var son = gun === bugun ? gunBasi(gun) : gunSonu(gun);
+            if (!durum.okumalar.some(function (x) { return x.b <= gun && x.s >= gun && x.z >= son && (x.o || !a.otomatik); })) out.push(gun);
+        }
+        return out;
     }
 
     /** Görev sayısı kadar kaydı olan sayım eksiksiz sayılır. */
@@ -311,6 +363,8 @@
             if (c.bitti) return;
             c.bitti = true;
             (c.yazma || Promise.resolve()).then(function () {
+                if (d.ok && !d.durduruldu && !d.eksikSayim && c.aralik) return okumaYaz({ b: c.aralik.bas, s: c.aralik.son, z: c.basladi, o: !!c.aralik.otomatik });
+            }).then(function () {
                 durum.calisma = null;
                 if (!d.ok) durum.sonHata = d.hata || 'Sayım geçmişi alınamadı.';
                 else durum.sonHata = null;
@@ -365,7 +419,7 @@
         durum.tam.forEach(function (s) { bilinen[s] = true; });
 
         durum.sonHata = null;
-        durum.calisma = { basladi: Date.now(), yapilan: 0, toplam: 0, mesaj: 'Asistan hazırlanıyor', asama: 'acilis' };
+        durum.calisma = { basladi: Date.now(), aralik: a, yapilan: 0, toplam: 0, mesaj: 'Asistan hazırlanıyor', asama: 'acilis' };
         pencereCiz();
 
         var y = await asistanaSor({
@@ -1047,7 +1101,7 @@
         ic: {
             durum: durum, dinle: function (f) { dinleyen = f; },
             ayar: ayar, ayarYaz: ayarYaz, baslat: baslat, durdur: durdur,
-            aralikKayitlari: aralikKayitlari, urunOzetleri: urunOzetleri, kayitZamani: kayitZamani,
+            okunmamisGunler: okunmamisGunler, aralikKayitlari: aralikKayitlari, urunOzetleri: urunOzetleri, kayitZamani: kayitZamani,
             urunBilgisi: urunBilgisi, urunHtml: urunHtml, suzgecUygun: suzgecUygun, ilerlemeHtml: ilerlemeHtml,
             kopyala: kopyala, fotoAc: fotoAc, kullanici: kullanici,
             esc: esc, sayi: sayi, isaretli: isaretli, tarihMetni: tarihMetni,
