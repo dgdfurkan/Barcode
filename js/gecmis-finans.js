@@ -143,6 +143,30 @@
         g.bilgi.p[pid] = kayit;
     }
 
+    /**
+     * Fiyat ve yer önce Döngü tablosundan gelir, tablolar ise sayfa açıldıktan saniyeler sonra iner.
+     * O arada son görülen fiyat ve yer kullanılır; yoksa toplam önce başka yazılıp sonra değişiyordu.
+     */
+    function hazir() {
+        var c = cs();
+        return !!(c && (c._isindi || c._countingItemsTableReady === false)) || !!g.sureDoldu;
+    }
+    function sonAnahtari() { return 'jb_gf_son_' + (G().kullanici() || '_'); }
+    function sonOku() {
+        if (g.son === undefined) {
+            try { g.son = JSON.parse(localStorage.getItem(sonAnahtari()) || 'null'); } catch (e) { g.son = null; }
+            if (!g.son || !g.son.f || !g.son.g) g.son = null;
+        }
+        return g.son;
+    }
+    function sonYaz(h) {
+        if (!hazir() || g.sureDoldu || g.okuma || !cs()._financeUseStruckPrice || !h.ozet.urun) return;
+        var f = {};
+        h.gruplar.forEach(function (gr) { gr.urunler.forEach(function (x) { f[x.u.p] = [x.fiyat, gr.ad]; }); });
+        g.son = { f: Object.assign({}, g.son ? g.son.f : null, f), g: h.gruplar.filter(function (x) { return x.guncel; }).map(function (x) { return x.ad; }) };
+        try { localStorage.setItem(sonAnahtari(), JSON.stringify(g.son)); } catch (e) { /* kota: yalnız bu açılışta */ }
+    }
+
     /** Hangi ürün hangi Döngü tablosunda: sayıldığı tablo önce gelir */
     function donguYerleri() {
         var c = cs();
@@ -163,7 +187,7 @@
 
     /** Alt kategorisi ya da fiyatı bilinmeyen ürünleri /stocks'tan okur; fiyatı bir günden eski olanları tazeler */
     async function bilgiTamamla() {
-        if (g.okuma) return;
+        if (g.okuma || !hazir()) return;
         var c = cs();
         var d = D();
         if (!d) return;
@@ -283,6 +307,7 @@
         Object.keys(kaynak).forEach(function (ad) { (kaynak[ad][2] || []).forEach(function (id) { if (!idAd[id]) idAd[id] = ad; }); });
         var yer = donguYerleri();
         var gruplar = new Map();
+        var son = hazir() ? null : sonOku();
         // Fark yalnız alt kategorinin içinde kapanır; zararlar kendi arasında, fazlalar kendi arasında toplanır
         var o = { zarar: 0, zararli: 0, fazla: 0, urun: 0, sayimlar: new Set(), fiyatsiz: [], bekleyen: 0 };
 
@@ -298,6 +323,8 @@
                 ust = ab[1] || '';
                 gorsel = ab[2] || '';
             } else ad = DIGER;
+            var sonU = son && son.f[u.p];
+            if (sonU) ad = sonU[1];
             var k = kaynak[ad];
             if (k) { id = (k[2] || [])[0] || id; ust = k[0] || ust; }
             if (d && ad !== DIGER) gorsel = global.JBSayimDongu.gorsel(ad) || gorsel;
@@ -314,7 +341,7 @@
             var tablo = c.cachedFullData && c.cachedFullData._tables && c.cachedFullData._tables[d ? d.tabloAdi(ad) : ''];
             if (d && d.tabloAdi(ad) === c.currentTableName) tablo = c.countingData;
             if (tablo && tablo[u.p] && typeof tablo[u.p] === 'object') e = tablo[u.p];
-            var fiyat = Number(g.birim[u.p]) || 0;
+            var fiyat = Number(g.birim[u.p]) || (sonU && sonU[0]) || 0;
             if (!fiyat && e) fiyat = c._resolveFinancePrice(c._mergeEntryWithPriceCacheForFinance(u.p, e)) || 0;
             if (!fiyat && b) fiyat = c._resolveFinancePrice({ price: b[1], struckPrice: b[2] }) || 0;
             if (!fiyat && y) fiyat = c._resolveFinancePrice(c._mergeEntryWithPriceCacheForFinance(u.p, y.e)) || 0;
@@ -332,6 +359,7 @@
 
         var liste = Array.from(gruplar.values());
         liste.forEach(function (gr) {
+            if (son) gr.guncel = son.g.indexOf(gr.ad) > -1;
             gr.eksikT = kurus(gr.eksikT); gr.fazlaT = kurus(gr.fazlaT);
             gr.net = kurus(gr.eksikT + gr.fazlaT);
             gr.farkli = gr.urunler.filter(function (x) { return x.u.net !== 0; }).length;
@@ -438,7 +466,7 @@
             if (!G().durum.calisma) void bilgiTamamla();
         });
         // Orijinal fiyat anahtarı ya da tablolar değişince tutarlar yeniden hesaplanır
-        global.addEventListener('jb:sayim-isindi', function () { if (g.acik) ciz(); });
+        global.addEventListener('jb:sayim-isindi', function () { if (g.acik) { ciz(); void bilgiTamamla(); } });
         return true;
     }
 
@@ -458,6 +486,8 @@
             return;
         }
         ciz();
+        // Tablolar hiç inmezse (bağlantı yok) eldeki bilgiyle açılır
+        if (!hazir()) setTimeout(function () { if (hazir()) return; g.sureDoldu = true; if (g.acik) { ciz(); void bilgiTamamla(); } }, 25000);
         Promise.all([global.JBSayimGecmisi.yukle(), birimYukle(), D() ? D().dbYukle(false) : null])
             .catch(function () {})
             .then(function () { if (!g.acik) return; ciz(); void bilgiTamamla(); });
@@ -479,11 +509,12 @@
     function ciz() {
         if (!g.acik || !g.kok) return;
         durumCiz();
-        if (!G().durum.yuklendi) { iskeletCiz(); return; }
+        if (!G().durum.yuklendi || (!hazir() && !sonOku())) { iskeletCiz(); return; }
         g.sonHesap = hesapla();
         var h = g.sonHesap;
         var adlar = new Set(h.gruplar.map(function (x) { return x.ad; }));
         g.secili.forEach(function (ad) { if (!adlar.has(ad)) g.secili.delete(ad); });
+        sonYaz(h);
         donemCiz(h.aralik);
         ozetCiz(h);
         uyariCiz(h);
@@ -863,6 +894,7 @@
         var c = cs();
         if (!d || !g.sonHesap) return;
         if (g.okuma || G().durum.calisma) { bildir('Okuma bitince aktarabilirsin.'); return; }
+        if (!cs()._isindi) { bildir('Tablolar yükleniyor, birazdan dene.'); return; }
         if (d.mesgul() || c._importInProgress) { bildir('Başka bir işlem sürüyor, bitince dene.', 'warning'); return; }
         var sec = g.sonHesap.gruplar.filter(function (x) { return g.secili.has(x.ad); });
         if (!sec.length) return;
