@@ -89,6 +89,11 @@ ADR de güncellenir, yoksa bir sonraki oturum eski kararla çalışır.
 **Renkli Adet** (Siparişler > Ayarlar > Efektler, varsayılan açık, `jb_siparis_ayar.renkliAdet`): 2 mavi, 3 sarı, 4 bordo, 5 lacivert,
 6+ kırmızı, altında adet kadar nokta (6+ çizgi), fotoğrafın köşesinde küçük sayı. Yalnız gövde sınıfı (`sip-renkli-adet`); kapalıyken eski görünüm. Kutu ölçüsü değişmez.
 
+**Yeni Görünüm** (`js/yeni-gorunum.js` + `css/yeni-gorunum.css`, deneme; `/yeni-gorunum/` sayfası): gerçek sayfaların üstüne giyilen katman, ayrı sayfa değil. Anahtar bu cihazda (`jb_yeni_gorunum`),
+aç/kapat `data-yeni-gorunum` düğmeleri (Ürün Arama telefon menüsü, Yardımcılar sağ üst) ve hesap menüsündeki "Eski Görünüme Dön"; `?yg=1` / `?yg=0` da olur. `js/hizli-gecis.js` yükler (`YG` sürümü; css/js değişince o ve
+kendi `?v=`'si artar, `admin.html`'deki satır içi yükleyici aynı sürümde tutulur). Kapalıyken hiçbir dosya inmez, hiçbir sayfa değişmez. Bütün geçersiz kılmalar `@layer yg` içinde ve `!important`; `display` yazan kural gizli parçayı
+açmamalı. Sayfaların kendi üst çubuğu gizlenir, düğmeleri hesap menüsünden asıl düğmeye basar. Metinler `YAZI` eşlemesinde. Kullanıcı onaylamadan varsayılan yapılmaz; eski görünümün dosyalarına dokunulmaz.
+
 **Hızlı geçiş** (`js/hizli-gecis.js` her sayfanın `<head>`'inde ilk betik, `sw.js`): ana sayfalar (`sw.js` `ANINDA`) geçişte telefondaki kopyadan
 anında açılır, arkada tazelenir; yeni sürüm bir sonraki geçişte, Yenile'de hemen gelir. Kopya ancak bütün sürümlü dosyaları inince değişir, eski sürüm
 onu isteyen kopya varken silinmez: dosya değişince `?v=` artırmak bu yüzden şart. Açılış perdesi yalnız sekmedeki ilk açılışta (`jb-gecis` sınıfı).

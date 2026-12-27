@@ -25,6 +25,16 @@
     <link rel="stylesheet" href="css/motion.css?v=20260909a">
     <link rel="stylesheet" href="css/urun-foto.css?v=20261227a">
     <link rel="stylesheet" href="css/admin-panel.css?v=20261227e">
+    <!-- Yeni Görünüm (deneme): yalnız bu tarayıcıda açıldıysa yüklenir. Sürüm js/hizli-gecis.js YG ile aynı. -->
+    <script>
+        try {
+            if (/[?&]yg=0/.test(location.search)) localStorage.removeItem('jb_yeni_gorunum');
+            if (localStorage.getItem('jb_yeni_gorunum') === '1') {
+                document.documentElement.classList.add('yg');
+                document.write('<link rel="stylesheet" href="css/yeni-gorunum.css?v=20261227a"><script src="js/yeni-gorunum.js?v=20261227a"><\/script>');
+            }
+        } catch (e) { /* gizli pencere: eski görünüm */ }
+    </script>
     <style>
         .glass-effect {
             background: rgba(255, 255, 255, 0.1);

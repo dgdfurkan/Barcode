@@ -11,6 +11,35 @@
 (function () {
     'use strict';
 
+    /* YENİ GÖRÜNÜM (deneme). Yalnız bu tarayıcıda açıldıysa sayfaya giydirilir:
+       css/yeni-gorunum.css + js/yeni-gorunum.js. Kapalıyken hiçbir şey yüklenmez.
+       Açan düğme: `data-yeni-gorunum`. Ekran bozulursa adres sonuna ?yg=0 kapatır.
+       İki dosyadan biri değişince YG artırılır; admin.html'de de aynı satır var. */
+    var YG = '20261227a';
+    var YG_ANAHTAR = 'jb_yeni_gorunum';
+    var YG_SAYFA = /^\/(siparisler|arama|sayim|ajanda|yardimcilar|kaldirma|terminal|asistan|itiraz|telegram|hesaplama|mal-kabul|sifirlanan|dusuk-stok|eksikler)\/(index\.html)?$|^\/admin(\.html)?$/;
+    var ygAcik = false;
+    try {
+        var ygAdres = /[?&]yg=([01])/.exec(location.search);
+        if (ygAdres) ygAdres[1] === '1' ? localStorage.setItem(YG_ANAHTAR, '1') : localStorage.removeItem(YG_ANAHTAR);
+        ygAcik = localStorage.getItem(YG_ANAHTAR) === '1';
+    } catch (e) { /* gizli pencere: eski görünüm */ }
+    window.JBYeniGorunum = {
+        acik: ygAcik,
+        ac: function (adres) { try { localStorage.setItem(YG_ANAHTAR, '1'); } catch (e) { return; } adres ? location.assign(adres) : location.reload(); },
+        kapat: function () { try { localStorage.removeItem(YG_ANAHTAR); } catch (e) { /* zaten kapalı */ } location.replace(location.pathname + location.hash); if (location.hash) location.reload(); }
+    };
+    document.addEventListener('click', function (e) {
+        var d = e.target && e.target.closest && e.target.closest('[data-yeni-gorunum]');
+        if (!d) return;
+        e.preventDefault();
+        ygAcik ? window.JBYeniGorunum.kapat() : window.JBYeniGorunum.ac(d.getAttribute('data-yeni-gorunum') || '');
+    });
+    if (ygAcik && document.readyState === 'loading' && YG_SAYFA.test(location.pathname)) {
+        document.documentElement.classList.add('yg');
+        document.write('<link rel="stylesheet" href="/css/yeni-gorunum.css?v=' + YG + '"><script src="/js/yeni-gorunum.js?v=' + YG + '"><\/script>');
+    }
+
     var ANA_SAYFALAR = ['/siparisler/', '/arama/', '/sayim/', '/ajanda/', '/yardimcilar/'];
 
     try {
