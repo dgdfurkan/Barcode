@@ -186,6 +186,10 @@
     -webkit-font-smoothing: antialiased;
 }
 body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
+:root { --ekran: 100vh; }
+/* dvh bilmeyen eski Chrome'da env()/var() ile birlikte yazılan 100dvh satırı yok sayılmıyor,
+   ölçüyü siliyordu; pencere boyları bu değişkenden */
+@supports (height: 100dvh) { :root { --ekran: 100dvh; } }
 
 /* İkon çizgileri. Genel `svg` seçicisi site başlığına da bulaşıyordu, o
    yüzden yalnız bu sayfanın kapsayıcıları içinde geçerli. */
@@ -1291,7 +1295,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     /* Ayarlar penceresi örnek veri alanıyla 1078 piksele çıkıyor ve 812
        piksellik telefonda alt yarısına ulaşılamıyordu. Pencere kendi içinde
        kayıyor; katman ortalı kalıyor. */
-    max-height: calc(100dvh - 32px);
+    max-height: calc(var(--ekran) - 32px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 20px;
@@ -1763,8 +1767,9 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 
     .sip-alt__yol p { margin-top: 6px; font-size: 11.5px; }
     .sip-bitir { height: 44px; min-width: 104px; }
-    .sip-kat { padding: 12px; }
-    .sip-kutu { padding: 18px; }
+    /* iPhone'da ana ekrandan açılınca başlık saatin altında kalıyordu */
+    .sip-kat { --kat-u: max(12px, env(safe-area-inset-top)); --kat-a: max(12px, env(safe-area-inset-bottom)); padding: var(--kat-u) 12px var(--kat-a); }
+    .sip-kutu { padding: 18px; max-height: calc(var(--ekran) - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom))); }
 }
 @media (prefers-reduced-motion: reduce) {
     /* `.sip-ust` listede yoktu: üst şeritteki geçişler ve ikon ölçeklemesi
@@ -2036,7 +2041,7 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
    ================================================================== */
 .sip-kutu.sip-ayar {
     width: min(520px, 100%);
-    height: min(680px, calc(100dvh - 32px));
+    height: min(680px, calc(var(--ekran) - 32px));
     padding: 0;
     display: flex; flex-direction: column;
     overflow: hidden;
@@ -2220,7 +2225,7 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
 .sip-dene button:hover { background: var(--mavi-koyu); }
 
 @media (max-width: 480px) {
-    .sip-kutu.sip-ayar { height: calc(100dvh - 24px); }
+    .sip-kutu.sip-ayar { height: calc(var(--ekran) - var(--kat-u) - var(--kat-a)); }
     .sip-ayar__govde { padding: 8px 16px 24px; }
     .sip-ayar__bas { padding: 12px 8px 8px 16px; }
     .sip-ayar__sekmeler { margin: 0 12px 4px; }
@@ -2552,7 +2557,7 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
 .sip-kat--tam { padding: 24px 16px; }
 .sip-tb {
     width: min(520px, 100%);
-    height: min(760px, calc(100dvh - 96px));
+    height: min(760px, calc(var(--ekran) - 96px));
     max-height: none;
     display: flex; flex-direction: column;
 }
@@ -2625,8 +2630,8 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
     .sip-grup { margin-top: 4px; gap: 4px; font-size: 10px; }
     .sip-grup__sayi { display: none; }
     .sip-bilgi__satir { grid-template-columns: 96px 1fr; }
-    .sip-kat--tam { padding: 32px 12px; }
-    .sip-tb { height: calc(100dvh - 64px); }
+    .sip-kat--tam { --kat-u: max(32px, env(safe-area-inset-top)); --kat-a: max(32px, env(safe-area-inset-bottom)); padding: var(--kat-u) 12px var(--kat-a); }
+    .sip-tb { height: calc(var(--ekran) - var(--kat-u) - var(--kat-a)); }
 }
 @media (prefers-reduced-motion: reduce) {
     .sip-tepe__dugme, .sip-paket, .sip-tb__ok { transition: none; }

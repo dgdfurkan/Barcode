@@ -16,9 +16,10 @@ html.yg {
     --yg-g1: 0 0 0 1px rgba(16, 24, 40, .05), 0 1px 2px rgba(16, 24, 40, .05), 0 8px 20px -8px rgba(16, 24, 40, .08);
     --yg-g2: 0 1px 2px rgba(16, 24, 40, .12), 0 3px 8px -2px rgba(16, 24, 40, .12);
     --yg-g3: 0 0 0 1px rgba(16, 24, 40, .06), 0 16px 40px -8px rgba(16, 24, 40, .24);
-    --yg-ust: 64px; --yg-altb: 0px; --yg-yay: cubic-bezier(.22, 1, .36, 1);
+    --yg-ust: 64px; --yg-altb: 0px; --yg-ekran: 100vh; --yg-yay: cubic-bezier(.22, 1, .36, 1);
     --yg-baslik: Manrope, 'DM Sans', system-ui, sans-serif;
 }
+@supports (height: 100dvh) { html.yg { --yg-ekran: 100dvh; } }
 @media (max-width: 900px) { html.yg { --yg-ust: 56px; } html.yg.yg-ana { --yg-altb: calc(64px + env(safe-area-inset-bottom)); } }
 
 /* Sayfa geçişi: menü yerinde durur, içerik yumuşakça değişir, seçili sekme kayar */
@@ -51,7 +52,7 @@ html.yg :is(.yg-hesap, .yg-menu__bas) i { flex: none; width: 32px; height: 32px;
 html.yg .yg-hesap[aria-expanded=true] { background: var(--yg-ton); }
 @media (hover: hover) { html.yg .yg-yol a:hover { color: var(--yg-yazi); } html.yg .yg-hesap:hover { background: var(--yg-ton); } html.yg .yg-menu__satir:hover { background: var(--yg-zemin); } }
 
-html.yg .yg-menu { position: absolute; z-index: 5; right: 16px; top: calc(100% + 8px); width: 288px; max-height: calc(100dvh - 100px); overflow: auto; padding: 8px; border-radius: 16px; background: #fff; box-shadow: var(--yg-g3); transform-origin: calc(100% - 24px) 0; animation: yg-ac 180ms var(--yg-yay); }
+html.yg .yg-menu { position: absolute; z-index: 5; right: 16px; top: calc(100% + 8px); width: 288px; max-height: calc(var(--yg-ekran) - 100px); overflow: auto; padding: 8px; border-radius: 16px; background: #fff; box-shadow: var(--yg-g3); transform-origin: calc(100% - 24px) 0; animation: yg-ac 180ms var(--yg-yay); }
 html.yg .yg-menu.yg-kapaniyor { opacity: 0; transform: scale(.97); transition: opacity 120ms, transform 120ms; pointer-events: none; }
 @keyframes yg-ac { from { opacity: 0; transform: scale(.95); } }
 html.yg .yg-menu__bas { display: flex; align-items: center; gap: 12px; padding: 8px 8px 16px; }
@@ -214,9 +215,9 @@ html.yg.yg-sayim body.bottom-sheet-open { overflow: clip !important; }
    pencere kapanmadan geçilsin. Pencere arkada açık durur, dönünce olduğu gibi gelir (js/kabuk.js). */
 html.yg.jb-kabukta.yg-sayim:has(#countingBottomSheet:not(.hidden)) :is(.yg-alt, .yg-ust) { z-index: 111 !important; }
 html.yg.jb-kabukta #countingBottomSheet { bottom: var(--yg-altb) !important; }
-html.yg.jb-kabukta #countingBottomSheet .counting-bottom-sheet-content { max-height: calc(100dvh - var(--yg-altb) - var(--yg-ust) - env(safe-area-inset-top) - 8px) !important; }
+html.yg.jb-kabukta #countingBottomSheet .counting-bottom-sheet-content { max-height: calc(var(--yg-ekran) - var(--yg-altb) - var(--yg-ust) - env(safe-area-inset-top) - 8px) !important; }
 @media (max-width: 900px) {
-    html.yg.jb-kabukta #countingBottomSheet .counting-bottom-sheet-content { max-height: calc(100dvh - var(--yg-altb) - max(12px, env(safe-area-inset-top))) !important; }
+    html.yg.jb-kabukta #countingBottomSheet .counting-bottom-sheet-content { max-height: calc(var(--yg-ekran) - var(--yg-altb) - max(12px, env(safe-area-inset-top))) !important; }
     html.yg.jb-kabukta.yg-sayim:has(#countingBottomSheet:not(.hidden)) .yg-ust { z-index: 34 !important; }
     html.yg.jb-kabukta #countingBottomSheet .counting-bottom-sheet-content > .border-t:last-child { padding-bottom: 10px !important; }
 }

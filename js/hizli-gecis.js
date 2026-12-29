@@ -20,7 +20,7 @@
        Açan düğme: `data-yeni-gorunum`. Ekran bozulursa adres sonuna ?yg=0 kapatır.
        YG aynı zamanda sitenin sürümüdür (hesap menüsünde "Sürüm 29.12.7": gün, ay,
        o günün kaçıncı yayını, a = 1). Her yayında `araclar/surum-artir.py` artırır. */
-    var YG = '20261229g';
+    var YG = '20261229h';
     var YG_ANAHTAR = 'jb_yeni_gorunum';
     var YG_SAYFA = /^\/(siparisler|arama|sayim|ajanda|yardimcilar|kaldirma|terminal|asistan|itiraz|telegram|hesaplama|mal-kabul|sifirlanan|dusuk-stok|eksikler)\/(index\.html)?$|^\/admin(\.html)?$/;
     var ygAcik = false;
@@ -123,13 +123,22 @@
     if (kabuk) {
         /* Sayfanın kalanı <plaintext> içinde yazı olarak kalır, çalışmaz; aynı
            sayfa çerçevede açılır. Kabuk inmezse sayfa eski yolla açılır. */
-        document.write('<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">' +
+        /* Android, alttaki tuşların payını yalnız dış pencereye bildiriyor;
+           çerçevedeki sayfa 0 sanıp çubuğunu tuşların altına çiziyordu. Orada
+           ekranın altına uzanılmaz: tarayıcı sayfayı tuşların üstünde bitirir.
+           Yine de pay bildirirse kabuk o kadar kısalır (jb-pay, js/kabuk.js). */
+        var android = /Android/i.test(navigator.userAgent);
+        if (android) document.documentElement.classList.add('jb-pay');
+        document.write('<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no' + (android ? '' : ', viewport-fit=cover') + '">' +
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">' +
             '<meta name="apple-mobile-web-app-title" content="Jet Barkod"><meta name="theme-color" content="#1e293b"><link rel="manifest" href="/manifest.json"><title>Jet Barkod</title>' +
             '<link rel="icon" type="image/png" href="/assets/logo.png?v=2"><link rel="apple-touch-icon" sizes="180x180" href="/assets/logo.png?v=2">' +
             '<style>html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#f3f5f8}#kabuk{position:absolute;top:0;left:0;width:100%;height:100vh;height:100dvh}' +
             /* iPhone'da ana ekrandan açılınca 100% ve dvh, durum çubuğu kadar kısa ölçülüyor; altta boş şerit kalıyordu */
-            '@media (display-mode:standalone){html,body,#kabuk{height:100vh}}' +
+            '@supports (-webkit-touch-callout:none){@media (display-mode:standalone){html,body,#kabuk{height:100vh}}}' +
+            'html.jb-pay,html.jb-pay body{background:#fff}html.jb-pay #kabuk{height:calc(100vh - env(safe-area-inset-bottom,0px))}' +
+            /* env() içeren satır çözülemezse yok sayılmaz, yükseklik 0 olur: dvh bilmeyen tarayıcıya hiç verilmez */
+            '@supports (height:100dvh){html.jb-pay #kabuk{height:calc(100dvh - env(safe-area-inset-bottom,0px))}}' +
             '#kabuk iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;pointer-events:none}#kabuk iframe.acik{visibility:visible;pointer-events:auto}' +
             '#kabukUyari{position:fixed;z-index:2;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));margin:auto;max-width:360px;box-sizing:border-box;padding:12px 16px;border-radius:12px;background:#101828;color:#fff;font:600 13px/20px "DM Sans",system-ui,sans-serif;text-align:center;opacity:0;visibility:hidden;transition:opacity 140ms}#kabukUyari.acik{opacity:1;visibility:visible}</style>' +
             '<script src="/js/kabuk.js?v=' + YG + '" onerror="sessionStorage.setItem(\'jb_kabuk_yok\',1);location.reload()"><\/script>' +

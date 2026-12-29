@@ -226,6 +226,13 @@
     // sekmeye döner.
     // ------------------------------------------------------------------
 
+    /* iPhone'da ana ekrandan açılan uygulamada geri tuşu yok, yalnız sistemin
+       "kenardan geri" hareketi var. Geçmişte kayıt bulursa sayfanın eski resmini
+       kendisi kaydırıyor: siparişten parmakla çıkarken aynı anda öbür sekmeye de
+       geçiyordu. Orada kayıt biriktirilmez; açık pencereyi `kenarDinle` kapatır. */
+    var TEK_KAYIT = navigator.standalone === true;
+    var KENAR = 24, KENAR_YOL = 60;
+
     var OTURUM = Date.now();
     var girdi = [], yer = 0;
 
@@ -234,7 +241,7 @@
 
     function gecmisYaz(ekle) {
         var y = simdi();
-        if (ayni(girdi[yer], y)) ekle = false;
+        if (TEK_KAYIT || ayni(girdi[yer], y)) ekle = false;
         // Kapanan pencerenin boşta kalan kaydı yeniden kullanılır: geçmiş şişmez
         else if (ekle && ayni(girdi[yer], girdi[yer - 1])) ekle = false;
         if (ekle) { yer++; girdi.length = yer; }
@@ -247,6 +254,23 @@
         if (!c || c.katman <= 0) return;
         c.katman--;
         sessiz(function () { c.win.dispatchEvent(new c.win.PopStateEvent('popstate', { state: null })); });
+    }
+
+    /** Sol kenardan sağa çekiş açık pencereyi kapatır. Hareketi sayfa kendisi
+        yürütüyorsa (sipariş) karışılmaz. Kaydırmayı bekletmez: hepsi pasif. */
+    function kenarDinle(win, c) {
+        var k = null, pasif = { passive: true };
+        win.addEventListener('touchstart', function (e) {
+            var t = e.touches[0];
+            k = e.touches.length === 1 && c.katman > 0 && t.clientX < KENAR ? { x: t.clientX, y: t.clientY } : null;
+        }, pasif);
+        win.addEventListener('touchmove', function (e) { if (k && e.defaultPrevented) k = null; }, pasif);
+        win.addEventListener('touchcancel', function () { k = null; }, pasif);
+        win.addEventListener('touchend', function (e) {
+            var t = e.changedTouches[0], dx = k ? t.clientX - k.x : 0;
+            if (k && dx > KENAR_YOL && dx > 1.4 * Math.abs(t.clientY - k.y)) { katmanKapat(c); if (c.ad === aktif) gecmisYaz(false); }
+            k = null;
+        }, pasif);
     }
 
     window.addEventListener('popstate', function (e) {
@@ -287,6 +311,7 @@
         ['pointerdown', 'keydown'].forEach(function (t) {
             win.addEventListener(t, function () { c.dokunuldu = true; c.sonZ = sonDokunma = Date.now(); }, { capture: true, passive: true });
         });
+        if (TEK_KAYIT) kenarDinle(win, c);
         return {
             gorunur: function () { return gorunur(c.ad); },
             onde: function () { return c.ad === aktif; },
@@ -384,8 +409,19 @@
         olustur(HEP_ACIK, '/' + HEP_ACIK + '/');
     }
 
+    /* Kabuk görünen alandan uzun kalmasın: eski Android tarayıcıları adres
+       çubuğunu (100dvh bilmiyor), bazıları alttaki tuşları yüksekliğe katıyor;
+       alt çubuk ekranın dışında kalıyordu. iPhone'da ölçü doğru, dokunulmaz. */
+    function boyUydur() {
+        if (!document.documentElement.classList.contains('jb-pay')) return;
+        kap.style.height = '';
+        if (kap.offsetHeight > window.innerHeight + 1) kap.style.height = window.innerHeight + 'px';
+    }
+
     window.JBKabukBasla = function () {
         kap = document.getElementById('kabuk');
+        boyUydur();
+        window.addEventListener('resize', boyUydur);
         var ad = adi(location.pathname), adres = location.href;
         hedef = ad;
         var ac = function () {

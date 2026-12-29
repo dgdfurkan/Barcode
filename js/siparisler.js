@@ -694,10 +694,16 @@
         return siparisler;
     }
 
+    function sureImzasi(siparisler) { return siparisler.map(gecenSure).join('|'); }
+
     function imzaCikar(siparisler) {
         return siparisler.map(function (s) {
-            // Paket ve teslimat bilgisi de imzada: yoksa başka cihazdaki "Paketle" ekrana düşmüyordu
+            /* Kartta görünen her şey imzada. Biri eksik kalınca o değişiklik ekrana
+               düşmüyor, siparişten çıkınca hepsi birden yer değiştiriyordu
+               (kurye ataması, sütun, toplayıcı, banko böyleydi). */
             return s.id + ':' + s.toplama_durumu + ':' + s.durum + ':' + (s.paketlendi_at || '') + ':' +
+                   [s.kolon, s.kurye, s.kurye_foto, s.toplayici, s.toplayici_foto, s.banko, s.poset_sayisi, s.toplam_adet, s.sepet_zamani, s.eksik_urun_var]
+                       .map(function (x) { return x == null ? '' : x; }).join('~') + ':' +
                    (s.adres ? 1 : 0) + (s.musteri_notu ? 1 : 0) + ':' +
                    (s.urunler || []).filter(function (u) { return u.alindi; }).length +
                    '/' + (s.urunler || []).length;
@@ -774,7 +780,13 @@
            erken çıkıştan önce temizleniyor; kendi iç aralığı var, her
            turda istek atmıyor. */
         copToplama();
-        if (!zorla && imza === durum.sonImza) return;
+        if (!zorla && imza === durum.sonImza) {
+            /* Hiçbir şey değişmese de "19 dk." yazıları ilerlesin; siparişten
+               çıkınca hepsi birden atlamasın. */
+            var sureler = sureImzasi(yeni);
+            if (sureler !== durum.sureImzasi) { durum.sureImzasi = sureler; ciz(); }
+            return;
+        }
         /* Kurye alıp gitmiş ve eskimiş kayıtlar siliniyor; ekrana da
            girmiyorlar. Silme başarısız olursa liste yine de çizilir,
            yalnız o kayıt bir sonraki turda tekrar denenir. */
@@ -2127,7 +2139,17 @@
         }
     }
 
+    /* Sipariş kapanırken (ya da parmakla çekilirken) gelen haber listeyi
+       hareketin ortasında oynatmasın: çizim hareketin bitmesini bekler. */
+    var cizBekle = null, cizIlk = 0;
+
     function ciz() {
+        clearTimeout(cizBekle);
+        if (global.JBSiparisKaydir && global.JBSiparisKaydir.suruyor() && Date.now() - (cizIlk = cizIlk || Date.now()) < 4000) {
+            cizBekle = setTimeout(ciz, 120);
+            return;
+        }
+        cizIlk = 0;
         /* Kişi fotoğraflarını çizim öncesi ön-yükle: browser cache'e
            girsinler ki innerHTML sıfırlamalarında img mount edilir
            edilmez paint olsun, harften fotoğrafa zıplama olmasın. */
@@ -3538,6 +3560,7 @@
         var dokunmatik = false;
         try { dokunmatik = window.matchMedia('(pointer: coarse)').matches; } catch (e) { /* sessiz */ }
         var hazirSaati = null;
+        var sonX = 0;               // panelin ekrandaki yeri
 
         function hazirla() {
             if (!dokunmatik || !durum.secili || d) return;
@@ -3548,6 +3571,7 @@
 
         function stilYaz(x, w) {
             var p = Math.min(1, Math.max(0, x / w));
+            sonX = x;
             panel.style.transition = 'none';
             panel.style.transform = 'translate3d(' + x + 'px,0,0)';
             arkalar.forEach(function (a) {
@@ -3603,6 +3627,7 @@
         }
 
         global.JBSiparisKaydir = {
+            suruyor: function () { return !!(d && d.yon === 'x'); },
             sifirla: function () { if (!d || !d.bitiyor) sifirla(); },
             /* Sipariş açılıyor. Önceki dönüş sürüyorsa yarıda kesilir: yoksa
                dönüşün sonu yeni açılan siparişi de kapatıyordu. */
@@ -3613,15 +3638,18 @@
             },
             /* Düğmeyle kapanış: kaydırmanın son yarısını baştan sona oynat.
                Zaten kapanıyorsa ikinci çağrı yok sayılıyor (Esc'ye iki kez
-               basmak animasyonu yarıda kesmesin). */
+               basmak animasyonu yarıda kesmesin). Parmaktan bırakılmış panel
+               yerine otururken geri gelirse bulunduğu yerden kapanır: Android'in
+               geri hareketi önce dokunuşu iptal ediyor, sonra geri basıyor. */
             kapat: function (bitince) {
-                if (d && d.bitiyor) return;
+                if (d && d.bitiyor && d.kapaniyor) return;
                 var w = panel.getBoundingClientRect().width || window.innerWidth;
-                d = { bitiyor: true, yon: 'x', dx: 0, w: w, iz: [] };
+                var x0 = d && d.yon === 'x' ? Math.max(0, sonX) : 0;
+                d = { bitiyor: true, kapaniyor: true, yon: 'x', dx: 0, w: w, iz: [] };
                 golge.hidden = false;
                 panel.classList.add('sip-detay--suruk');
-                stilYaz(0, w);
-                sur(0, 0, true, function () {
+                stilYaz(x0, w);
+                sur(x0, 0, true, function () {
                     /* Panel ekran dışındayken aynı karede kapanıyor ve
                        stiller siliniyor: bir an geri görünme olmuyor. */
                     bitince();
@@ -3641,7 +3669,7 @@
             if (!durum.secili || e.touches.length !== 1 || azaltilmisHareket()) return;
             if (e.target.closest('input, textarea, select, [data-yatay]')) return;
             var t = e.touches[0];
-            d = { x0: t.clientX, y0: t.clientY, dx: 0, yon: null, bitiyor: false,
+            d = { x0: t.clientX, y0: t.clientY, dx: 0, yon: null, bitiyor: false, kenar: t.clientX < 32,
                   w: panel.getBoundingClientRect().width || window.innerWidth,
                   iz: [{ t: e.timeStamp, x: t.clientX }] };
         }, { passive: true });
@@ -3653,10 +3681,14 @@
             var dx = t.clientX - d.x0;
             var dy = t.clientY - d.y0;
             if (d.yon === null) {
+                // iPhone'un "kenardan geri" hareketi bizimkiyle birlikte başlamasın
+                if (d.kenar && dx > Math.abs(dy) && e.cancelable) e.preventDefault();
                 if (Math.abs(dx) + Math.abs(dy) < 10) return;
                 if (dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.4) {
                     d.yon = 'x';
-                    d.x0 = t.clientX;          // eşik payı panele yansımasın
+                    /* Yalnız eşik payı düşülüyor. Telefon meşgulken ilk hareket tek
+                       büyük adım olarak geliyor; hepsi silinince çekiş boşa gidiyordu. */
+                    d.x0 += 10;
                     golge.hidden = false;
                     panel.classList.add('sip-detay--suruk');
                 } else {
@@ -3691,6 +3723,7 @@
             var x = Math.max(0, d.dx);
             var kapat = !iptal && (x > d.w * 0.33 || (v > 0.45 && x > 24));
             d.bitiyor = true;
+            d.kapaniyor = kapat;
             if (kapat) hayaletBitis = Date.now() + 650;
             sur(x, kapat ? Math.max(0, v) : Math.min(0, v), kapat, function () {
                 if (kapat) {
