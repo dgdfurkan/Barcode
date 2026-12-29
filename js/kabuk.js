@@ -36,7 +36,8 @@
     var BEKLE_MS = 1200;                 // sayfa bu kadar sürede hazır olmazsa olduğu hâliyle gösterilir
     var HAZIRLA_MS = 2500;               // Siparişler arkada, ilk sayfa oturduktan sonra açılır
     var BAYAT_DOKUNMA_MS = 30 * 60 * 1000;
-    var TAZE_SOR_MS = 15 * 60 * 1000;
+    var TAZE_SOR_MS = 5 * 60 * 1000;
+    var ACILIS_MS = 10000;               // uygulama açıldıktan sonra, dokunulmadıysa kendisi yenilenebilir
     var ALT_SINIR = 3;                   // aynı anda açık duran yardımcı sayfa sayısı
 
     var kap = null;
@@ -284,7 +285,7 @@
         c.win = win;
         c.hazir = false; c.dokunuldu = false; c.katman = 0; c.bayat = false; c.haber = c.bildir = c.hap = null;
         ['pointerdown', 'keydown'].forEach(function (t) {
-            win.addEventListener(t, function () { c.dokunuldu = true; c.sonZ = Date.now(); }, { capture: true, passive: true });
+            win.addEventListener(t, function () { c.dokunuldu = true; c.sonZ = sonDokunma = Date.now(); }, { capture: true, passive: true });
         });
         return {
             gorunur: function () { return gorunur(c.ad); },
@@ -296,7 +297,7 @@
             gorunurlukDinle: function (is) { c.haber = is; },
             dinle: function (is, hap) { c.bildir = is; c.hap = hap || null; is({ sekme: UST[c.ad] || c.ad, sayi: sayi, bayat: bayatVar() }); },
             sayiYaz: function (n) { if (n !== sayi) { sayi = n; isaretle(hedef || aktif); } },
-            yenile: function () { location.reload(); },
+            yenile: function () { window.JBGuncelle('/' + aktif + '/'); },
             gecmis: {
                 state: null,
                 pushState: function () { c.katman++; if (c.ad === aktif) gecmisYaz(true); },
@@ -307,14 +308,38 @@
     }
 
     // ------------------------------------------------------------------
-    // Yeni sürüm: ekrandaki sayfa asla kendiliğinden yenilenmez
+    // Yeni sürüm
+    //
+    // Uygulama açıkken çıkan yeni sürüm üstte "Güncelle" düğmesiyle söylenir.
+    // Kendiliğinden yalnız telefonda ve iki durumda geçilir: uygulama yeni
+    // açılmış, henüz dokunulmamış; ya da yarım saattir dokunulmamış ve hiçbir
+    // sayfada açık pencere, yazılmış kutu yok. Bunun dışında ekrandaki sayfa
+    // asla yenilenmez: kalınan yer kaybolmasın.
     // ------------------------------------------------------------------
+
+    var acilisZ = Date.now(), sonDokunma = 0;
+
+    function kendiGecer() {
+        if (document.hidden || !matchMedia('(pointer: coarse)').matches || !bayatVar()) return false;
+        var an = Date.now();
+        if (an - (sessiz(function () { return +sessionStorage.getItem('jb_kendi_z'); }) || 0) < 60000) return false;
+        if (!sonDokunma) return an - acilisZ < ACILIS_MS || bosta(an - acilisZ);
+        return bosta(an - sonDokunma);
+    }
+    function bosta(ms) {
+        return ms > BAYAT_DOKUNMA_MS && !Object.keys(cerceve).some(function (a) { return yarimIs(cerceve[a]); });
+    }
+    function gerekirseGec() {
+        if (!kendiGecer()) return;
+        sessiz(function () { sessionStorage.setItem('jb_kendi_z', Date.now()); });
+        window.JBYenidenAc();   // haber geldiyse yeni sürüm inmiştir; koşul şimdi bakıldı, beklenmez
+    }
 
     function sw() { return navigator.serviceWorker && navigator.serviceWorker.controller; }
 
     function surumBak() {
         if (document.hidden || !sw()) return;
-        sw().postMessage({ tur: 'jb-hazirla', sayfalar: Object.keys(cerceve).map(function (a) { return '/' + a + '/'; }) });
+        sw().postMessage({ tur: 'jb-hazirla', ekrandaki: '/' + aktif + '/', sayfalar: Object.keys(cerceve).map(function (a) { return '/' + a + '/'; }) });
     }
     if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
         var c = e.data && e.data.tur === 'jb-sayfa-degisti' && cerceve[adi(e.data.yol)];
@@ -323,9 +348,14 @@
         if (c.ad !== aktif && c.ad !== hedef && !c.goruldu && !c.dokunuldu && c.win && !yarimIs(c)) { c.hazir = false; c.win.location.reload(); return; }
         c.bayat = true;
         isaretle(hedef || aktif);
+        gerekirseGec();
     });
     setInterval(surumBak, TAZE_SOR_MS);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(surumBak, 3000); });
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) return;
+        gerekirseGec();
+        setTimeout(surumBak, 600);
+    });
 
     // ------------------------------------------------------------------
     // Kısa uyarı

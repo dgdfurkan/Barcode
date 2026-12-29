@@ -79,8 +79,14 @@ html.yg .yg-rozet.yg-var { display: block; }
 html.yg .yg-rozet { position: absolute; box-shadow: 0 0 0 2px #fff; }
 html.yg .yg-alt .yg-rozet { top: -4px; left: calc(50% + 4px); }
 html.yg .yg-yol a .yg-rozet { position: absolute; top: -4px; right: -4px; }
-html.yg .yg-hesap.yg-yeni-surum i { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--yg-mavi); }
-html.yg .yg-menu .yg-menu__satir--yeni { color: var(--yg-mavi-k); font-weight: 600; }
+/* Yeni sürüm düğmesi ve hesap menüsündeki sürüm satırı (js/yeni-gorunum.js) */
+html.yg .yg-guncelle:not([hidden]) { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 80px; height: 32px; padding: 0 12px; box-sizing: border-box; border: 0; border-radius: 9px; background: var(--yg-mavi); color: #fff; font: 600 13px/20px 'DM Sans', system-ui, sans-serif; cursor: pointer; transition: background 100ms, transform 100ms; }
+html.yg .yg-guncelle::after { content: ''; position: absolute; inset: -6px; }
+html.yg .yg-guncelle:active { transform: scale(.97); }
+html.yg .yg-guncelle[aria-busy] { background: var(--yg-mavi-a); color: var(--yg-mavi-k); cursor: default; }
+html.yg .yg-sag > .yg-guncelle { margin-right: 4px; }
+html.yg .yg-menu__surum { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; margin-top: 8px; padding: 0 12px; border-top: 1px solid var(--yg-cizgi); color: var(--yg-soluk); font: 600 12px/16px 'DM Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+html.yg .yg-menu__surum em { font-style: normal; }
 @media (prefers-reduced-motion: no-preference) {
     html.yg .yg-rozet.yg-yeni { animation: yg-rozet 440ms var(--yg-yay) 2; }
     @keyframes yg-rozet { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.3); } }

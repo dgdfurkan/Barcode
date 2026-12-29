@@ -18,8 +18,9 @@
     /* YENİ GÖRÜNÜM (deneme). Yalnız bu tarayıcıda açıldıysa sayfaya giydirilir:
        css/yeni-gorunum.css + js/yeni-gorunum.js. Kapalıyken hiçbir şey yüklenmez.
        Açan düğme: `data-yeni-gorunum`. Ekran bozulursa adres sonuna ?yg=0 kapatır.
-       İki dosyadan biri değişince YG artırılır; admin.html'de de aynı satır var. */
-    var YG = '20261229f';
+       YG aynı zamanda sitenin sürümüdür (hesap menüsünde "Sürüm 29.12.7": gün, ay,
+       o günün kaçıncı yayını, a = 1). Her yayında `araclar/surum-artir.py` artırır. */
+    var YG = '20261229g';
     var YG_ANAHTAR = 'jb_yeni_gorunum';
     var YG_SAYFA = /^\/(siparisler|arama|sayim|ajanda|yardimcilar|kaldirma|terminal|asistan|itiraz|telegram|hesaplama|mal-kabul|sifirlanan|dusuk-stok|eksikler)\/(index\.html)?$|^\/admin(\.html)?$/;
     var ygAcik = false;
@@ -39,6 +40,24 @@
         acik: ygAcik,
         ac: function (adres) { try { localStorage.setItem(YG_ANAHTAR, '1'); } catch (e) { return; } adres ? pencere.location.assign(adres) : pencere.location.reload(); },
         kapat: function () { try { localStorage.removeItem(YG_ANAHTAR); } catch (e) { /* zaten kapalı */ } pencere.location.replace(location.pathname + location.hash); if (location.hash || sekme) pencere.location.reload(); }
+    };
+
+    window.JBYenidenAc = function () { pencere.location.replace(pencere.location.pathname + pencere.location.search); };
+
+    /** Yeni sürümü indirir, sonra yeniler: önce yenilense eski kopya açılırdı. */
+    window.JBGuncelle = function (yol) {
+        var bitti = false, s = navigator.serviceWorker && navigator.serviceWorker.controller;
+        // İndiyse kopyadan açılır (ağ beklenmez), inmediyse sunucudan istenir
+        function yenile(e) {
+            if (bitti) return;
+            bitti = true;
+            e && e.data ? window.JBYenidenAc() : pencere.location.reload();
+        }
+        if (!s) { yenile(); return; }
+        var k = new MessageChannel();
+        k.port1.onmessage = yenile;
+        s.postMessage({ tur: 'jb-guncelle', yol: yol || location.pathname }, [k.port2]);
+        setTimeout(yenile, 8000);
     };
 
     /** Başka sayfaya geçiş. Kabukta sekme değişir, dışında sayfa açılır. */

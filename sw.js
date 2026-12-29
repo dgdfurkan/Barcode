@@ -13,6 +13,8 @@
  *   Ana sayfalar          Geçişte son kopya anında açılır, arkada tazelenir;
  *   (ANINDA listesi)      yeni sürüm bir sonraki geçişte gelir. Yenile'ye
  *                         basınca ya da kopya 12 saati geçince önce ağ.
+ *                         Uygulama yeni açılıyorsa (ana ekrandaki simge) yeni
+ *                         sürüm en çok 1,2 saniye beklenir, varsa o açılır.
  *   Öbür sayfalar         Önce ağ, tarayıcı önbelleği atlanarak (no-cache).
  *                         Ağ 4 saniyede gelmezse son kopya açılır.
  *   Sürümlü dosya         Önbellekten. Yoksa ağdan alınır, saklanır. Eski
@@ -35,6 +37,8 @@ const DOSYA = 'jb-1-dosya';          // adı değişmedi: telefonlar dosyaları 
 const SAYFA_BEKLEME_MS = 4000;
 const SAYFA_OMUR_MS = 12 * 3600 * 1000;   // bundan eski kopya anında açılmaz
 const HAZIRLA_ARALIK_MS = 10 * 60 * 1000;
+const EKRANDAKI_ARALIK_MS = 20 * 1000;    // ekrandaki sayfa daha sık sorulur
+const ACILIS_BEKLEME_MS = 1200;
 const ZAMAN = 'x-jb-zaman';
 const ANINDA = ['siparisler', 'arama', 'sayim', 'ajanda', 'yardimcilar', 'terminal', 'dusuk-stok', 'eksikler',
     'kaldirma', 'hesaplama', 'mal-kabul', 'sifirlanan', 'telegram', 'itiraz', 'asistan'].map((a) => '/' + a + '/');
@@ -86,6 +90,7 @@ async function sayfaGetir(e) {
     const istek = e.request;
     const kutu = await caches.open(SAYFA);
     const yol = new URL(istek.url).pathname;
+    if (yol === '/') { kokZ = Date.now(); acilisSonu = 0; }
     const aninda = ANINDA.includes(yol);
     const eski = await kutu.match(aninda ? yol : istek, { ignoreSearch: true });
 
@@ -93,8 +98,21 @@ async function sayfaGetir(e) {
     const tazeIstendi = Date.now() - (tazeIste.get(yol) || 0) < 10000;
     tazeIste.delete(yol);
     if (aninda && eski && !tazeIstendi && istek.cache === 'default' && Date.now() - zamani(eski) < SAYFA_OMUR_MS) {
-        e.waitUntil(sayfaTazele(yol).then((d) => d && degistiDe(yol)).catch(() => {}));
-        return eski;
+        sonVerilen.set(yol, zamani(eski));
+        if (Date.now() - zamani(eski) < 5000) return eski;      // az önce soruldu
+        const tazele = sayfaTazele(yol);
+        let verilen = eski;
+        const yayinda = !!yayinTazeleniyor;                     // yeni yayın şu anda iniyor
+        if (yayinda || Date.now() - kokZ < 8000) {
+            // Sayfa ve kabuktaki çerçevesi aynı süreyi paylaşır: açılış en çok bir kez beklenir
+            if (!acilisSonu) acilisSonu = Date.now() + ACILIS_BEKLEME_MS;
+            await zamanAsimi(tazele, yayinda ? ACILIS_BEKLEME_MS : Math.max(0, acilisSonu - Date.now())).catch(() => {});
+            verilen = (await kutu.match(yol)) || eski;
+        }
+        const yeniVerildi = zamani(verilen) !== zamani(eski);
+        sonVerilen.set(yol, zamani(verilen));
+        e.waitUntil(tazele.then((d) => d && (yeniVerildi ? hepsiniTazele(yol) : degistiDe(yol))).catch(() => {}));
+        return verilen;
     }
 
     /* `no-cache`: GitHub Pages sayfayı 10 dakika önbellekte tutturuyor.
@@ -153,7 +171,21 @@ function varliklar(metin, yol) {
     return kume;
 }
 
+/** Yeni Görünüm'ün dosyalarını sayfa değil js/hizli-gecis.js ister. Yalnız bu
+    telefonda kullanılıyorsa sayfayla birlikte iner: yeni sürüm beklemeden açılsın. */
+async function ygDosyalari(metin, dosya) {
+    const m = /hizli-gecis\.js\?v=(\w+)/.exec(metin);
+    if (!m || !(await dosya.match('/js/yeni-gorunum.js', { ignoreSearch: true }))) return [];
+    return ['/js/kabuk.js', '/js/yeni-gorunum.js', '/css/yeni-gorunum.css'].map((a) => self.location.origin + a + '?v=' + m[1]);
+}
+
 const sureniSayfalar = new Map();
+
+// Sayfanın en son hangi kopyası verildi: yenisini almış sayfaya "yeni sürüm var" denmez
+const sonVerilen = new Map();
+
+// Ana ekrandaki simge '/' adresini açar: uygulama en son ne zaman baştan açıldı
+let kokZ = 0, acilisSonu = 0;
 
 // Kabuk yenilendi (js/kabuk.js): bu sayfanın sıradaki açılışı kopyadan olmasın
 const tazeIste = new Map();
@@ -173,7 +205,9 @@ function hepsiniTazele(haric, bekle) {
         const kutu = await caches.open(SAYFA);
         for (const yol of ANINDA) {
             if (yol === haric || !(await kutu.match(yol))) continue;
-            if (await sayfaTazele(yol).catch(() => false)) await haberVer(yol);
+            if (!(await sayfaTazele(yol).catch(() => false))) continue;
+            const yeni = await kutu.match(yol);
+            if (!yeni || sonVerilen.get(yol) !== zamani(yeni)) await haberVer(yol);
         }
     })().catch(() => {}).then(() => { yayinTazeleniyor = null; });
     return yayinTazeleniyor;
@@ -201,7 +235,7 @@ function sayfaTazele(yol) {
 
         const dosya = await caches.open(DOSYA);
         const eksik = [];
-        for (const u of varliklar(metin, yol)) if (!(await dosya.match(u))) eksik.push(u);
+        for (const u of [...varliklar(metin, yol), ...(await ygDosyalari(metin, dosya))]) if (!(await dosya.match(u))) eksik.push(u);
         for (let i = 0; i < eksik.length; i += 6) {
             await Promise.all(eksik.slice(i, i + 6).map(async (u) => {
                 const y = await fetch(u);
@@ -239,7 +273,9 @@ async function eskileriSil() {
     const kutu = await caches.open(SAYFA);
     for (const k of await kutu.keys()) {
         const y = await kutu.match(k);
-        if (y) varliklar(await y.text(), new URL(k.url).pathname).forEach((u) => gerekli.add(u));
+        if (!y) continue;
+        const metin = await y.text();
+        [...varliklar(metin, new URL(k.url).pathname), ...(await ygDosyalari(metin, dosya))].forEach((u) => gerekli.add(u));
     }
     // cache.keys() ekleme sırasıyla döner: sondaki en yenisi
     await Promise.all(cok.map((l) => Promise.all(
@@ -257,6 +293,14 @@ self.addEventListener('message', (e) => {
         e.waitUntil(hepsiniTazele(d.yol, 2500));
         return;
     }
+    // "Güncelle"ye basıldı: yeni sürüm inince haber verilir, sayfa ondan sonra yenilenir
+    if (d && d.tur === 'jb-guncelle') {
+        e.waitUntil(sayfaTazele(d.yol).then(() => 1, () => 0).then((oldu) => {
+            if (e.ports[0]) e.ports[0].postMessage(oldu);
+            return hepsiniTazele(d.yol);
+        }));
+        return;
+    }
     if (!d || d.tur !== 'jb-hazirla') return;
     e.waitUntil((async () => {
         if (d.yenilendi && ANINDA.includes(d.yenilendi)) {
@@ -267,7 +311,7 @@ self.addEventListener('message', (e) => {
         for (const yol of (Array.isArray(d.sayfalar) ? d.sayfalar : [])) {
             if (!ANINDA.includes(yol)) continue;
             const eski = await kutu.match(yol);
-            if (eski && Date.now() - zamani(eski) < HAZIRLA_ARALIK_MS) continue;
+            if (eski && Date.now() - zamani(eski) < (yol === d.ekrandaki ? EKRANDAKI_ARALIK_MS : HAZIRLA_ARALIK_MS)) continue;
             if (await sayfaTazele(yol).catch(() => false)) await degistiDe(yol);
         }
     })());
