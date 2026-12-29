@@ -103,6 +103,12 @@
                 return '<a href="/' + a[0] + '/" data-yg-sekme="' + a[0] + '"' + (a[0] === yol ? ' class="yg-secili" aria-current="page"' : '') + '><i>' + svg(a[0]) + rozet(a[0]) + '</i><span>' + (a[2] || a[1]) + '</span></a>';
             }).join(''));
             alt.setAttribute('aria-label', 'Sayfalar');
+            hap = oge('b', 'yg-hap', '<i></i>');
+            hap.setAttribute('aria-hidden', 'true');
+            alt.insertBefore(hap, alt.firstChild);
+            hapSira = sira(yol);
+            hap.style.setProperty('--sira', hapSira);
+            alt.addEventListener('touchstart', function () { /* Safari :active'i ancak dinleyici varsa uygular */ }, { passive: true });
             document.body.insertBefore(alt, ust.nextSibling);
             // Açık sayfanın sekmesine basınca sayfa yenilenmez, en üste döner
             [ust, alt].forEach(function (n) {
@@ -113,14 +119,63 @@
                 });
             });
         }
-        if (window.JBSekme) window.JBSekme.dinle(sekmeYaz);
+        if (window.JBSekme) window.JBSekme.dinle(sekmeYaz, hap && { yer: hapYer, gir: function (dan) { hapGit(hapSira, dan); } });
     }
 
     /* Kabukta (js/kabuk.js) menü hep aynı kalır: basılan sekme hemen seçilir,
        paketlenmemiş sipariş sayısı her sayfada Siparişler'in üstünde durur. */
     function rozet(a) { return a === 'siparisler' && window.JBSekme && yol !== 'siparisler' ? '<em class="yg-rozet" aria-hidden="true"></em>' : ''; }
     var sonSayi = null;
+
+    /* Alt çubuğun işareti sekmeden sekmeye kayar. Kabukta her sayfanın kendi
+       çubuğu var: giden ve gelen sayfa aynı hareketi aynı anda oynatır, göz tek
+       çubuk görür. Hareket yalnız transform; sayfa o sırada yüklense de akar. */
+    var hap = null, hapSira = -1, hapOynayan = [];
+    var HAP_MS = 280, HAP_EGRI = 'cubic-bezier(.4, 0, .2, 1)';   // motion.css --motion-ease-standard
+    function sira(ad) { return ANA.findIndex(function (a) { return a[0] === ad; }); }
+    function hucre() { return (window.innerWidth - 8) / ANA.length; }
+    /** İşaretin ekranda şu an durduğu yer, sekme sırası cinsinden (yoldaysa ara değer). */
+    function hapYer() {
+        if (!hap || !hap.offsetParent) return null;
+        return hapSira + new DOMMatrixReadOnly(getComputedStyle(hap).transform).m41 / hucre();
+    }
+    function hapGit(yeni, dan) {
+        if (!hap || yeni < 0) return;
+        hapOynayan.forEach(function (a) { a.cancel(); });
+        hapOynayan = [];
+        hapSira = yeni;
+        hap.style.setProperty('--sira', yeni);
+        var fark = dan == null ? 0 : dan - yeni, pay = Math.min(1, Math.abs(fark));
+        if (pay < 0.02 || !hap.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        var ikon = sec('.yg-alt [data-yg-sekme="' + ANA[yeni][0] + '"] svg');
+        hapOynayan = [
+            hap.animate([{ transform: 'translateX(' + fark * hucre() + 'px)' }, { transform: 'translateX(0)' }], { duration: HAP_MS, easing: HAP_EGRI }),
+            hap.firstChild.animate([{ transform: 'scale(1)' }, { transform: 'scale(' + (1 + 0.22 * pay) + ', ' + (1 - 0.1 * pay) + ')', offset: 0.42 }, { transform: 'scale(1)' }], { duration: HAP_MS, easing: 'ease-in-out' }),
+            ikon.animate([{ transform: 'scale(' + (1 - 0.16 * pay) + ')' }, { transform: 'scale(1)' }], { duration: HAP_MS, easing: 'cubic-bezier(.34, 1.4, .64, 1)' })
+        ];
+        /* Kareleri biz sayıyoruz: iPhone yeni sayfayı ekrana koyarken birkaç kare
+           atlıyor, kendi hâline bırakılan hareketin ilk yarısı görünmüyordu.
+           Kareler düzene girene kadar (en çok 160 ms) işaret yerinde bekler,
+           sonra geciken kare en çok 24 ms sayılır: hareket atlamaz. */
+        var oynayan = hapOynayan, t = 0, onceki = null, ilk = null, duzgun = 0;
+        oynayan.forEach(function (a) { a.pause(); });
+        requestAnimationFrame(function adim(simdi) {
+            if (oynayan !== hapOynayan) return;
+            var ara = onceki === null ? 99 : simdi - onceki;
+            onceki = simdi;
+            if (ilk === null) ilk = simdi;
+            if (duzgun < 3 && simdi - ilk < 160) duzgun = ara < 22 ? duzgun + 1 : 0;
+            else t += Math.min(24, Math.max(0, ara));
+            if (t >= HAP_MS) { oynayan.forEach(function (a) { a.cancel(); }); hapOynayan = []; return; }
+            oynayan.forEach(function (a) { a.currentTime = t; });
+            requestAnimationFrame(adim);
+        });
+    }
+
     function sekmeYaz(d) {
+        var yeniSira = sira(d.sekme);
+        // Arkadaki sayfanın işareti kendi yerine sessizce döner
+        if (hap && yeniSira !== hapSira) hapGit(yeniSira, window.JBSekme.onde() ? hapYer() : null);
         hepsi('[data-yg-sekme]').forEach(function (a) {
             var s = a.getAttribute('data-yg-sekme') === d.sekme;
             if (a.classList.contains('yg-secili') !== s) a.classList.toggle('yg-secili', s);

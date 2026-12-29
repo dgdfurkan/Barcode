@@ -19,7 +19,7 @@
        css/yeni-gorunum.css + js/yeni-gorunum.js. Kapalıyken hiçbir şey yüklenmez.
        Açan düğme: `data-yeni-gorunum`. Ekran bozulursa adres sonuna ?yg=0 kapatır.
        İki dosyadan biri değişince YG artırılır; admin.html'de de aynı satır var. */
-    var YG = '20261229e';
+    var YG = '20261229f';
     var YG_ANAHTAR = 'jb_yeni_gorunum';
     var YG_SAYFA = /^\/(siparisler|arama|sayim|ajanda|yardimcilar|kaldirma|terminal|asistan|itiraz|telegram|hesaplama|mal-kabul|sifirlanan|dusuk-stok|eksikler)\/(index\.html)?$|^\/admin(\.html)?$/;
     var ygAcik = false;

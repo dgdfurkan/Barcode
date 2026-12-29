@@ -58,7 +58,7 @@
 
     function olustur(ad, adres) {
         var e = document.createElement('iframe');
-        var c = { ad: ad, el: e, win: null, hazir: false, dokunuldu: false, sonZ: Date.now(), katman: 0, bayat: false, haber: null, bildir: null };
+        var c = { ad: ad, el: e, win: null, hazir: false, dokunuldu: false, sonZ: Date.now(), katman: 0, bayat: false, haber: null, bildir: null, hap: null };
         cerceve[ad] = c;
         e.title = ad;
         e.setAttribute('tabindex', '-1');
@@ -177,6 +177,7 @@
     function goster(c, yaz) {
         var once = cerceve[aktif];
         if (once === c) return;
+        var hapYeri = once && once.hap ? sessiz(once.hap.yer) : null;
         if (once) {
             if (UST[once.ad] && UST[once.ad] !== (UST[c.ad] || c.ad)) altSon[UST[once.ad]] = once.ad;
             else if (UST[once.ad]) delete altSon[UST[once.ad]];
@@ -191,6 +192,7 @@
             once.el.classList.remove('acik');
             sessiz(function () { var o = once.win.document.activeElement; if (o && o !== once.win.document.body) o.blur(); });
         }
+        if (c.hap) sessiz(function () { c.hap.gir(hapYeri); });
         document.title = sessiz(function () { return c.win.document.title; }) || document.title;
         gecmisYaz(yaz);
         sessiz(function () { c.win.focus(); });
@@ -280,7 +282,7 @@
         var ad = adi(win.location.pathname);
         if (ad !== c.ad) return null;
         c.win = win;
-        c.hazir = false; c.dokunuldu = false; c.katman = 0; c.bayat = false; c.haber = c.bildir = null;
+        c.hazir = false; c.dokunuldu = false; c.katman = 0; c.bayat = false; c.haber = c.bildir = c.hap = null;
         ['pointerdown', 'keydown'].forEach(function (t) {
             win.addEventListener(t, function () { c.dokunuldu = true; c.sonZ = Date.now(); }, { capture: true, passive: true });
         });
@@ -292,7 +294,7 @@
             git: git,
             hazir: function () { hazirOldu(c); },
             gorunurlukDinle: function (is) { c.haber = is; },
-            dinle: function (is) { c.bildir = is; is({ sekme: UST[c.ad] || c.ad, sayi: sayi, bayat: bayatVar() }); },
+            dinle: function (is, hap) { c.bildir = is; c.hap = hap || null; is({ sekme: UST[c.ad] || c.ad, sayi: sayi, bayat: bayatVar() }); },
             sayiYaz: function (n) { if (n !== sayi) { sayi = n; isaretle(hedef || aktif); } },
             yenile: function () { location.reload(); },
             gecmis: {

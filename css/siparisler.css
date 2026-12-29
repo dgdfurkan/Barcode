@@ -1899,6 +1899,12 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 }
 .sip-geri-golge[hidden] { display: none; }
 .sip-detay--suruk { box-shadow: -16px 0 40px rgba(16, 24, 40, 0.22); will-change: transform; }
+/* Telefonda listenin katmanı hep hazır dursun: siparişten dönerken kurulunca
+   ekran donuyordu. Bilgisayarda yok, orada yazının keskinliğini bozar. */
+@media (pointer: coarse) {
+    .sip-sayfa { will-change: transform; }
+    .sip-geri-golge { will-change: opacity; }
+}
 
 /* ---- Kişi fotoğrafı ---- */
 button.sip-avatar { padding: 0; border: 0; cursor: zoom-in; font: inherit; }

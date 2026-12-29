@@ -3372,7 +3372,10 @@
     function detayiGercektenKapat() {
         durum.secili = null;
         durum.detayImzasi = '';
-        ciz();
+        detayiCiz();
+        /* Liste sipariş açıkken de güncel tutuluyor; bütün kartların
+           denetlenmesi hareketin son karesine binmesin. */
+        setTimeout(ciz, 80);
     }
 
     /** Ekrandaki geri düğmesi, kaydırma sonu, Esc. */
@@ -3390,6 +3393,7 @@
 
     function siparisAc(id) {
         var tumu = durum.siparisler;
+        if (global.JBSiparisKaydir) global.JBSiparisKaydir.aciliyor();
         stokSifirla();
         durum.secili = tumu.filter(function (s) { return s.id === id; })[0] || null;
         durum.detayImzasi = '';
@@ -3501,7 +3505,7 @@
        soldan hafifçe kayarak geliyor, aradaki gölge açılıyor. Bırakınca
        karar mesafeye VE hıza göre: ekranın üçte birini geçtiyse ya da hızlı
        bir fiske attıysa kapanıyor, yoksa yaya gibi yerine dönüyor. Kalan
-       yol hızla orantılı sürede tamamlanıyor, yani hareket elden kopmuyor.
+       yol parmağın hızından devam ediyor, yani hareket elden kopmuyor.
 
        Eskiden yalnız sol kenardan 30 piksellik şeritten başlıyordu ve
        eşik sabit 70 pikseldi; parmak kenarı ıskalayınca hiç çalışmıyordu.
@@ -3523,28 +3527,69 @@
         golge.setAttribute('aria-hidden', 'true');
         document.body.appendChild(golge);
 
-        var EGRI = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
         var PARALAKS = 0.28;
         var d = null;
         var kare = 0;
-        var bitisSaati = null;
         var hayaletBitis = 0;
+        /* Dönüş hareketi başlarken iPhone panelin ve uzun listenin katmanını
+           o anda kuruyordu: ekran donuyor, hareketin ortası hiç görünmüyordu.
+           Telefonda katmanlar sipariş açılıp oturunca boşta hazırlanıyor
+           (liste için css `.sip-sayfa`). Bilgisayarda gerek yok. */
+        var dokunmatik = false;
+        try { dokunmatik = window.matchMedia('(pointer: coarse)').matches; } catch (e) { /* sessiz */ }
+        var hazirSaati = null;
 
-        function stilYaz(gecis, x, w) {
+        function hazirla() {
+            if (!dokunmatik || !durum.secili || d) return;
+            panel.classList.add('sip-detay--suruk');
+            golge.hidden = false;
+            stilYaz(0, panel.getBoundingClientRect().width || window.innerWidth);   // panelin arkasında, görünmüyor
+        }
+
+        function stilYaz(x, w) {
             var p = Math.min(1, Math.max(0, x / w));
-            panel.style.transition = gecis ? 'transform ' + gecis : 'none';
+            panel.style.transition = 'none';
             panel.style.transform = 'translate3d(' + x + 'px,0,0)';
             arkalar.forEach(function (a) {
-                a.style.transition = gecis ? 'transform ' + gecis : 'none';
+                a.style.transition = 'none';
                 a.style.transform = 'translate3d(' + (-PARALAKS * w * (1 - p)) + 'px,0,0)';
             });
-            golge.style.transition = gecis ? 'opacity ' + gecis : 'none';
+            golge.style.transition = 'none';
             golge.style.opacity = String(1 - p);
         }
 
+        /* Panel yerine kendi yayıyla oturuyor: parmağın bıraktığı yerden ve
+           hızdan başlıyor (hiz: px/ms). CSS geçişi kullanılmıyor, çünkü
+           iPhone geçişi başlatırken ~90 ms kare basmıyor, saat ise işliyor:
+           liste birden yerinde beliriyordu. Burada her kare en çok 24 ms
+           sayılıyor, geciken kare hareketi atlatmıyor. */
+        var YAY = 0.02;
+        function sur(x0, hiz, kapaniyor, bitince) {
+            var is = d, w = is.w;
+            var hedef = kapaniyor ? w + 8 : 0;      // tam yerinde yavaşlayıp sürünmesin
+            var a = x0 - hedef, b = hiz + YAY * a;
+            var t = 0, onceki = null;
+            // Ekran o sırada kapanırsa kare gelmez; yarım kalmasın
+            setTimeout(function () { if (d === is) bitince(); }, 1500);
+            function adim(simdi) {
+                kare = 0;
+                if (d !== is) return;
+                if (onceki !== null) t += Math.min(24, Math.max(0, simdi - onceki));
+                onceki = simdi;
+                var x = hedef + (a + b * t) * Math.exp(-YAY * t);
+                if ((kapaniyor ? x >= w : x < 0.6) || t > 700) {
+                    stilYaz(kapaniyor ? w : 0, w);
+                    bitince();
+                    return;
+                }
+                stilYaz(Math.max(0, x), w);
+                kare = requestAnimationFrame(adim);
+            }
+            if (kare) cancelAnimationFrame(kare);
+            kare = requestAnimationFrame(adim);
+        }
+
         function sifirla() {
-            clearTimeout(bitisSaati);
-            bitisSaati = null;
             if (kare) { cancelAnimationFrame(kare); kare = 0; }
             d = null;
             panel.classList.remove('sip-detay--suruk');
@@ -3554,10 +3599,18 @@
             golge.hidden = true;
             golge.style.transition = '';
             golge.style.opacity = '';
+            hazirla();
         }
 
         global.JBSiparisKaydir = {
             sifirla: function () { if (!d || !d.bitiyor) sifirla(); },
+            /* Sipariş açılıyor. Önceki dönüş sürüyorsa yarıda kesilir: yoksa
+               dönüşün sonu yeni açılan siparişi de kapatıyordu. */
+            aciliyor: function () {
+                if (d) sifirla();
+                clearTimeout(hazirSaati);
+                hazirSaati = setTimeout(hazirla, 450);
+            },
             /* Düğmeyle kapanış: kaydırmanın son yarısını baştan sona oynat.
                Zaten kapanıyorsa ikinci çağrı yok sayılıyor (Esc'ye iki kez
                basmak animasyonu yarıda kesmesin). */
@@ -3567,22 +3620,19 @@
                 d = { bitiyor: true, yon: 'x', dx: 0, w: w, iz: [] };
                 golge.hidden = false;
                 panel.classList.add('sip-detay--suruk');
-                stilYaz(null, 0, w);
-                void panel.offsetWidth;            // başlangıç karesi otursun
-                var sure = 320;
-                stilYaz(sure + 'ms cubic-bezier(0.32, 0.72, 0, 1)', w, w);
-                bitisSaati = setTimeout(function () {
+                stilYaz(0, w);
+                sur(0, 0, true, function () {
                     /* Panel ekran dışındayken aynı karede kapanıyor ve
                        stiller siliniyor: bir an geri görünme olmuyor. */
                     bitince();
                     sifirla();
-                }, sure + 16);
+                });
             }
         };
 
         function cerceve() {
             kare = 0;
-            if (d && d.yon === 'x' && !d.bitiyor) stilYaz(null, Math.max(0, d.dx), d.w);
+            if (d && d.yon === 'x' && !d.bitiyor) stilYaz(Math.max(0, d.dx), d.w);
         }
 
         panel.addEventListener('touchstart', function (e) {
@@ -3640,12 +3690,9 @@
             var v = iptal ? 0 : hiz();
             var x = Math.max(0, d.dx);
             var kapat = !iptal && (x > d.w * 0.33 || (v > 0.45 && x > 24));
-            var kalan = kapat ? (d.w - x) : x;
-            var sure = Math.round(Math.min(300, Math.max(150, kalan / Math.max(Math.abs(v), 1.3))));
             d.bitiyor = true;
-            stilYaz(sure + 'ms ' + EGRI, kapat ? d.w : 0, d.w);
-            if (kapat) hayaletBitis = Date.now() + sure + 350;
-            bitisSaati = setTimeout(function () {
+            if (kapat) hayaletBitis = Date.now() + 650;
+            sur(x, kapat ? Math.max(0, v) : Math.min(0, v), kapat, function () {
                 if (kapat) {
                     /* Panel ekran dışındayken aynı karede kapanıyor ve stiller
                        siliniyor; CSS'in kapanış konumu da ekran dışı, bir an
@@ -3653,7 +3700,7 @@
                     detayiKapat(true);
                 }
                 sifirla();
-            }, sure + 16);
+            });
         }
 
         panel.addEventListener('touchend', function () { geriBirak(false); }, { passive: true });
@@ -3661,7 +3708,12 @@
         window.addEventListener('blur', function () { if (d && !d.bitiyor) geriBirak(true); });
 
         /* Hayalet tık: parmak kalkınca tarayıcı bir tık daha üretebiliyor
-           ve alttaki kartı açabiliyordu. Kapanıştan hemen sonraki tık yutuluyor. */
+           ve alttaki kartı açabiliyordu. Kapanıştan hemen sonraki tık yutuluyor.
+           Ekrana yeniden dokunulduysa o tık gerçektir: yutulunca sayfa donmuş
+           gibi oluyor, sıradaki siparişe iki kez basmak gerekiyordu. */
+        document.addEventListener('touchstart', function () {
+            if (hayaletBitis && d === null) hayaletBitis = 0;
+        }, { capture: true, passive: true });
         document.addEventListener('click', function (e) {
             if (hayaletBitis && Date.now() < hayaletBitis) {
                 e.stopPropagation();

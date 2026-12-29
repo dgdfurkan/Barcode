@@ -99,12 +99,13 @@ html.yg :is(.yg-ust, .yg-alt, .yg-menu, .yg-secici) :is(a, button):focus-visible
     html.yg .yg-sag { margin-left: auto; }
     html.yg .yg-menu { right: 8px; }
     html.yg .yg-alt { position: fixed; z-index: 34; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .96); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 -1px 0 rgba(16, 24, 40, .08); view-transition-name: yg-alt; font-family: 'DM Sans', system-ui, sans-serif; }
-    html.yg .yg-alt a { height: 52px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 11px; line-height: 16px; font-weight: 600; color: var(--yg-soluk); text-decoration: none; -webkit-tap-highlight-color: transparent; }
-    html.yg .yg-alt a i { position: relative; width: 52px; height: 30px; display: grid; place-items: center; }
+    html.yg .yg-alt a { height: 52px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 11px; line-height: 16px; font-weight: 600; color: var(--yg-soluk); text-decoration: none; transition: color 180ms; -webkit-tap-highlight-color: transparent; }
+    html.yg .yg-alt a i { position: relative; width: 52px; height: 30px; display: grid; place-items: center; transition: transform 220ms var(--yg-yay); }
     html.yg .yg-alt a svg { position: relative; width: 22px; height: 22px; }
     html.yg .yg-alt a.yg-secili { color: var(--yg-mavi-k); }
-    html.yg .yg-alt a.yg-secili i::before { content: ''; position: absolute; inset: 0; border-radius: 999px; background: #dfe9ff; view-transition-name: yg-sekme; }
-    html.yg .yg-alt a:active i { transform: scale(.94); }
+    html.yg .yg-hap { position: absolute; top: 8px; left: calc(4px + (100% - 8px) / 5 * (var(--sira) + .5) - 26px); width: 52px; height: 30px; view-transition-name: yg-sekme; }
+    html.yg .yg-hap i { display: block; height: 100%; border-radius: 999px; background: #dfe9ff; }
+    html.yg .yg-alt a:active i { transform: scale(.9); transition-duration: 80ms; }
 }
 
 /* ------------------------------------------------------------------ sayım tablosu seçici */
