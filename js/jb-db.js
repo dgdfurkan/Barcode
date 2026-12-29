@@ -328,9 +328,15 @@
             // Yavaş ağda turlar üst üste binmesin diye biri bitmeden diğeri başlamaz.
             var tur = function () {
                 if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-                if (self._mesgul) return;
+                // Tur sürerken gelen haber atılmaz: bitince bir tur daha. Atılınca
+                // peş peşe girilen sayımların sonuncusu 20 saniye geç geliyordu.
+                if (self._mesgul) { self._yine = true; return; }
                 self._mesgul = true;
-                self._yokla().catch(function () {}).then(function () { self._mesgul = false; });
+                self._yine = false;
+                self._yokla().catch(function () {}).then(function () {
+                    self._mesgul = false;
+                    if (self._yine && self._timer) tur();
+                });
             };
             this._tur = tur;
             // Canlı kanal açıksa yoklama yalnız güvenlik ağı: 20 sn'de bir.

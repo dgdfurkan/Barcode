@@ -759,7 +759,7 @@
         if (!db || !u || hafifSuruyor || (hafif && hafifKim === u) || (s && s._isindi)) return;
         hafifSuruyor = true;
         db.from('counting_items')
-            .select('table_name,warehouse_stock,system_stock,last_updated,sayildi:history->-1->>warehouseStockAt')
+            .select('table_name,warehouse_stock,system_stock,last_updated,price,struck_price,sayildi:history->-1->>warehouseStockAt')
             .eq('username', u)
             .like('table_name', 'Döngü|%')
             .then(function (r) {
@@ -771,11 +771,14 @@
                     var ad = String(x.table_name || '').slice(6);
                     if (!ad) return;
                     if (!m.has(ad)) m.set(ad, []);
-                    m.get(ad).push({ warehouseStock: x.warehouse_stock, systemStock: x.system_stock, warehouseStockAt: x.sayildi || null, lastUpdated: x.last_updated });
+                    m.get(ad).push({ warehouseStock: x.warehouse_stock, systemStock: x.system_stock, warehouseStockAt: x.sayildi || null, lastUpdated: x.last_updated,
+                        price: x.price, struckPrice: x.struck_price });
                 });
                 hafif = m;
                 hafifKim = u;
                 if (!d.cekim) ciz();
+                // Finans'taki Döngü listesi de bu sayılarla açılır (js/counting.js)
+                if (cs() && typeof cs()._sayimDegisti === 'function') cs()._sayimDegisti();
             })
             .catch(function () { /* büyük indirme zaten geliyor */ })
             .finally(function () { hafifSuruyor = false; });
@@ -2386,7 +2389,7 @@
         return { v: 1, sure: d.ayar.sure, ozet: ozet(), urunSayilan: urunSayilan, urunToplam: urunToplam, kategoriler: kategoriler };
     }
 
-    window.JBSayimDongu = { ac: modAc, kapat: modKapat, cek: urunleriCek, gorsel: gorselAdresi, ozet: ozet, paylasimVerisi: paylasimVerisi, ciz: gecikmeliCiz,
+    window.JBSayimDongu = { hafifTablolar: function () { return hafif && hafifKim === kullanici() ? hafif : null; }, ac: modAc, kapat: modKapat, cek: urunleriCek, gorsel: gorselAdresi, ozet: ozet, paylasimVerisi: paylasimVerisi, ciz: gecikmeliCiz,
         // Sayım Geçmişi'nden Döngü'ye aktarma (js/gecmis-finans.js) aynı istek ve adlarla çalışır
         ic: {
             apiBilgisi: apiBilgisi, stokIstegi: stokIstegi, stokDegeri: stokDegeri, ogren: ogren,

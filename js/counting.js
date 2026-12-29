@@ -434,11 +434,10 @@ class CountingSystem {
 
             // beforeunload: pending save'leri flush et (localStorage'a en azından yaz)
             window.addEventListener('beforeunload', () => {
-                // Per-product timer'ları temizle
-                for (const [pId, timer] of Object.entries(this._productSaveTimers || {})) {
-                    clearTimeout(timer);
-                }
-                this._productSaveTimers = {};
+                /* Son 0,4 saniyede girilen sayım: istek yarıda kesilse bile önce
+                   bu cihazdaki kuyruğa yazılır, sonraki açılışta gönderilir. */
+                this._flushPendingProductSaves(this.currentTableName).catch(() => {});
+                if (this._tamKopyaZ) { clearTimeout(this._tamKopyaZ); this._tamKopyaZ = null; }
                 if (this._saveDebounceTimer) {
                     clearTimeout(this._saveDebounceTimer);
                     this._saveDebounceTimer = null;
@@ -1335,6 +1334,17 @@ class CountingSystem {
             const key = `${this.STORAGE_KEY}_${this.currentUser.username}`;
             localStorage.setItem(key, JSON.stringify(fullBlob));
         } catch (e) { /* ignore — storage dolu olabilir */ }
+    }
+
+    /** Aynı kopya, art arda gelen kayıtlar tek yazmada: bütün tablolar megabaytlarca,
+        her sayımda baştan yazmak telefonda sayımı takıyordu. Gönderilmemiş sayım
+        ayrıca kuyrukta durduğu için gecikme veri kaybettirmez. */
+    _tamKopyaZamanla() {
+        if (this._tamKopyaZ) return;
+        this._tamKopyaZ = setTimeout(() => {
+            this._tamKopyaZ = null;
+            this._saveFullBlobToLocalStorage();
+        }, 1500);
     }
 
     /** Tüm tablo + ürün verisini içeren tam blob oluşturur (localStorage yedeği için). */
@@ -2494,6 +2504,21 @@ class CountingSystem {
         }
     }
 
+    /** Sunucudaki satır ile yereldeki: yeni olan kalır. Aynı kayıtsa sunucudaki
+        (sayım geçmişi eksiksiz), yalnız burada bulunmuş fiyat korunur. */
+    _sunucuSatiri(yerel, row) {
+        const gelen = this._mapCountingItemRowToEntry(row);
+        if (!yerel || typeof yerel !== 'object') return gelen;
+        const an = (e) => Date.parse(e.lastUpdated || '') || 0;
+        if (an(yerel) > an(gelen)) return yerel;
+        if (an(yerel) === an(gelen)) {
+            for (const k of ['price', 'priceText', 'struckPrice', 'struckPriceText']) {
+                if (gelen[k] == null && yerel[k] != null) gelen[k] = yerel[k];
+            }
+        }
+        return gelen;
+    }
+
     _tabloSlotunuDoldur(tableName, rows) {
         (this._tamInen = this._tamInen || new Set()).add(tableName);
         if (!this.cachedFullData) this.cachedFullData = { _api_info: {}, _tables: {}, _tableMeta: {} };
@@ -2510,9 +2535,7 @@ class CountingSystem {
         }
         if (Array.isArray(meta?._productOrder)) slot._productOrder = [...meta._productOrder];
 
-        for (const row of rows) {
-            slot[row.product_id] = this._mapCountingItemRowToEntry(row);
-        }
+        for (const row of rows) slot[row.product_id] = this._sunucuSatiri(slot[row.product_id], row);
 
         if (tableName === this.currentTableName) {
             this.countingData = slot;
@@ -2522,11 +2545,7 @@ class CountingSystem {
     _eksikSatirlariEkle(tableName, rows) {
         const slot = this.cachedFullData?._tables?.[tableName];
         if (!slot) return;
-        const an = (e) => Date.parse(e?.lastUpdated || '') || 0;
-        for (const row of rows) {
-            const gelen = this._mapCountingItemRowToEntry(row);
-            if (!slot[row.product_id] || an(gelen) > an(slot[row.product_id])) slot[row.product_id] = gelen;
-        }
+        for (const row of rows) slot[row.product_id] = this._sunucuSatiri(slot[row.product_id], row);
         const sira = this.cachedFullData._tableMeta?.[tableName]?._productOrder;
         const eldeki = Array.isArray(slot._productOrder) ? slot._productOrder : [];
         const taban = Array.isArray(sira) && sira.length > eldeki.length ? sira : eldeki;
@@ -2548,27 +2567,67 @@ class CountingSystem {
         try { window.dispatchEvent(new CustomEvent('jb:sayim-isindi')); } catch (e) { /* eski tarayıcı */ }
     }
 
+    /**
+     * Yerel kopyadan gelen tabloyu sunucudaki hâliyle eşitler.
+     * Eskiden kopyası olan tablo "inmiş" sayılıyor, başka cihazda yapılan sayım
+     * tablo tek tek açılana kadar görünmüyordu. Yerelde daha yeni olan satır
+     * ezilmez. Sunucuda olmayan satır: sayılmamışsa ya da tablo ondan sonra
+     * yeniden çekildiyse listeden çıkar; kuyrukta bekleyene ve son 3 dakikada
+     * değişene dokunulmaz. Sunucuya hiçbir şey yazmaz.
+     */
+    _tabloyuEsitle(tableName, rows) {
+        const slot = this.cachedFullData?._tables?.[tableName];
+        if (!slot) return;
+        this._eksikSatirlariEkle(tableName, rows);
+        const gelen = new Set(rows.map((r) => String(r.product_id)));
+        const bekleyen = new Set(this._kuyrukOku().filter((x) => x.t === tableName).map((x) => String(x.p)));
+        const yakin = Date.now() - 3 * 60 * 1000;
+        const sonEklenme = rows.reduce((m, r) => Math.max(m, Date.parse(r.created_at || '') || 0), 0);
+        let cikan = false;
+        for (const pId of Object.keys(slot)) {
+            if (this.isReservedCountingKey(pId) || gelen.has(pId) || bekleyen.has(pId)) continue;
+            const e = slot[pId];
+            if (!e || typeof e !== 'object') continue;
+            const an = Date.parse(e.lastUpdated || '') || 0;
+            if (an > yakin) continue;
+            const sayili = e.warehouseStock !== null && e.warehouseStock !== undefined;
+            if (sayili && an >= sonEklenme) continue;
+            delete slot[pId];
+            cikan = true;
+        }
+        if (cikan && Array.isArray(slot._productOrder)) slot._productOrder = slot._productOrder.filter((id) => slot[id]);
+    }
+
+    /** Yalnız bu cihazın bilmediği tablo (liste kaydı henüz gelmemiş) */
+    _tabloAc(tableName, rows) {
+        if (!this.cachedFullData._tables) this.cachedFullData._tables = {};
+        if (!this.cachedFullData._tableMeta) this.cachedFullData._tableMeta = {};
+        const ilk = rows.reduce((m, r) => Math.min(m, Date.parse(r.created_at || '') || m), Date.now());
+        const createdAt = this.cachedFullData._tableMeta[tableName]?.createdAt || new Date(ilk).toISOString();
+        if (this._silindiMi(tableName, createdAt)) return;
+        if (!this.cachedFullData._tableMeta[tableName]) {
+            this.cachedFullData._tableMeta[tableName] = { createdAt, _productOrder: rows.map((r) => r.product_id) };
+        }
+        this.cachedFullData._tables[tableName] = { _tableMeta: { createdAt } };
+        this._tabloSlotunuDoldur(tableName, rows);
+    }
+
     async _warmCountingTablesInBackground() {
         if (this._countingItemsTableReady !== true || !this.cachedFullData || this._isitmaSuruyor) return;
-        const bekleyen = () => {
+        const digerleri = () => {
             const names = new Set([
                 ...Object.keys(this.cachedFullData._tableMeta || {}),
                 ...Object.keys(this.cachedFullData._tables || {}),
             ]);
-            return [...names].filter((tName) => {
-                if (!this.isValidTableNameKey(tName) || this._isTableTombstoned(tName)) return false;
-                if (tName === this.currentTableName) return false;
-                const slot = this.cachedFullData._tables?.[tName];
-                return !(slot && this._countTableProductKeys(slot) > 0);
-            });
+            return [...names].filter((tName) =>
+                this.isValidTableNameKey(tName) && !this._isTableTombstoned(tName) && tName !== this.currentTableName);
         };
-        const bastaBos = bekleyen();
-        if (bastaBos.length === 0) { this._isinmaBitti(); return; }
+        if (digerleri().length === 0) { this._isinmaBitti(); return; }
         this._isitmaSuruyor = true;
+        let tamam = false;
         try {
             const SAYFA = 20000;
             const satirlar = [];
-            let tamam = false;
             let deneme = 0;
             const acikTablo = this.currentTableName;
             const baslangic = Date.now();
@@ -2593,36 +2652,71 @@ class CountingSystem {
                     break;
                 }
             }
-            if (tamam) this._tumSatirZ = baslangic;
 
             if (tamam) {
+                this._tumSatirZ = baslangic;
+                this._tamEsitZ = baslangic;
                 const gruplar = new Map();
                 for (const r of satirlar) {
                     if (!r || !r.table_name || !r.product_id) continue;
                     if (!gruplar.has(r.table_name)) gruplar.set(r.table_name, []);
                     gruplar.get(r.table_name).push(r);
                 }
-                // Bu arada kullanıcı tablo değiştirip doldurmuş olabilir: yalnız hâlâ boş olanlar
-                const bos = new Set(bekleyen());
-                for (const tName of bastaBos) {
-                    const rows = gruplar.get(tName);
-                    if (!rows || !rows.length) continue;
-                    if (bos.has(tName)) this._tabloSlotunuDoldur(tName, rows);
-                    // İnerken başka cihazdan bir iki sayım geldi: tablo "dolu" görünüp
-                    // geri kalanı hiç inmiyordu. Eksik satırlar eklenir, yenisi ezilmez.
-                    else if (tName !== this.currentTableName && !this._tamInen?.has(tName) && !this._isTableTombstoned(tName)) {
-                        this._eksikSatirlariEkle(tName, rows);
-                    }
+                for (const [tName, rows] of gruplar) {
+                    // Bu arada açılan tablo kendi isteğiyle tazelendi
+                    if (tName === this.currentTableName || !this.isValidTableNameKey(tName) || this._isTableTombstoned(tName)) continue;
+                    const slot = this.cachedFullData._tables?.[tName];
+                    if (!slot && !this.cachedFullData._tableMeta?.[tName]) this._tabloAc(tName, rows);
+                    else if (!slot || this._countTableProductKeys(slot) === 0) this._tabloSlotunuDoldur(tName, rows);
+                    else this._tabloyuEsitle(tName, rows);
                 }
             } else {
-                for (const tName of bekleyen()) await this._loadTableProductsFromDb(tName);
+                let inen = 0;
+                const istenen = digerleri().filter((t) => !this._tamInen?.has(t));
+                for (const tName of istenen) {
+                    if (await this._loadTableProductsFromDb(tName)) inen++;
+                    else if (!inen) break; // sunucuya hiç ulaşılamıyor
+                }
+                tamam = inen === istenen.length;
             }
         } finally {
             this._isitmaSuruyor = false;
         }
-        this._invalidateFinanceCache();
         this._scheduleTableSelectorUpdate(0);
-        this._isinmaBitti();
+        this._isinmaHatasi = !tamam;
+        this._sayimDegisti();
+        if (!tamam && !this._isindi) {
+            // İnmeden "sayım yok" denmez: bağlantı gelene kadar yeniden denenir
+            this._isinmaDeneme = Math.min((this._isinmaDeneme || 0) + 1, 6);
+            clearTimeout(this._isinmaZ);
+            this._isinmaZ = setTimeout(() => { void this._warmCountingTablesInBackground(); }, 5000 * this._isinmaDeneme);
+            return;
+        }
+        if (tamam) this._isinmaBitti();
+    }
+
+    /**
+     * Arka planda ya da başka cihazdan satır geldi: Finans açıksa ekrana yansır.
+     * Bekletme değil seyreltme: telefonda art arda sayılırken de yenilenir.
+     * @param {string} [tableName] verilmezse hepsi
+     */
+    _sayimDegisti(tableName) {
+        (this._degisenTablolar = this._degisenTablolar || new Set()).add(tableName || '*');
+        if (this._degisimZ) return;
+        this._degisimZ = setTimeout(() => {
+            this._degisimZ = null;
+            const degisen = this._degisenTablolar;
+            this._degisenTablolar = null;
+            if (degisen.has('*')) this._financeCalcCache.clear();
+            else degisen.forEach((t) => this._invalidateFinanceCache(t));
+            this._scheduleTableSelectorUpdate(200);
+            if (this.currentTab !== 'finans') return;
+            this.updateFinancialTableSelector();
+            const secili = this.selectedFinancialTable;
+            if (degisen.has('*') || secili === 'all' || degisen.has(secili)) {
+                void this.renderFinancialDataForSelection({ skipBackgroundEnrich: true });
+            }
+        }, 400);
     }
 
     _isSheetStockFetchLocked() {
@@ -4929,7 +5023,7 @@ class CountingSystem {
             if (error) throw error;
             this._kuyruktanCikar(tableName, productId, snapshot.lastUpdated);
             // Başarılı: localStorage'ı tam blob ile güncelle + gecikmeli Supabase tam yedek
-            this._saveFullBlobToLocalStorage();
+            this._tamKopyaZamanla();
             this._scheduleFullBackup();
         } catch (e) {
             console.error('saveProductEntry hatası:', e);
@@ -4961,10 +5055,16 @@ class CountingSystem {
     }
 
     _kuyrukYaz(liste) {
-        try {
+        const yaz = () => {
             if (liste.length) localStorage.setItem(this._kuyrukAnahtari(), JSON.stringify(liste.slice(-500)));
             else localStorage.removeItem(this._kuyrukAnahtari());
-        } catch (e) { /* kota dolu */ }
+        };
+        try {
+            yaz();
+        } catch (e) {
+            /* Yer dolu: tam kopya silinir, o sunucudan yeniden iner; bekleyen sayım inmez */
+            try { localStorage.removeItem(`${this.STORAGE_KEY}_${this.currentUser?.username}`); yaz(); } catch (e2) { /* yer yok */ }
+        }
     }
 
     _kuyrugaEkle(tableName, productId, snapshot, sessiz) {
@@ -5238,7 +5338,10 @@ class CountingSystem {
             if (now - lastMetaRefresh < cooldownMs && !forceMeta) return;
             lastMetaRefresh = now;
 
-            if (forceMeta || !realtimeOk) {
+            if (this._tamEsitZ && now - this._tamEsitZ > 6 * 3600 * 1000) {
+                // Sayfa saatlerdir açık: başka cihazda çıkarılan ürünler de düşsün
+                void this._warmCountingTablesInBackground();
+            } else if (forceMeta || !realtimeOk) {
                 this._refreshAllTablesMetaFromDb().catch(() => {});
             } else {
                 this._refreshTableMetaOnlyFromDb().catch(() => {});
@@ -5250,6 +5353,11 @@ class CountingSystem {
             if (document.visibilityState === 'hidden') {
                 lastHiddenAt = Date.now();
                 this._flushPendingProductSaves(this.currentTableName).catch(() => {});
+                if (this._tamKopyaZ) {
+                    clearTimeout(this._tamKopyaZ);
+                    this._tamKopyaZ = null;
+                    this._saveFullBlobToLocalStorage();
+                }
                 if (this._saveDebounceTimer) {
                     clearTimeout(this._saveDebounceTimer);
                     this._saveDebounceTimer = null;
@@ -5264,6 +5372,10 @@ class CountingSystem {
         window.addEventListener('focus', () => {
             tryActiveCatchUp();
             tryMetaRefresh({ forceMeta: true });
+        });
+        window.addEventListener('online', () => {
+            if (this._isinmaHatasi) void this._warmCountingTablesInBackground();
+            else this._refreshAllTablesMetaFromDb().catch(() => {});
         });
 
         // Realtime sağlıklıyken: 60 sn'de bir yalnızca aktif tablo (hafif)
@@ -5347,7 +5459,9 @@ class CountingSystem {
             const esik = this._tumSatirZ ? new Date(this._tumSatirZ - 48 * 3600 * 1000).toISOString() : null;
             // PARALEL: counting_items + users.counting_data — biri ürünler için, diğeri _tableMeta için
             const [itemsRes, userRes] = await Promise.all([
-                this._queryCountingItems(this._getCountingItemsMetaSyncColumns(), (q) => {
+                /* Bütün sütunlar: `history` olmadan gelen satır "Önceki Sayım"ı ve
+                   sayım saatlerini düşürüyor, kâr / zararı bozuyordu. */
+                this._queryCountingItems(this._getCountingItemsSelectColumns(true), (q) => {
                     const s = q.eq('username', this.currentUser.username);
                     return esik ? s.gte('last_updated', esik) : s;
                 }),
@@ -5369,7 +5483,7 @@ class CountingSystem {
                   )
                 : [];
             for (const ad of bilinmeyen) {
-                const tam = await this._queryCountingItems(this._getCountingItemsMetaSyncColumns(), (q) =>
+                const tam = await this._queryCountingItems(this._getCountingItemsSelectColumns(true), (q) =>
                     q.eq('username', this.currentUser.username).eq('table_name', ad)
                 );
                 rows = rows.filter((r) => r.table_name !== ad);
@@ -5491,7 +5605,8 @@ class CountingSystem {
 
             if (metaChanged) {
                 this._scheduleTableSelectorUpdate(100);
-                this._saveFullBlobToLocalStorage();
+                this._sayimDegisti();
+                this._tamKopyaZamanla();
             }
         } catch (e) { /* sessiz */ } finally { this._topluTazeSuruyor = false; }
     }
@@ -5670,6 +5785,7 @@ class CountingSystem {
             const productData = this._mapCountingItemRowToEntry(item);
             const table = this.cachedFullData._tables[tName];
             const isNewProduct = !table[pId];
+            if (!isNewProduct && (Date.parse(table[pId].lastUpdated || '') || 0) > (Date.parse(productData.lastUpdated || '') || 0)) return;
             table[pId] = productData;
 
             // Yeni ürünü _productOrder'a ekle (cross-device görünürlük için kritik)
@@ -5694,8 +5810,9 @@ class CountingSystem {
             // Yeni tablo görünürse chip listesi de güncellensin
             if (isNewProduct) this._scheduleTableSelectorUpdate();
         }
+        this._sayimDegisti(tName);
         // localStorage TAM blob yedek (ürünler dahil — kayıp önleme)
-        this._saveFullBlobToLocalStorage();
+        this._tamKopyaZamanla();
     }
 
     /**
@@ -16406,6 +16523,8 @@ class CountingSystem {
 
         this._syncFinancialTableFromSayim();
         this.updateFinancialTableSelector();
+        // Canlı kanal bir satırı kaçırdıysa Finans'a girince tamamlanır
+        if (this._isindi) this._refreshAllTablesMetaFromDb().catch(() => {});
         await this.renderFinancialDataForSelection();
         // Sayım Geçmişi görünümü açık kaldıysa o da taze sayılarla çizilir (js/gecmis-finans.js)
         window.JBGecmisFinans?.ciz();
@@ -16603,9 +16722,15 @@ class CountingSystem {
     _donguFinansTablolari() {
         const tables = this.cachedFullData?._tables || {};
         const out = [];
-        for (const name of Object.keys(tables)) {
+        // Satırlar daha inmediyse küçük sorgunun sayıları (js/sayim-dongu.js); yalnız gösterim
+        const hafif = this._isindi ? null : window.JBSayimDongu?.hafifTablolar?.();
+        const adlar = new Set(Object.keys(tables));
+        if (hafif) for (const ad of hafif.keys()) adlar.add(this.DONGU_TABLE_PREFIX + ad);
+        for (const name of adlar) {
             if (!this.isDonguTableName(name) || this._isTableTombstoned(name)) continue;
-            const data = this.resolveTableDataForList ? this.resolveTableDataForList(name) : tables[name];
+            const kucuk = hafif && name !== this.currentTableName && !this._tamInen?.has(name)
+                ? hafif.get(name.slice(this.DONGU_TABLE_PREFIX.length)) : null;
+            const data = kucuk ? { ...kucuk } : this.resolveTableDataForList ? this.resolveTableDataForList(name) : tables[name];
             if (!data || typeof data !== 'object') continue;
             let total = 0;
             let counted = 0;
@@ -16644,7 +16769,8 @@ class CountingSystem {
             sayi.textContent = String(list.length);
             sayi.hidden = secili || list.length === 0;
         }
-        btn.title = list.length ? `Döngü: ${list.length} sayılan alt kategori` : 'Döngü: henüz sayılan alt kategori yok';
+        btn.title = list.length ? `Döngü: ${list.length} sayılan alt kategori`
+            : this._isindi ? 'Döngü: henüz sayılan alt kategori yok' : 'Döngü: sayımlar getiriliyor';
         const menu = document.getElementById('financeDonguDropdown');
         if (menu && !menu.classList.contains('hidden')) this._renderFinanceDonguMenu(list);
     }
@@ -16652,7 +16778,15 @@ class CountingSystem {
     _renderFinanceDonguMenu(list = this._donguFinansTablolari()) {
         const yer = document.getElementById('financeDonguList');
         if (!yer) return;
+        if (!list.length && !this._isindi) {
+            this._finansDonguSatir = null;
+            yer.innerHTML = this._isinmaHatasi
+                ? '<div class="fd-bos"><strong>Sayımlar Getirilemedi</strong><span>Bağlantı gelince kendiliğinden yeniden denenir.</span></div>'
+                : '<div class="fd-bos" role="status"><strong>Sayımlar Getiriliyor</strong><span>Birkaç saniye içinde burada listelenir.</span></div>';
+            return;
+        }
         if (!list.length) {
+            this._finansDonguSatir = null;
             yer.innerHTML =
                 '<div class="fd-bos"><strong>Henüz Sayılan Alt Kategori Yok</strong>' +
                 '<span>Döngü sekmesinde bir alt kategoriyi saydığınızda burada listelenir.</span></div>';
@@ -16661,7 +16795,7 @@ class CountingSystem {
         const gorsel = window.JBSayimDongu && typeof window.JBSayimDongu.gorsel === 'function'
             ? window.JBSayimDongu.gorsel
             : () => '';
-        yer.innerHTML = list.map((t) => {
+        const satirlar = list.map((t) => {
             const pl = Math.round(t.profitLoss * 100) / 100;
             const tur = pl > 0 ? 'arti' : pl < 0 ? 'eksi' : 'sifir';
             const tutar = pl === 0 ? 'Fark yok' : `${pl > 0 ? '+' : '−'}${this.formatCurrency(Math.abs(pl))}`;
@@ -16672,7 +16806,27 @@ class CountingSystem {
                 `<span class="fd-satir__metin"><strong>${this.escapeHtml(t.label)}</strong><span>${t.counted} / ${t.total} ürün sayıldı</span></span>` +
                 `<span class="fd-satir__tutar fd-tutar--${tur}">${tutar}</span>` +
                 '</button>';
-        }).join('');
+        });
+        /* Açıkken yenilenir: yalnız değişen satır yazılır, liste baştan
+           çizilip fotoğraflar yanıp sönmesin, kaydırma yerinde kalsın. */
+        const once = this._finansDonguSatir;
+        const ayniSira = once && once.length === list.length && yer.children.length === list.length &&
+            list.every((t, i) => yer.children[i].getAttribute('data-tablo') === t.name);
+        if (ayniSira) {
+            satirlar.forEach((html, i) => {
+                if (once[i] === html) return;
+                const kalip = document.createElement('template');
+                kalip.innerHTML = html;
+                const yeni = kalip.content.firstElementChild;
+                const eski = yer.children[i];
+                eski.className = yeni.className;
+                eski.setAttribute('aria-selected', yeni.getAttribute('aria-selected'));
+                ['.fd-satir__metin', '.fd-satir__tutar'].forEach((sec) => eski.querySelector(sec).replaceWith(yeni.querySelector(sec)));
+            });
+        } else {
+            yer.innerHTML = satirlar.join('');
+        }
+        this._finansDonguSatir = satirlar;
     }
 
     _closeFinanceDonguMenu() {
@@ -16766,6 +16920,11 @@ class CountingSystem {
     }
 
     async renderSingleTableFinancialData(tableName) {
+        // Büyük indirme sürerken seçilen tablo beklemesin: yalnız onun satırları önce gelir
+        if (!this._isindi && tableName !== this.currentTableName && !this._tamInen?.has(tableName) && this.isDonguTableName(tableName)) {
+            await this._loadTableProductsFromDb(tableName);
+            if (this.selectedFinancialTable !== tableName) return;
+        }
         const data = await this.calculateFinancialData(tableName);
         if (!data) {
             // Show empty state
