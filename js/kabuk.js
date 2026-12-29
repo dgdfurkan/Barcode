@@ -37,6 +37,8 @@
     var HAZIRLA_MS = 2500;               // Siparişler arkada, ilk sayfa oturduktan sonra açılır
     var BAYAT_DOKUNMA_MS = 30 * 60 * 1000;
     var TAZE_SOR_MS = 5 * 60 * 1000;
+    var BOSTA_MS = 2500;                 // öbür sekmeler ancak bu kadar süre dokunulmayınca arkada açılır
+    var KULLANIM_MS = 3 * 24 * 3600 * 1000;   // bu süredir girilmeyen sekme arkada açılmaz
     var ACILIS_MS = 10000;               // uygulama açıldıktan sonra, dokunulmadıysa kendisi yenilenebilir
     var ALT_SINIR = 3;                   // aynı anda açık duran yardımcı sayfa sayısı
 
@@ -188,6 +190,8 @@
         aktif = hedef = c.ad;
         c.sonZ = Date.now();
         c.goruldu = true;
+        c.el.inert = false;
+        kullanimYaz(c.ad);
         c.el.classList.add('acik');
         if (once) {
             once.el.classList.remove('acik');
@@ -308,7 +312,7 @@
         if (ad !== c.ad) return null;
         c.win = win;
         c.hazir = false; c.dokunuldu = false; c.katman = 0; c.bayat = false; c.haber = c.bildir = c.hap = null;
-        ['pointerdown', 'keydown'].forEach(function (t) {
+        ['pointerdown', 'keydown', 'touchend', 'wheel'].forEach(function (t) {
             win.addEventListener(t, function () { c.dokunuldu = true; c.sonZ = sonDokunma = Date.now(); }, { capture: true, passive: true });
         });
         if (TEK_KAYIT) kenarDinle(win, c);
@@ -409,6 +413,41 @@
         olustur(HEP_ACIK, '/' + HEP_ACIK + '/');
     }
 
+    /* Bu cihazda kullanılan öbür sekmeler de sırayla arkada açılır: ilk dokunuş
+       sayfanın yüklenmesini beklemesin. Ekrandaki sayfa takılmasın diye yalnız
+       parmak ekranda değilken, teker teker. Yarım kalmış sayım varken Sayım
+       açılmaz: yazılan adet görülmeden harcanır, uygulama kapanırsa kaybolurdu. */
+    var SIRADAKI = ['arama', 'sayim', 'ajanda'];
+
+    function kullanimOku() {
+        var k = sessiz(function () { return JSON.parse(localStorage.getItem('jb_sekme_son')); });
+        if (k) return k;
+        // İlk kez: üçü de kullanılıyor sayılır, girilmeyen üç gün sonra düşer
+        k = {};
+        SIRADAKI.forEach(function (a) { k[a] = Date.now(); });
+        sessiz(function () { localStorage.setItem('jb_sekme_son', JSON.stringify(k)); });
+        return k;
+    }
+    function kullanimYaz(ad) {
+        if (SIRADAKI.indexOf(ad) === -1) return;
+        sessiz(function () { var k = kullanimOku(); k[ad] = Date.now(); localStorage.setItem('jb_sekme_son', JSON.stringify(k)); });
+    }
+
+    function siradakiniAc() {
+        if (navigator.connection && navigator.connection.saveData || navigator.deviceMemory < 3) return;
+        var k = kullanimOku(), an = Date.now();
+        var ad = SIRADAKI.filter(function (a) {
+            return !cerceve[a] && an - (k[a] || 0) < KULLANIM_MS && !(a === 'sayim' && sessiz(function () { return localStorage.getItem('jb_sayim_yarim'); }));
+        })[0];
+        if (!ad) return;
+        var bekleyen = Object.keys(cerceve).some(function (a) { return !cerceve[a].hazir; });
+        if (!bekleyen && !document.hidden && navigator.onLine !== false && an - sonDokunma > BOSTA_MS) {
+            var c = olustur(ad, '/' + ad + '/');
+            c.el.inert = true;      // arkadaki sayfa açılırken imleci kendine çekmesin; gösterilince kalkar
+        }
+        setTimeout(siradakiniAc, BOSTA_MS);
+    }
+
     /* Kabuk görünen alandan uzun kalmasın: eski Android tarayıcıları adres
        çubuğunu (100dvh bilmiyor), bazıları alttaki tuşları yüksekliğe katıyor;
        alt çubuk ekranın dışında kalıyordu. iPhone'da ölçü doğru, dokunulmaz. */
@@ -446,6 +485,6 @@
             var p = document.querySelector('plaintext');
             if (p) p.remove();
         });
-        window.addEventListener('load', function () { setTimeout(arkadaHazirla, HAZIRLA_MS); });
+        window.addEventListener('load', function () { setTimeout(arkadaHazirla, HAZIRLA_MS); setTimeout(siradakiniAc, HAZIRLA_MS + BOSTA_MS); });
     };
 })();
