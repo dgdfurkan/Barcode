@@ -99,6 +99,9 @@
 
         isAvailable: function () { return true; },
 
+        /** Asistan çerçevelerde de çalışıyor: site sayfaları açık tutabilir (js/kabuk.js). */
+        cerceve: true,
+
         /** Franchise sayfasından yakalanmış yetki ve depo bilgisi. */
         getAPIInfo: function () {
             return sorCevapla({ type: 'GETIR_GET_API_INFO' }, 'GETIR_API_INFO_RESULT', 15000)

@@ -376,7 +376,7 @@
     function git(id) {
         var url = '../ajanda/' + (id ? '?kayit=' + encodeURIComponent(id) : '');
         kapat(true);
-        window.location.replace(url);
+        (window.JBGit || function (a) { window.location.replace(a); })(url);
     }
 
     // ------------------------------------------------------------------

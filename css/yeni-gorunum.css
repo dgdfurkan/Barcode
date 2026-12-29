@@ -69,6 +69,22 @@ html.yg .yg-anahtar::after { content: ''; position: absolute; left: 3px; top: 3p
 html.yg .yg-anahtar.yg-acik { background: var(--yg-mavi); }
 html.yg .yg-anahtar.yg-acik::after { transform: translateX(16px); }
 html.yg .yg-alt { display: none; }
+
+/* Kabukta arkada duran sayfa: dönen simgeler, parlayan iskeletler işlemciyi yormasın */
+html.jb-arkada, html.jb-arkada *, html.jb-arkada *::before, html.jb-arkada *::after { animation-play-state: paused !important; }
+
+/* Siparişler sekmesindeki sayaç: toplanacak sipariş (kabukta, js/kabuk.js) */
+html.yg .yg-rozet { display: none; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: var(--yg-kirmizi); color: #fff; font: 700 11px/20px 'DM Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; }
+html.yg .yg-rozet.yg-var { display: block; }
+html.yg .yg-rozet { position: absolute; box-shadow: 0 0 0 2px #fff; }
+html.yg .yg-alt .yg-rozet { top: -4px; left: calc(50% + 4px); }
+html.yg .yg-yol a .yg-rozet { position: absolute; top: -4px; right: -4px; }
+html.yg .yg-hesap.yg-yeni-surum i { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--yg-mavi); }
+html.yg .yg-menu .yg-menu__satir--yeni { color: var(--yg-mavi-k); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+    html.yg .yg-rozet.yg-yeni { animation: yg-rozet 440ms var(--yg-yay) 2; }
+    @keyframes yg-rozet { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.3); } }
+}
 html.yg-bekle body > main { visibility: hidden; }
 html.yg :is(.yg-ust, .yg-alt, .yg-menu, .yg-secici) :is(a, button):focus-visible { outline: 2px solid var(--yg-mavi); outline-offset: 2px; }
 
@@ -177,6 +193,20 @@ html.yg.yg-arama #gridResults h3 { font-size: 14px !important; line-height: 20px
 @media (min-width: 701px) and (max-width: 900px) { html.yg.yg-arama .search-section-header { display: flex !important; } html.yg.yg-arama .search-section-header h2 { visibility: hidden !important; } }
 
 /* ------------------------------------------------------------------ Sayım: sekmeler ve seçici */
+/* Sayım'da gövdenin kendi taşma kutusu üst çubuğun yapışmasını bozuyordu, kayınca saatin altına yazı giriyordu */
+html.yg.yg-sayim body { overflow-x: clip !important; }
+html.yg.yg-sayim body.bottom-sheet-open { overflow: clip !important; }
+
+/* Sayım penceresi açıkken sekmeler görünür ve basılır kalır: gelen sipariş görülsün,
+   pencere kapanmadan geçilsin. Pencere arkada açık durur, dönünce olduğu gibi gelir (js/kabuk.js). */
+html.yg.jb-kabukta.yg-sayim:has(#countingBottomSheet:not(.hidden)) :is(.yg-alt, .yg-ust) { z-index: 111 !important; }
+html.yg.jb-kabukta #countingBottomSheet { bottom: var(--yg-altb) !important; }
+html.yg.jb-kabukta #countingBottomSheet .counting-bottom-sheet-content { max-height: calc(100dvh - var(--yg-altb) - var(--yg-ust) - env(safe-area-inset-top) - 8px) !important; }
+@media (max-width: 900px) {
+    html.yg.jb-kabukta #countingBottomSheet .counting-bottom-sheet-content { max-height: calc(100dvh - var(--yg-altb) - max(12px, env(safe-area-inset-top))) !important; }
+    html.yg.jb-kabukta.yg-sayim:has(#countingBottomSheet:not(.hidden)) .yg-ust { z-index: 34 !important; }
+    html.yg.jb-kabukta #countingBottomSheet .counting-bottom-sheet-content > .border-t:last-child { padding-bottom: 10px !important; }
+}
 html.yg.yg-sayim .yg-sekme { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 16px !important; margin: 0 0 20px !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
 html.yg.yg-sayim .yg-sekme > div { flex: none !important; height: 44px !important; padding: 4px !important; border: 0 !important; border-radius: 12px !important; background: var(--yg-ton) !important; }
 html.yg.yg-sayim .yg-sekme .tab-button { flex: 0 0 auto !important; height: 36px !important; padding: 0 16px !important; border: 0 !important; border-radius: 9px !important; background: none !important; color: var(--yg-orta) !important; font-size: 14px !important; line-height: 20px !important; font-weight: 600 !important; }

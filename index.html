@@ -6,6 +6,8 @@
            sormadan: süresi dolmuş jeton burada elenir, gerisini /arama/ doğrular.
            Telefon uygulaması yeniden başladıysa kaldığı yere döner (oturum-yeri.js). */
         (function () {
+            // Yeni Görünüm'ün kabuğunda (js/kabuk.js) giriş sayfası çerçevede açılmaz
+            try { if (window.parent !== window && window.parent.JBKabuk) { window.parent.location.replace(location.href); return; } } catch (e) { /* başka site */ }
             try {
                 var yol = location.pathname;
                 if (yol !== '/' && yol !== '/index.html') return;
@@ -908,11 +910,11 @@
     <script src="js/db-config.js?v=20260828i"></script>
     <script src="js/jb-db.js?v=20261229a"></script>
     <script src="js/guest-access-config.js?v=20260828i"></script>
-    <script src="js/auth.js?v=20260919a"></script>
-    <script src="js/oturum-yeri.js?v=20260902a"></script>
+    <script src="js/auth.js?v=20261229a"></script>
+    <script src="js/oturum-yeri.js?v=20261229a"></script>
     <script src="js/guest-access.js?v=20260831a"></script>
     <script src="js/image-lightbox.js?v=20260828i"></script>
-    <script src="js/ip-ban-checker.js?v=20260831a"></script>
+    <script src="js/ip-ban-checker.js?v=20261229a"></script>
     <script src="js/guest-user-manager.js?v=20260828i"></script>
     <script src="js/trial-notifications.js?v=20260828i"></script>
     <script src="js/premium-features.js?v=20260828i"></script>

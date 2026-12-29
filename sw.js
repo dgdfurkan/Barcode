@@ -90,8 +90,10 @@ async function sayfaGetir(e) {
     const eski = await kutu.match(aninda ? yol : istek, { ignoreSearch: true });
 
     // Yenile'ye basıldıysa istek `no-cache` / `reload` gelir: kopya kullanılmaz
-    if (aninda && eski && istek.cache === 'default' && Date.now() - zamani(eski) < SAYFA_OMUR_MS) {
-        e.waitUntil(sayfaTazele(yol).catch(() => {}));
+    const tazeIstendi = Date.now() - (tazeIste.get(yol) || 0) < 10000;
+    tazeIste.delete(yol);
+    if (aninda && eski && !tazeIstendi && istek.cache === 'default' && Date.now() - zamani(eski) < SAYFA_OMUR_MS) {
+        e.waitUntil(sayfaTazele(yol).then((d) => d && degistiDe(yol)).catch(() => {}));
         return eski;
     }
 
@@ -152,6 +154,35 @@ function varliklar(metin, yol) {
 }
 
 const sureniSayfalar = new Map();
+
+// Kabuk yenilendi (js/kabuk.js): bu sayfanın sıradaki açılışı kopyadan olmasın
+const tazeIste = new Map();
+
+/** Açık sayfaları tutan kabuğa haber: bu sayfanın yeni sürümü indi. */
+async function haberVer(yol) {
+    for (const p of await self.clients.matchAll({ type: 'window' })) p.postMessage({ tur: 'jb-sayfa-degisti', yol });
+}
+
+/* Bir sayfa değiştiyse yeni yayın çıkmış demektir: öbür sayfaların kopyası da
+   hemen tazelenir. Yoksa "Yeni Sürümü Aç"tan sonra ilk girilen sayfa yine eski
+   açılıyor, haber yeniden çıkıyordu. */
+let yayinTazeleniyor = null;
+function hepsiniTazele(haric, bekle) {
+    if (!yayinTazeleniyor) yayinTazeleniyor = (async () => {
+        if (bekle) await new Promise((r) => setTimeout(r, bekle));
+        const kutu = await caches.open(SAYFA);
+        for (const yol of ANINDA) {
+            if (yol === haric || !(await kutu.match(yol))) continue;
+            if (await sayfaTazele(yol).catch(() => false)) await haberVer(yol);
+        }
+    })().catch(() => {}).then(() => { yayinTazeleniyor = null; });
+    return yayinTazeleniyor;
+}
+
+async function degistiDe(yol) {
+    await haberVer(yol);
+    await hepsiniTazele(yol);
+}
 
 /**
  * Sayfayı sunucudan sorar. Yeni sürümse önce dosyalarını indirir, sonra
@@ -220,6 +251,12 @@ async function eskileriSil() {
    Sırayla: ekrandaki sayfanın istekleriyle yarışmasın. */
 self.addEventListener('message', (e) => {
     const d = e.data;
+    if (d && d.tur === 'jb-taze') {
+        tazeIste.set(d.yol, Date.now());
+        if (e.ports[0]) e.ports[0].postMessage(1);
+        e.waitUntil(hepsiniTazele(d.yol, 2500));
+        return;
+    }
     if (!d || d.tur !== 'jb-hazirla') return;
     e.waitUntil((async () => {
         if (d.yenilendi && ANINDA.includes(d.yenilendi)) {
@@ -231,7 +268,7 @@ self.addEventListener('message', (e) => {
             if (!ANINDA.includes(yol)) continue;
             const eski = await kutu.match(yol);
             if (eski && Date.now() - zamani(eski) < HAZIRLA_ARALIK_MS) continue;
-            await sayfaTazele(yol).catch(() => {});
+            if (await sayfaTazele(yol).catch(() => false)) await degistiDe(yol);
         }
     })());
 });

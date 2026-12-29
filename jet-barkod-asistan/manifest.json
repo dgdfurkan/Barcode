@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Jet Barkod Asistan",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "description": "Jet Barkod araçlarının tamamı tek eklentide. Getir panellerinde kopyalama, sayım ve arama işlerini tek yerden yürütür.",
   "icons": {
     "16": "varliklar/ikon16.png",
@@ -59,6 +59,7 @@
       "js": [
         "site-yardimci.js"
       ],
+      "all_frames": true,
       "run_at": "document_start",
       "world": "MAIN"
     },
@@ -111,6 +112,7 @@
       "js": [
         "site-koprusu.js"
       ],
+      "all_frames": true,
       "run_at": "document_end"
     }
   ],

@@ -450,6 +450,8 @@ class CountingSystem {
                 } catch (e) { /* ignore */ }
             });
 
+            this._yarimiAc();
+
             console.log('✅ Counting system initialized');
         } catch (error) {
             console.error('Error initializing counting system:', error);
@@ -5352,6 +5354,7 @@ class CountingSystem {
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'hidden') {
                 lastHiddenAt = Date.now();
+                this._yarimiSakla();
                 this._flushPendingProductSaves(this.currentTableName).catch(() => {});
                 if (this._tamKopyaZ) {
                     clearTimeout(this._tamKopyaZ);
@@ -5388,6 +5391,44 @@ class CountingSystem {
                 tryMetaRefresh({ forceMeta: true });
             }
         }, 25000);
+    }
+
+    /**
+     * Telefon arkadaki uygulamayı kendiliğinden kapatabiliyor. Açık kalan ürün ve
+     * yazılıp kaydedilmemiş adet bu cihazda durur, dönünce aynı pencere açılır.
+     * Yalnız Yeni Görünüm'de (js/kabuk.js).
+     */
+    _yarimiSakla() {
+        if (!window.JBSekme || !this.currentUser) return;
+        try {
+            const pencere = document.getElementById('countingBottomSheet');
+            const kutu = document.getElementById('countingDepoInput');
+            const urun = this.currentCountingProduct;
+            if (!urun || !kutu || !pencere || pencere.classList.contains('hidden')) {
+                localStorage.removeItem('jb_sayim_yarim');
+                return;
+            }
+            localStorage.setItem('jb_sayim_yarim', JSON.stringify({
+                z: Date.now(), k: this.currentUser.username, t: this.currentTableName, u: urun, a: kutu.value,
+                e: this._depoMetni(this._rafDegeri(this.countingData[urun] || {}), this.isKgProduct(urun))
+            }));
+        } catch (e) { /* yer yoksa yalnız bu kolaylık çalışmaz */ }
+    }
+
+    _yarimiAc() {
+        if (!window.JBSekme || !this.currentUser) return;
+        try {
+            const y = JSON.parse(localStorage.getItem('jb_sayim_yarim') || 'null');
+            localStorage.removeItem('jb_sayim_yarim');
+            if (!y || Date.now() - y.z > 60 * 60 * 1000 || y.k !== this.currentUser.username) return;
+            if (y.t !== this.currentTableName || this.currentTab !== 'sayim' || this.currentCountingProduct) return;
+            this.openCountingBottomSheet(y.u);
+            const kutu = document.getElementById('countingDepoInput');
+            // Bu arada başka cihazda sayıldıysa yazılan adet değil, yeni sayım görünür
+            if (this.currentCountingProduct !== y.u || !kutu || kutu.value !== y.e || y.a === y.e) return;
+            kutu.value = y.a;
+            kutu.dispatchEvent(new Event('input', { bubbles: true }));
+        } catch (e) { /* sessiz */ }
     }
 
     /**

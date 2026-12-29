@@ -1,6 +1,6 @@
 {
  "ad": "Jet Barkod Asistan",
- "surum": "1.0.31",
+ "surum": "1.0.32",
  "dosyalar": [
   {
    "yol": "arayuz/kapi.css",
@@ -169,8 +169,8 @@
   },
   {
    "yol": "arka-plan/siteye-git.js",
-   "boy": 3262,
-   "sha": "8589e84d01cd6bc6c9492154c0145eca6d2f9bf434ef93e74729102da1ac8c90"
+   "boy": 4512,
+   "sha": "95febf9008fbb3c1691cad8ac1409a66057d8bb927c1d72e3912c2be0a0a9cc4"
   },
   {
    "yol": "arka-plan/skt-getir.js",
@@ -189,13 +189,13 @@
   },
   {
    "yol": "arka-plan.js",
-   "boy": 5292,
-   "sha": "31d5baa534681444ec556731bec2cc65aecb390b5e39b549b677430dc192ac24"
+   "boy": 5948,
+   "sha": "33de1166e87edd130999f03ea433f378241e7691f3081662e055ba9cb15266d3"
   },
   {
    "yol": "manifest.json",
-   "boy": 3354,
-   "sha": "480ebefcd784b03374405130d6d639ead8305d9e0ced712a5837979169077735"
+   "boy": 3406,
+   "sha": "27c605fe071ab7b513ec8401bd7c09b5a40cf566305c28d85dde28c8641aa11e"
   },
   {
    "yol": "moduller/depo-jeton.js",
@@ -309,8 +309,8 @@
   },
   {
    "yol": "site-yardimci.js",
-   "boy": 6887,
-   "sha": "ab469f727334bde364546ff513b7a4439ade8dc45f68a448a0d0fc951c0bef75"
+   "boy": 7015,
+   "sha": "16ef3ffd23ca95e50c82d5805fc7cdeee0b4611519ed38bf527b63bb9fa1ba4a"
   },
   {
    "yol": "varliklar/ikon128.png",

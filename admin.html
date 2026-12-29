@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+    <script>try { if (window.parent !== window && window.parent.JBKabuk) window.parent.location.replace(location.href); } catch (e) { /* kabuk dışında */ }</script>
     <script src="js/console-quiet.js?v=20260828i"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -31,7 +32,7 @@
             if (/[?&]yg=0/.test(location.search)) localStorage.removeItem('jb_yeni_gorunum');
             if (localStorage.getItem('jb_yeni_gorunum') === '1') {
                 document.documentElement.classList.add('yg');
-                document.write('<link rel="stylesheet" href="css/yeni-gorunum.css?v=20261227a"><script src="js/yeni-gorunum.js?v=20261227a"><\/script>');
+                document.write('<link rel="stylesheet" href="css/yeni-gorunum.css?v=20261229d"><script src="js/yeni-gorunum.js?v=20261229d"><\/script>');
             }
         } catch (e) { /* gizli pencere: eski görünüm */ }
     </script>
@@ -1735,8 +1736,8 @@
 
     <div class="adm-bildirim-yuva" id="admBildirimYuva" aria-live="polite"></div>
 
-    <script src="js/auth.js?v=20260919a"></script>
-    <script src="js/oturum-yeri.js?v=20260902a"></script>
+    <script src="js/auth.js?v=20261229a"></script>
+    <script src="js/oturum-yeri.js?v=20261229a"></script>
     <script src="js/image-lightbox.js?v=20260828i"></script>
     <script src="js/admin.js?v=20261017b"></script>
     <script src="js/admin-tablo.js?v=20260909a"></script>

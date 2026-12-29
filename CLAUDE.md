@@ -93,11 +93,15 @@ ADR de güncellenir, yoksa bir sonraki oturum eski kararla çalışır.
 aç/kapat `data-yeni-gorunum` düğmeleri (Ürün Arama telefon menüsü, Yardımcılar sağ üst) ve hesap menüsündeki "Eski Görünüme Dön"; `?yg=1` / `?yg=0` da olur. `js/hizli-gecis.js` yükler (`YG` sürümü; css/js değişince o ve
 kendi `?v=`'si artar, `admin.html`'deki satır içi yükleyici aynı sürümde tutulur). Kapalıyken hiçbir dosya inmez, hiçbir sayfa değişmez. Bütün geçersiz kılmalar `@layer yg` içinde ve `!important`; `display` yazan kural gizli parçayı
 açmamalı. Sayfaların kendi üst çubuğu gizlenir, düğmeleri hesap menüsünden asıl düğmeye basar. Metinler `YAZI` eşlemesinde. Kullanıcı onaylamadan varsayılan yapılmaz; eski görünümün dosyalarına dokunulmaz.
+Kabuk (`js/kabuk.js`, yalnız Yeni Görünüm'de ve oturum varken; `YG` sürümüyle iner): sekmeler sayfayı kapatmaz, her sayfa kendi çerçevesinde bir kez açılır, dokununca yalnız görünen değişir (4-25 ms). Açık ürün, yazılan adet, açık sipariş, arama metni, kaydırma yerinde kalır.
+Sayfa kabukla `window.JBSekme` üzerinden konuşur; kodla sayfa değiştirmek `JBGit(adres)` iledir, `location.href = '/sayim/'` yazılmaz. Arkadaki sayfa `document.hidden` görür (kaydını yazar, yoklaması durur, 2 sn ve üstü `setInterval` atlanır, animasyonlar durur), yalnız Siparişler hep görünür sayılır: sayacı (`sayiYaz`) her sekmede menüde.
+Sayım penceresi açıkken de menü görünür (`:has(#countingBottomSheet…)`). Telefon uygulamayı kapatırsa açık ürün ve kaydedilmemiş adet `jb_sayim_yarim`'dan (60 dk) geri gelir; o arada başka cihaz saydıysa onun sayımı görünür. Siparişler'in gözü (`paketliGizli`) Yeni Görünüm'de hatırlanır.
+Ekrandaki ya da yarım işi olan sayfa asla kendiliğinden yenilenmez: yeni sürümde hesap düğmesinde halka ve "Yeni Sürümü Aç". Bilgisayarda kabuk için Asistan 1.0.32+ gerekir (`getirExtensionHelper.cerceve`); eskisinde sayfalar tek tek açılır. Asistan açık sayfaları `<html data-jb-kabuk>`'tan okur. Kapatmak için `hizli-gecis.js` `kabukOlur` false.
 
 **Hızlı geçiş** (`js/hizli-gecis.js` her sayfanın `<head>`'inde ilk betik, `sw.js`): ana sayfalar (`sw.js` `ANINDA`) geçişte telefondaki kopyadan
 anında açılır, arkada tazelenir; yeni sürüm bir sonraki geçişte, Yenile'de hemen gelir. Kopya ancak bütün sürümlü dosyaları inince değişir, eski sürüm
 onu isteyen kopya varken silinmez: dosya değişince `?v=` artırmak bu yüzden şart. Açılış perdesi yalnız sekmedeki ilk açılışta (`jb-gecis` sınıfı).
-Yeni sayfa eklenince `<head>`'e preconnect + bu betik konur, adı `ANINDA`'ya yazılır. Sunucu uzak (gidiş dönüş ~210 ms, yeni bağlantı ~620 ms, değişen adrese
+Bir sayfa değiştiyse `sw.js` öbür sayfaların kopyasını da hemen tazeler (`hepsiniTazele`). Yeni sayfa eklenince `<head>`'e preconnect + bu betik konur, adı `ANINDA`'ya yazılır. Sunucu uzak (gidiş dönüş ~210 ms, yeni bağlantı ~620 ms, değişen adrese
 ayrıca ön izin isteği): açılışa art arda istek eklenmez, adreste milisaniyeli saat kullanılmaz. Siparişler ürünleriyle tek istekte (`order_items(*)`) gelir;
 dönüşte son görünüm (`jb_sip_son`, sessionStorage, 5 dk) hemen çizilir, Otomatik Terminal açıksa kullanılmaz. Sayım'da eski sayım erken gösterilmez
 (silinen ürünü geri getirebilir). `veri/temp_products.js` JSON.parse'lı ve kısaltılmış, `araclar/veri-guncelle.js` üretir ve products.json ile eşitliğini denetler.
@@ -105,6 +109,7 @@ dönüşte son görünüm (`jb_sip_son`, sessionStorage, 5 dk) hemen çizilir, O
 **Döngü ve büyük veri** (`js/sayim-dongu.js`, `js/counting.js`): bütün tabloların satırları (6 bin+, 3,4 MB) tek sorguda iner, bitene kadar Döngü bu cihazın
 son bilinen özetiyle (`jb_dongu_ozet_<kullanıcı>`, `ozetAl`) hemen açılır ve "Güncelleniyor" yazar. Özet yalnız gösterimdir: `istatistik(ad)` onu ancak `ekran`
 verilince kullanır; silme, çekme penceresi ve paylaşılan rapor gerçek veriyi bekler. Sekmeye dönünce yalnız son 48 saatte değişen satırlar istenir.
+Her açılışta bütün tablolar sunucuyla eşitlenir ve hafif sorgu Finans'ı da besler: başka cihazda sayılan tablo, içine girilmeden 2-3 sn'de, açık Finans'ta 1 sn'de görünür. Canlı kanal, yoklama sürerken gelen haberi atmaz; çıkarken son 0,4 sn'nin sayımı kuyruğa yazılır.
 Özeti kayıtlı olmayan tablo varken sayılar silinmez; küçük bir sorgu (`history->-1->>warehouseStockAt`) sayıları hemen getirir.
 
 **Satış Kontrolü, Stok Yenile, Sayım Oluştur** (`js/sayim-satis.js`, Asistan 1.0.28 `arka-plan/panel-is.js`): sistem stoğu ürün çekilirken, raf sonra sayılır.

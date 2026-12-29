@@ -39,7 +39,8 @@
         liste: '<rect x="5" y="4" width="14" height="16" rx="2.5"/><path d="M9 9h6M9 13h6M9 17h3"/>',
         ayar: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
         cikis: '<path d="M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4M15 8l4 4-4 4M19 12H9.5"/>',
-        saat: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>'
+        saat: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+        yenile: '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4.5h-4.5"/>'
     };
     function svg(ad) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + IKON[ad] + '</svg>'; }
 
@@ -89,7 +90,7 @@
                 '<a class="yg-marka" href="/arama/"><img src="/assets/logo.png" alt=""><b>Jet Barkod</b></a>' +
                 '<span class="yg-baslik">' + kacis(ad) + '</span>' +
                 '<nav class="yg-yol" aria-label="Sayfalar">' + ANA.map(function (a) {
-                    return '<a href="/' + a[0] + '/"' + (a[0] === ustSayfa ? ' class="yg-secili"' + (anaMi ? ' aria-current="page"' : '') : '') + '>' + svg(a[0]) + '<span>' + a[1] + '</span></a>';
+                    return '<a href="/' + a[0] + '/" data-yg-sekme="' + a[0] + '"' + (a[0] === ustSayfa ? ' class="yg-secili"' + (anaMi ? ' aria-current="page"' : '') : '') + '>' + svg(a[0]) + '<span>' + a[1] + '</span>' + rozet(a[0]) + '</a>';
                 }).join('') + '</nav>' +
                 '<div class="yg-sag"><span class="yg-zil"></span>' +
                 '<button type="button" class="yg-hesap" aria-haspopup="menu" aria-expanded="false" aria-label="Hesap ve ayarlar"><b>' + kacis(h.ad) + '</b><i>' + kacis(basHarf(h.ad)) + '</i></button></div>' +
@@ -99,19 +100,43 @@
         hesapDugme.addEventListener('click', function (e) { e.stopPropagation(); menu ? menuKapat() : menuAc(); });
         if (anaMi) {
             var alt = oge('nav', 'yg-alt', ANA.map(function (a) {
-                return '<a href="/' + a[0] + '/"' + (a[0] === yol ? ' class="yg-secili" aria-current="page"' : '') + '><i>' + svg(a[0]) + '</i><span>' + (a[2] || a[1]) + '</span></a>';
+                return '<a href="/' + a[0] + '/" data-yg-sekme="' + a[0] + '"' + (a[0] === yol ? ' class="yg-secili" aria-current="page"' : '') + '><i>' + svg(a[0]) + rozet(a[0]) + '</i><span>' + (a[2] || a[1]) + '</span></a>';
             }).join(''));
             alt.setAttribute('aria-label', 'Sayfalar');
             document.body.insertBefore(alt, ust.nextSibling);
-            // Açık sayfanın sekmesine basınca en üste döner
-            alt.addEventListener('click', function (e) {
-                var a = e.target.closest('a.yg-secili');
-                if (!a) return;
-                e.preventDefault();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+            // Açık sayfanın sekmesine basınca sayfa yenilenmez, en üste döner
+            [ust, alt].forEach(function (n) {
+                n.addEventListener('click', function (e) {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || !e.target.closest('a.yg-secili')) return;
+                    e.preventDefault();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                });
             });
         }
+        if (window.JBSekme) window.JBSekme.dinle(sekmeYaz);
     }
+
+    /* Kabukta (js/kabuk.js) menü hep aynı kalır: basılan sekme hemen seçilir,
+       toplanacak sipariş sayısı her sayfada Siparişler'in üstünde durur. */
+    function rozet(a) { return a === 'siparisler' && window.JBSekme && yol !== 'siparisler' ? '<em class="yg-rozet" aria-hidden="true"></em>' : ''; }
+    var sonSayi = null;
+    function sekmeYaz(d) {
+        hepsi('[data-yg-sekme]').forEach(function (a) {
+            var s = a.getAttribute('data-yg-sekme') === d.sekme;
+            if (a.classList.contains('yg-secili') !== s) a.classList.toggle('yg-secili', s);
+        });
+        hepsi('.yg-rozet').forEach(function (r) {
+            r.textContent = d.sayi > 99 ? '99+' : (d.sayi || '');
+            r.classList.toggle('yg-var', d.sayi > 0);
+            var a = r.closest('a');
+            d.sayi ? a.setAttribute('aria-label', 'Siparişler, ' + d.sayi + ' sipariş toplanacak') : a.removeAttribute('aria-label');
+            if (sonSayi != null && d.sayi > sonSayi) { r.classList.remove('yg-yeni'); void r.offsetWidth; r.classList.add('yg-yeni'); }
+        });
+        sonSayi = d.sayi;
+        if (hesapDugme) hesapDugme.classList.toggle('yg-yeni-surum', !!d.bayat);
+        yeniSurum = !!d.bayat;
+    }
+    var yeniSurum = false;
 
     /* Eski üst çubukta kalan işler (Ayarlar, Odak, Stoğu Düşük, Çıkış...) hesap
        menüsünde: satıra basınca sayfanın kendi düğmesine basılır. */
@@ -153,6 +178,12 @@
             '<div class="yg-menu__bas"><i>' + kacis(basHarf(h.ad)) + '</i><span><b>' + kacis(h.ad || 'Hesap') + '</b>' +
             (h.yer || kalan ? '<small>' + kacis([h.yer, kalan ? 'Kalan süre ' + kalan : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</span></div>');
         menu.setAttribute('role', 'menu');
+        if (yeniSurum) {
+            var ys = oge('button', 'yg-menu__satir yg-menu__satir--yeni', svg('yenile') + '<span>Yeni Sürümü Aç</span>');
+            ys.type = 'button'; ys.setAttribute('role', 'menuitem');
+            ys.addEventListener('click', function () { window.JBSekme.yenile(); });
+            menu.appendChild(ys);
+        }
         l.sira.forEach(function (x) { menu.appendChild(satir(x)); });
         if (l.sira.length) menu.appendChild(oge('hr', ''));
         var don = oge('button', 'yg-menu__satir', svg('donus') + '<span>Eski Görünüme Dön</span>');
@@ -428,10 +459,15 @@
         yaziDuzelt(document.body);
         try { if (SAYFA[yol]) SAYFA[yol](); } catch (e) { console.warn('Yeni görünüm:', e); }
         K.classList.remove('yg-bekle');
-        if (yol === 'arama' && location.hash === '#ayarlar') {
-            history.replaceState(history.state, '', location.pathname);
-            var ac = function () { setTimeout(function () { if (el('settingsBtn')) el('settingsBtn').click(); }, 60); };
-            if (document.readyState === 'complete') ac(); else window.addEventListener('load', ac, { once: true });
+        if (window.JBSekme) window.JBSekme.hazir();
+        if (yol === 'arama') {
+            var ayarAc = function () { setTimeout(function () { if (el('settingsBtn')) el('settingsBtn').click(); }, 60); };
+            if (location.hash === '#ayarlar') {
+                history.replaceState(history.state, '', location.pathname);
+                if (document.readyState === 'complete') ayarAc(); else window.addEventListener('load', ayarAc, { once: true });
+            }
+            // Sayfa kabukta zaten açıkken başka sayfadan Ayarlar'a basıldı
+            window.addEventListener('jb-sekme-hedef', function (e) { if (e.detail === '#ayarlar') ayarAc(); });
         }
         if (yol === 'arama') {
             // Zil, ajanda hakkı okununca kuruluyor: gelince üst çubuğa taşınır

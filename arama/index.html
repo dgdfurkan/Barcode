@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
     <link rel="preconnect" href="https://api.flowcobalt.com" crossorigin>
-    <script src="../js/hizli-gecis.js?v=20261227a"></script>
+    <script src="../js/hizli-gecis.js?v=20261229d"></script>
     <script src="../js/jb-diyalog.js?v=20260901b"></script>
     <script src="../js/console-quiet.js?v=20260828i"></script>
     <meta charset="UTF-8" />
@@ -46,8 +46,8 @@
     <script src="../js/getir-urun-cozucu.js?v=20261223b"></script>
     <script src="../js/eklenti-rehberi.js?v=20261014a"></script>
     <script src="../js/guest-access-config.js?v=20260828i"></script>
-    <script src="../js/auth.js?v=20260919a"></script>
-    <script src="../js/oturum-yeri.js?v=20260902a"></script>
+    <script src="../js/auth.js?v=20261229a"></script>
+    <script src="../js/oturum-yeri.js?v=20261229a"></script>
     <script src="../js/skeleton-ui.js?v=20260828i"></script>
     <script src="../js/app-boot.js?v=20261224a"></script>
     <script src="../js/guest-access.js?v=20260831a"></script>
@@ -57,13 +57,13 @@
     <script src="../js/user-manager.js?v=20260919b"></script>
     <script src="../js/premium-features.js?v=20260828i"></script>
     <script src="../js/ajanda-hatirlatici.js?v=20261002a"></script>
-    <script src="../js/ajanda-zil.js?v=20261002a"></script>
+    <script src="../js/ajanda-zil.js?v=20261229a"></script>
     <script src="../js/notifications.js?v=20261017a"></script>
     <script src="../js/feature-definitions.js?v=20260828i"></script>
     <script src="../js/feature-manager.js?v=20260828i"></script>
     <script src="../js/feature-checker.js?v=20260828i"></script>
     <script src="../js/update-notifications.js?v=20260828i"></script>
-    <script src="../js/ip-ban-checker.js?v=20260831a"></script>
+    <script src="../js/ip-ban-checker.js?v=20261229a"></script>
     <script src="../js/changelog.js?v=20260828i"></script>
     <script>
         // ===== SCAN EFFECT VISIBILITY FUNCTION - MUST BE DEFINED BEFORE feature-manager.js LOADS =====
@@ -3385,78 +3385,78 @@
         if (mobileCountingPageBtn) {
             mobileCountingPageBtn.addEventListener('click', () => {
                 closeMobileMenu();
-                window.location.replace('../sayim/');
+                JBGit('../sayim/');
             });
         }
         const mobileLowStockPageBtn = document.getElementById('mobileLowStockPageBtn');
         if (mobileLowStockPageBtn) {
             mobileLowStockPageBtn.addEventListener('click', () => {
                 closeMobileMenu();
-                window.location.replace('../dusuk-stok/');
+                JBGit('../dusuk-stok/');
             });
         }
 
         if (headerCountingPageBtn) {
             headerCountingPageBtn.addEventListener('click', () => {
-                window.location.replace('../sayim/');
+                JBGit('../sayim/');
             });
         }
         const headerLowStockPageBtn = document.getElementById('headerLowStockPageBtn');
         if (headerLowStockPageBtn) {
             headerLowStockPageBtn.addEventListener('click', () => {
-                window.location.replace('../dusuk-stok/');
+                JBGit('../dusuk-stok/');
             });
         }
         const mobileAgendaPageBtn = document.getElementById('mobileAgendaPageBtn');
         if (mobileAgendaPageBtn) {
             mobileAgendaPageBtn.addEventListener('click', () => {
                 closeMobileMenu();
-                window.location.replace('../ajanda/');
+                JBGit('../ajanda/');
             });
         }
         const headerAgendaPageBtn = document.getElementById('headerAgendaPageBtn');
         if (headerAgendaPageBtn) {
             headerAgendaPageBtn.addEventListener('click', () => {
-                window.location.replace('../ajanda/');
+                JBGit('../ajanda/');
             });
         }
         const headerShelfMissingPageBtn = document.getElementById('headerShelfMissingPageBtn');
         if (headerShelfMissingPageBtn) {
             headerShelfMissingPageBtn.addEventListener('click', () => {
-                window.location.replace('../eksikler/');
+                JBGit('../eksikler/');
             });
         }
         const mobileShelfMissingPageBtn = document.getElementById('mobileShelfMissingPageBtn');
         if (mobileShelfMissingPageBtn) {
             mobileShelfMissingPageBtn.addEventListener('click', () => {
                 closeMobileMenu();
-                window.location.replace('../eksikler/');
+                JBGit('../eksikler/');
             });
         }
         const headerOrdersPageBtn = document.getElementById('headerOrdersPageBtn');
         if (headerOrdersPageBtn) {
             headerOrdersPageBtn.addEventListener('click', () => {
-                window.location.replace('../siparisler/');
+                JBGit('../siparisler/');
             });
         }
         const headerRemovalPageBtn = document.getElementById('headerRemovalPageBtn');
         if (headerRemovalPageBtn) {
             headerRemovalPageBtn.addEventListener('click', () => {
-                window.location.replace('../yardimcilar/');
+                JBGit('../yardimcilar/');
             });
         }
         const mobileRemovalPageBtn = document.getElementById('mobileRemovalPageBtn');
         if (mobileRemovalPageBtn) {
             mobileRemovalPageBtn.addEventListener('click', () => {
                 closeMobileMenu();
-                window.location.replace('../yardimcilar/');
+                JBGit('../yardimcilar/');
             });
         }
         const mobileOrdersPageBtn = document.getElementById('mobileOrdersPageBtn');
         if (mobileOrdersPageBtn) {
             mobileOrdersPageBtn.addEventListener('click', () => {
                 closeMobileMenu();
-                window.location.replace('../siparisler/');
+                JBGit('../siparisler/');
             });
         }
 
@@ -4126,7 +4126,8 @@
         }
 
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') lastClipboardText = '';
+            // Kabukta sekme değiştirmek uygulamadan çıkmak değil: aynı pano yazılanın üstüne yapışmasın
+            if (document.visibilityState === 'hidden') { if (!(window.JBSekme && window.JBSekme.sekmeGecisi())) lastClipboardText = ''; }
             else if (document.visibilityState === 'visible') scheduleAutoPaste();
         });
         window.addEventListener('pageshow', (event) => {
@@ -5483,6 +5484,12 @@
         
         // Animate ticker
         function animateTicker(currentTime) {
+            // Yeni Görünüm'de sayfa arkada açık duruyor: görünmeyen yazı kaydırılmaz, dönünce sürer
+            if (window.JBSekme && !window.JBSekme.onde()) {
+                tickerAnimationId = null;
+                document.addEventListener('visibilitychange', startTickerAnimation, { once: true });
+                return;
+            }
             const deltaTime = currentTime - lastTickerTime;
             lastTickerTime = currentTime;
             
@@ -5543,6 +5550,7 @@
 
                 // Trial countdown function - FIXED VERSION
                 function updateTrialCountdown(trialEnd) {
+                    if (!document.getElementById('trialDays')) return;   // eski gösterge kalktı, üst çubuktaki sayaç ayrı
                     if (!trialEnd) {
                         console.log('❌ No trial end date provided');
                         return;
@@ -9617,12 +9625,12 @@
         // Render premium features in settings
         // Ayarlar → premium satırı için ikincil aksiyon (özelliğe göre değişir)
         const PREMIUM_FEATURE_ACTIONS = {
-            stokSayimi: { label: 'Sayım sayfası', run: () => window.location.replace('../sayim/') },
-            lowStockAlert: { label: 'Düşük stok', run: () => window.location.replace('../dusuk-stok/') },
-            siparisTakibi: { label: 'Siparişler', run: () => window.location.replace('../siparisler/') },
-            satistanKaldirma: { label: 'Aç', run: () => window.location.replace('../kaldirma/') },
-            itirazYazici: { label: 'Aç', run: () => window.location.replace('../itiraz/') },
-            hesaplama: { label: 'Aç', run: () => window.location.replace('../hesaplama/') },
+            stokSayimi: { label: 'Sayım sayfası', run: () => JBGit('../sayim/') },
+            lowStockAlert: { label: 'Düşük stok', run: () => JBGit('../dusuk-stok/') },
+            siparisTakibi: { label: 'Siparişler', run: () => JBGit('../siparisler/') },
+            satistanKaldirma: { label: 'Aç', run: () => JBGit('../kaldirma/') },
+            itirazYazici: { label: 'Aç', run: () => JBGit('../itiraz/') },
+            hesaplama: { label: 'Aç', run: () => JBGit('../hesaplama/') },
             keyboardShortcuts: { label: 'Kısayolları yönet', run: () => showKeyboardShortcutsModal() }
         };
 
@@ -9693,7 +9701,7 @@
                     </div>
                 `;
                 if (yrdAcik) {
-                    const git = () => window.location.replace('../yardimcilar/');
+                    const git = () => JBGit('../yardimcilar/');
                     yrd.querySelector('[data-role="detail"]').addEventListener('click', git);
                     yrd.querySelector('[data-role="action"]').addEventListener('click', git);
                 }
@@ -9955,7 +9963,7 @@
                     ${hasPremium ? `
                         <div class="settings-card" style="padding:0.95rem">
                             <div class="mb-4">
-                                <button onclick="window.location.replace('../sayim/');" class="settings-btn settings-btn--primary settings-btn--block settings-btn--lg">
+                                <button onclick="JBGit('../sayim/');" class="settings-btn settings-btn--primary settings-btn--block settings-btn--lg">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                                     </svg>
@@ -10070,7 +10078,7 @@
                     ${hasPremium ? `
                         <div class="settings-card" style="padding:0.95rem">
                             <div class="mb-4">
-                                <button onclick="window.location.replace('../dusuk-stok/');" class="settings-btn settings-btn--primary settings-btn--block settings-btn--lg">
+                                <button onclick="JBGit('../dusuk-stok/');" class="settings-btn settings-btn--primary settings-btn--block settings-btn--lg">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
                                     </svg>
@@ -12272,7 +12280,7 @@
                 session = window.jetbarkodGuestAccess.ensureGuestSessionForAppPage();
             }
             if (!session) {
-                window.location.replace('/');
+                JBGit('/');
                 return;
             }
 
@@ -12283,7 +12291,7 @@
             
             // Prevent admin users from accessing this page
             if (session.isAdmin) {
-                window.location.replace('../admin.html');
+                JBGit('../admin.html');
                 return;
             }
             

@@ -94,6 +94,8 @@
     function yeriKaydet() {
         if (anaEkranMi()) return;
         if (!girisVarMi()) return;
+        // Kabukta arkada açık duran sayfa değil, ekrandaki yazılır (js/kabuk.js)
+        if (global.JBSekme && !global.JBSekme.onde()) return;
         yaz({ yol: location.pathname + location.search + location.hash, zaman: Date.now() });
     }
 
@@ -152,7 +154,7 @@
         yeriKaydet();
         document.addEventListener('click', baglantiDenetimi, true);
         document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'hidden') yeriKaydet();
+            if (document.visibilityState === 'hidden' || global.JBSekme) yeriKaydet();
         });
         /* pagehide, telefonda sekme kapanırken visibilitychange'den daha
            güvenilir tetikleniyor. İkisi birden var, biri kaçarsa öbürü tutar. */

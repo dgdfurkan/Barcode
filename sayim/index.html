@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
     <link rel="preconnect" href="https://api.flowcobalt.com" crossorigin>
-    <script src="../js/hizli-gecis.js?v=20261227a"></script>
+    <script src="../js/hizli-gecis.js?v=20261229d"></script>
     <script src="../js/jb-diyalog.js?v=20260901b"></script>
     <script src="../js/console-quiet.js?v=20260828i"></script>
     <script src="../js/app-boot.js?v=20261224a"></script>
@@ -34,8 +34,8 @@
     <script src="../js/auth-token.js?v=20261007a"></script>
     <script src="../js/db-config.js?v=20260828i"></script>
     <script src="../js/jb-db.js?v=20261229a"></script>
-    <script src="../js/auth.js?v=20260919a"></script>
-    <script src="../js/oturum-yeri.js?v=20260902a"></script>
+    <script src="../js/auth.js?v=20261229a"></script>
+    <script src="../js/oturum-yeri.js?v=20261229a"></script>
     <script src="../js/skeleton-ui.js?v=20260828i"></script>
     <script src="../js/user-manager.js?v=20260919b"></script>
     <script src="../js/premium-features.js?v=20260828i"></script>
@@ -54,7 +54,7 @@
     <script src="../js/getir-cdn-paste.js?v=20261221a"></script>
     <script src="../js/barkod-motoru.js?v=20261015c"></script>
     <script src="../js/barcode-scanner.js?v=20261015c"></script>
-    <script src="../js/counting.js?v=20261229a"></script>
+    <script src="../js/counting.js?v=20261229b"></script>
     <script src="../js/depo-oturum.js?v=20261227a" defer></script>
     <script src="../js/sayim-satis.js?v=20261227d" defer></script>
     <script src="../js/gunluk-sayim-otomatik.js?v=20261021b"></script>
@@ -4168,7 +4168,7 @@
             // Check authentication
             const session = window.authUtils?.checkAuth();
             if (!session) {
-                window.location.replace('/');
+                JBGit('/');
                 return;
             }
 
@@ -4184,7 +4184,7 @@
                     // Uyarıyı perdenin üstünde göstermeyelim
                     window.AppBoot?.dismiss('yetki-yok');
                     JBDiyalog.uyari('Bu özellik premium üyeler için. Lütfen premium üyelik satın alın.');
-                    window.location.replace('../arama/');
+                    JBGit('../arama/');
                     return;
                 }
             }
@@ -4219,7 +4219,7 @@
             // Back to search button
             // Use replace() to prevent Safari UI from showing during navigation in standalone mode
             document.getElementById('backToSearchBtn').addEventListener('click', () => {
-                window.location.replace('../arama/');
+                JBGit('../arama/');
             });
             
             // Logout button

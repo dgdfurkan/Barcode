@@ -78,7 +78,7 @@ function siteKoprusunuSok() {
         chrome.tabs.query({ url: SITE_ADRESLERI }, function (sekmeler) {
             if (chrome.runtime.lastError) return;
             (sekmeler || []).forEach(function (t) {
-                chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['site-koprusu.js'] })
+                chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['site-koprusu.js'] })
                     .catch(function () { /* sekme yükleniyor ya da kapanmış */ });
             });
         });
@@ -89,18 +89,28 @@ chrome.runtime.onInstalled.addListener(function (ayrinti) {
     if (ayrinti.reason === 'update' || ayrinti.reason === 'install') siteKoprusunuSok();
 });
 
+/* Yeni Görünüm'de bir sekmede birden çok sayfa açık durur (js/kabuk.js);
+   hangilerinin açık olduğu sayfanın <html data-jb-kabuk> yazısından okunur. */
+function kabuktaSayimVar(sekmeId) {
+    return chrome.scripting.executeScript({
+        target: { tabId: sekmeId },
+        func: function () { return document.documentElement.getAttribute('data-jb-kabuk') || ''; }
+    }).then(function (y) { return /\bsayim\b/.test((y && y[0] && y[0].result) || ''); }, function () { return false; });
+}
+
 /* Depo panelindeki "Oturumu bağla" düğmesi. Açık Jet Barkod sekmelerine
    köprü sokuluyor; hiç sekme yoksa siparişler sayfası açılıyor. Kullanıcı
    girişliyse jeton saniyeler içinde geliyor, değilse giriş ekranı çıkıyor. */
 chrome.runtime.onMessage.addListener(function (istek, gonderen, cevapla) {
     if (!istek || istek.type !== 'JBA_JETON_TOPLA') return;
-    chrome.tabs.query({ url: SITE_ADRESLERI }, function (sekmeler) {
+    chrome.tabs.query({ url: SITE_ADRESLERI }, async function (sekmeler) {
         if (chrome.runtime.lastError) { cevapla({ ok: false }); return; }
         /* Sayım sayfaları yenilenmiyor: orada yarım kalmış bir giriş
            olabilir. Köprü yine de onlara da sokuluyor. */
-        var yenilenebilir = (sekmeler || []).filter(function (t) {
-            return !/\/sayim/i.test(t.url || '');
-        });
+        var sayimli = await Promise.all((sekmeler || []).map(function (t) {
+            return /\/sayim/i.test(t.url || '') || kabuktaSayimVar(t.id);
+        }));
+        var yenilenebilir = (sekmeler || []).filter(function (t, i) { return !sayimli[i]; });
         if (sekmeler && sekmeler.length) siteKoprusunuSok();
         if (yenilenebilir.length) {
             /* Köprü sokulsa da sayfadaki eski betik jetonu yeniden vermeyebilir;

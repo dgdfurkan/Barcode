@@ -721,7 +721,7 @@ function logout() {
     /* Sayfalar artık /arama/, /sayim/ gibi kendi klasörlerinde. Nerede
        olursak olalım kökten yazılan adres doğru yere gider; eskiden
        dizin derinliğine göre dallanmak gerekiyordu. */
-    window.location.replace('/');
+    window.JBGit ? window.JBGit('/') : window.location.replace('/');
 }
 
 // Show user info on index page

@@ -1807,7 +1807,7 @@ class ShelfMissingApp {
 
         document.getElementById('headerLogoutBtn')?.addEventListener('click', () => {
             window.authUtils?.logout?.();
-            window.location.href = '/';
+            window.JBGit ? window.JBGit('/') : (window.location.href = '/');
         });
 
         document.querySelectorAll('.sm-modal-backdrop').forEach((backdrop) => {

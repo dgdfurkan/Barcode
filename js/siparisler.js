@@ -72,8 +72,9 @@
            görülsün), yoldakiler kuryeye göre gruplu. Cihaza özel; ayarlardan
            ya da şerit başlığındaki rozetten değişiyor ve hatırlanıyor. */
         seritSira: { hazirlaniyor: 'sure', hazir: 'sureTers', yolda: 'kurye' },
-        /* Paketlileri Gizle düğmesi. Kalıcı değil: sayfa yenilenince her
-           şey yine görünür, "sipariş kayboldu" sanılmasın. */
+        /* Paketlileri Gizle düğmesi. Eski görünümde kalıcı değil: sayfa yenilenince
+           her şey yine görünür, "sipariş kayboldu" sanılmasın. Yeni Görünüm'de
+           bırakıldığı gibi kalır (kullanıcı istedi). */
         paketliGizli: false,
         renkliAdet: true,
         /* Çoklu adet efekti, cihaza özel. mod: tam (kenar ışığı + sayı),
@@ -2149,6 +2150,10 @@
         canliliksGoster();
         kapananSayiTazele();
         topluPaketSayiTazele();
+        // Öbür sekmelerde Siparişler'in üstündeki sayaç: toplanacak siparişler
+        if (global.JBSekme && !durum.yukleniyor) {
+            global.JBSekme.sayiYaz(hazirlaniyor.filter(function (s) { return !paketliMi(s); }).length);
+        }
 
         detayiCiz();
     }
@@ -2534,6 +2539,9 @@
        ortada kalıyordu; geçmiş ile ekran birbirinden kopuyor, bazen sayfa
        dokunuşa cevap vermez hâle geliyordu. */
     var katmanlar = [];
+    /* Yeni Görünüm'ün kabuğunda geçmişi kabuk tutar (js/kabuk.js): sekmeler
+       arasında gezip dönünce açık pencerenin kaydı başka sekmeninkine karışmasın. */
+    var gecmis = (global.JBSekme && global.JBSekme.gecmis) || global.history;
     var gecmisAtla = 0;
     var KATMAN_KAPAT = {};
 
@@ -2546,7 +2554,7 @@
 
     function katmanAc(ad) {
         katmanlar.push(ad);
-        try { history.pushState({ jbKatman: ad, derinlik: katmanlar.length }, ''); } catch (e) { /* sessiz */ }
+        try { gecmis.pushState({ jbKatman: ad, derinlik: katmanlar.length }, ''); } catch (e) { /* sessiz */ }
     }
 
     /** Katman ekrandaki düğmeyle kapandı: geçmiş kaydı da tüketilsin. */
@@ -2557,7 +2565,7 @@
         katmanlar.splice(i, 1);
         if (enUst) {
             gecmisAtla++;
-            try { history.back(); } catch (e) { gecmisAtla--; }
+            try { gecmis.back(); } catch (e) { gecmisAtla--; }
         }
     }
 
@@ -3681,6 +3689,7 @@
         el('paketliGizle').addEventListener('click', function () {
             durum.paketliGizli = !durum.paketliGizli;
             el('paketliGizle').setAttribute('aria-pressed', durum.paketliGizli ? 'true' : 'false');
+            ayarYaz({ paketliGizli: durum.paketliGizli });
             ciz();
         });
 
@@ -3838,7 +3847,7 @@
                 katGizle('siparisKapananlar');
                 if (i !== -1 && i === katmanlar.length - 1 && katmanlar.indexOf('detay') === -1) {
                     katmanlar[i] = 'detay';
-                    try { history.replaceState({ jbKatman: 'detay', derinlik: katmanlar.length }, ''); } catch (err) { /* sessiz */ }
+                    try { gecmis.replaceState({ jbKatman: 'detay', derinlik: katmanlar.length }, ''); } catch (err) { /* sessiz */ }
                 } else {
                     katmanKapandi('siparisKapananlar');
                 }
@@ -4129,6 +4138,10 @@
         if (['liste', 'ikili', 'uclu', 'dortlu'].indexOf(ayar.detayGorunum) !== -1) durum.detayGorunum = ayar.detayGorunum;
         durum.odak = ayar.odak === true;
         durum.renkliAdet = ayar.renkliAdet !== false;
+        if (ayar.paketliGizli === true && global.JBYeniGorunum && global.JBYeniGorunum.acik) {
+            durum.paketliGizli = true;
+            el('paketliGizle').setAttribute('aria-pressed', 'true');
+        }
         adetGorunumUygula();
         odakDugmesiniYaz();
         durum.seritSira = Object.assign({}, SERIT_VARSAYILAN);

@@ -35,6 +35,28 @@ function aramaSayfasiMi(url) {
     return typeof url === 'string' && /jetbarkod\.com\.tr\/arama(\/|$|\?)/i.test(url);
 }
 
+/* Yeni Görünüm'de Ürün Arama, başka sayfa öndeyken de aynı sekmede açık
+   durabiliyor (js/kabuk.js). Kabuğun içindeki sayfalar okunur. */
+async function kabuktakiler(sekmeId) {
+    try {
+        const y = await chrome.scripting.executeScript({
+            target: { tabId: sekmeId },
+            func: () => document.documentElement.getAttribute('data-jb-kabuk') || '',
+        });
+        return String((y && y[0] && y[0].result) || '').split(' ').filter(Boolean);
+    } catch (e) { return []; }
+}
+
+async function kabuktaAramaAc(sekmeId) {
+    try {
+        await chrome.scripting.executeScript({
+            target: { tabId: sekmeId },
+            world: 'MAIN',
+            func: () => { if (window.JBKabuk) window.JBKabuk.git('/arama/'); },
+        });
+    } catch (e) { /* sayfa kapanmış; sekme yine öne alındı */ }
+}
+
 async function siteyeGit(istenenUrl, yalnizAcik) {
     const url = typeof istenenUrl === 'string' && istenenUrl
         ? istenenUrl
@@ -48,12 +70,21 @@ async function siteyeGit(istenenUrl, yalnizAcik) {
     }
 
     // yalnizAcik: Toplu Kopyalama ayarı; yalnız açık ARAMA sekmesine geçilir, yeni sekme açılmaz
-    const hedef = sekmeler.find((t) => aramaSayfasiMi(t.url)) || (yalnizAcik ? null : sekmeler[0]) || null;
+    let hedef = sekmeler.find((t) => aramaSayfasiMi(t.url)) || null;
+    let kabukta = false;
+    if (!hedef) {
+        const icler = await Promise.all(sekmeler.map((t) => kabuktakiler(t.id)));
+        let i = icler.findIndex((l) => l.includes('arama'));
+        if (i === -1 && !yalnizAcik) i = icler.findIndex((l) => l.length);
+        if (i !== -1) { hedef = sekmeler[i]; kabukta = true; }
+        else if (!yalnizAcik) hedef = sekmeler[0] || null;
+    }
     if (!hedef && yalnizAcik) return { ok: true, acikSekme: false, gecilmedi: true };
 
     if (hedef) {
         try {
             await chrome.tabs.update(hedef.id, { active: true });
+            if (kabukta) await kabuktaAramaAc(hedef.id);
             if (hedef.windowId != null) {
                 try {
                     await chrome.windows.update(hedef.windowId, { focused: true });
