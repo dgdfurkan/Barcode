@@ -257,6 +257,7 @@
     function katmanKapat(c) {
         if (!c || c.katman <= 0) return;
         c.katman--;
+        sonDokunma = Date.now();   // telefonun geri tuşunda dokunma olayı gelmez; kapanırken arkada sayfa açılmasın
         sessiz(function () { c.win.dispatchEvent(new c.win.PopStateEvent('popstate', { state: null })); });
     }
 
@@ -441,6 +442,8 @@
         })[0];
         if (!ad) return;
         var bekleyen = Object.keys(cerceve).some(function (a) { return !cerceve[a].hazir; });
+        // Sipariş ya da pencere açıkken de beklenir: tam o anda çıkılırsa hareket takılıyordu
+        if (cerceve[aktif] && cerceve[aktif].katman > 0) bekleyen = true;
         if (!bekleyen && !document.hidden && navigator.onLine !== false && an - sonDokunma > BOSTA_MS) {
             var c = olustur(ad, '/' + ad + '/');
             c.el.inert = true;      // arkadaki sayfa açılırken imleci kendine çekmesin; gösterilince kalkar

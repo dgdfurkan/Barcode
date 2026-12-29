@@ -706,7 +706,10 @@
                        .map(function (x) { return x == null ? '' : x; }).join('~') + ':' +
                    (s.adres ? 1 : 0) + (s.musteri_notu ? 1 : 0) + ':' +
                    (s.urunler || []).filter(function (u) { return u.alindi; }).length +
-                   '/' + (s.urunler || []).length;
+                   '/' + (s.urunler || []).map(function (u) {
+                       // İşaret ayrı ayrı: biri alınıp öbürü bırakılınca sayı aynı kalıyor
+                       return u.sira + (u.alindi ? '+' : '-') + (u.adet == null ? '' : u.adet) + (u.dbUrunId || '') + (u.dbBarkodlar || []).join('.');
+                   }).join(',');
         }).join('|');
     }
 
@@ -942,10 +945,19 @@
         return (kaynak.urunler || []).filter(function (u) { return u.sira === sira; })[0] || null;
     }
 
+    /* Sipariş içinin imzası TEK yerden çıkar. İki ayrı yerde yazılınca biri
+       eksik kalmıştı: her işaretten yarım saniye sonra bütün satırlar
+       fotoğraflarıyla baştan yazılıyor, ekran titriyordu. */
+    function detayImzasiCikar(s) {
+        var urunler = s.urunler || [];
+        return s.id + '|' + durum.detayGorunum + '|' +
+            urunler.map(function (u) { return u.sira + (u.alindi ? '+' : '-') + (u.adet == null ? '' : u.adet); }).join(',') + '|' +
+            cozumImzasi(urunler);
+    }
+
     function detayImzasiTazele(siparis) {
         if (!durum.secili || durum.secili.id !== siparis.id) return;
-        durum.detayImzasi = siparis.id + '|' + durum.detayGorunum + '|' +
-            (siparis.urunler || []).map(function (u) { return u.sira + (u.alindi ? '1' : '0'); }).join('');
+        durum.detayImzasi = detayImzasiCikar(siparis);
     }
 
     function urunIsaretle(siparis, urun, alindi) {
@@ -1611,11 +1623,83 @@
     function satiriTazele(urun) {
         var oge = el('detayGovde').querySelector('[data-sira="' + urun.sira + '"]');
         if (oge) {
-            oge.classList.toggle('sip-urun--alindi', !!urun.alindi);
-            var d = oge.querySelector('[data-isaretle]');
-            if (d) d.setAttribute('aria-pressed', urun.alindi ? 'true' : 'false');
+            satirIsaretle(oge, urun.alindi);
         }
         ilerlemeyiTazele();
+    }
+
+    /* "Paketlendi" etiketi durum etiketinin altına giriyor, durum etiketi
+       yukarı kayıyor. Birden zıplamasın: eski yerinden yenisine kayar. */
+    function paketRozetiGoster(paketli, ayniSiparis) {
+        var paket = el('detayPaketRozet');
+        if (paket.hidden === !paketli) return;
+        var ustteki = [el('detayRozet'), el('detayYas')];
+        var once = ustteki.map(function (e) { return e.getBoundingClientRect().top; });
+        paket.hidden = !paketli;
+        if (!ayniSiparis || !paket.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        var ayar = { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+        ustteki.forEach(function (e, i) {
+            var fark = once[i] - e.getBoundingClientRect().top;
+            if (fark) e.animate([{ transform: 'translateY(' + fark + 'px)' }, { transform: 'none' }], ayar);
+        });
+        if (paketli) paket.animate([{ opacity: 0 }, { opacity: 1 }], ayar);
+    }
+
+    /* Sipariş açıkken gelen değişiklik (başka telefonun işareti, bulunan
+       barkod) yalnız kendi satırına işlenir; öbür satırlar ve fotoğraflar
+       ellenmez. Ürün eklenmiş, çıkmış ya da sıra değişmişse `false` döner,
+       gövde baştan yazılır. */
+    var _satirSablonu = document.createElement('div');
+
+    function urunleriYamala(govde, urunler) {
+        var satirlar = govde.querySelectorAll('.sip-urun[data-sira]');
+        if (!urunler.length || satirlar.length !== urunler.length) return false;
+        for (var i = 0; i < urunler.length; i++) {
+            if (satirlar[i].getAttribute('data-sira') !== String(urunler[i].sira)) return false;
+        }
+        var bantlar = govde.querySelectorAll('.sip-bolum');
+        var gruplar = bantlariTopla(urunler);
+        if (bantlar.length !== gruplar.length) return false;
+        for (var j = 0; j < gruplar.length; j++) {
+            if (bantlar[j].querySelectorAll('.sip-urun').length !== gruplar[j].urunler.length) return false;
+        }
+        urunler.forEach(function (u, i) {
+            var oge = satirlar[i];
+            var html = satirYazilisi(u, i + 1);
+            if (oge.classList.contains('sip-urun--alindi') !== !!u.alindi) {
+                oge.classList.remove('sip-urun--tik', 'sip-urun--geri');
+                satirIsaretle(oge, u.alindi);
+            }
+            if (html === _satirYazilisi.get(oge)) return;
+            _satirSablonu.innerHTML = html;
+            var yeni = _satirSablonu.firstChild;
+            satirIsaretle(yeni, u.alindi);
+            var a = oge.querySelector('.sip-urun__gorsel img');
+            var b = yeni.querySelector('.sip-urun__gorsel img');
+            // Aynı fotoğraf yeniden yüklenmesin, eski düğüm taşınır
+            if (a && b && a.getAttribute('src') === b.getAttribute('src')) b.parentNode.replaceChild(a, b);
+            oge.parentNode.replaceChild(yeni, oge);
+            _satirYazilisi.set(yeni, html);
+        });
+        return true;
+    }
+
+    /* Satırın işaret dışındaki yazılışı. Ekrandaki düğümle değil bununla
+       karşılaştırılıyor: yüklenemeyen fotoğrafın adresi sonradan yedeğe döner. */
+    var _satirYazilisi = new WeakMap();
+
+    function satirYazilisi(u, sira) { return urunCiz(Object.assign({}, u, { alindi: false }), sira); }
+
+    function satirlariTani(govde, urunler) {
+        govde.querySelectorAll('.sip-urun[data-sira]').forEach(function (oge, i) {
+            if (urunler[i]) _satirYazilisi.set(oge, satirYazilisi(urunler[i], i + 1));
+        });
+    }
+
+    function satirIsaretle(oge, alindi) {
+        oge.classList.toggle('sip-urun--alindi', !!alindi);
+        var d = oge.querySelector('[data-isaretle]');
+        if (d) d.setAttribute('aria-pressed', alindi ? 'true' : 'false');
     }
 
     /* TİK HİSSİ
@@ -2498,7 +2582,7 @@
         rozet.className = 'sip-rozet sip-rozet--' + bant;
         rozet.querySelector('b').textContent = BANT_ADI[bant] || '';
         el('detayYas').textContent = gecenSure(s) ? gecenSure(s) + ' önce' : '';
-        el('detayPaketRozet').hidden = !paketliMi(s);
+        paketRozetiGoster(paketliMi(s), durum.detayImzasi.split('|')[0] === s.id);
         // Adres ekranda açıkça yazmıyor; sağ üstteki simgede nokta "adres/not var" der
         el('detayAdresNokta').hidden = !(s.adres || s.musteri_notu);
 
@@ -2519,12 +2603,12 @@
         /* Gövde yalnız gerçekten değiştiyse yeniden yazılıyor: yoklama
            sırasında kaydırma başa dönmesin, satırlar boşuna belirmesin. */
         var govde = el('detayGovde');
-        var imza = s.id + '|' + durum.detayGorunum + '|' +
-            urunler.map(function (u) { return u.sira + (u.alindi ? '1' : '0'); }).join('') + '|' +
-            cozumImzasi(urunler);
-        if (imza !== durum.detayImzasi) {
-            var eski = durum.detayImzasi.split('|');
-            var yeniSiparis = eski[0] !== s.id || eski[1] !== durum.detayGorunum;
+        var imza = detayImzasiCikar(s);
+        var eski = durum.detayImzasi.split('|');
+        var yeniSiparis = eski[0] !== s.id || eski[1] !== durum.detayGorunum;
+        if (imza !== durum.detayImzasi && !yeniSiparis && urunleriYamala(govde, urunler)) {
+            durum.detayImzasi = imza;
+        } else if (imza !== durum.detayImzasi) {
             var kaydirma = govde.scrollTop;
             durum.detayImzasi = imza;
             govde.className = 'sip-urunler sip-urunler--' + durum.detayGorunum +
@@ -2534,6 +2618,7 @@
                 : '<div class="sip-bos"><span>' + BOS_IKON + '</span><strong>Ürünler henüz gelmedi</strong>' +
                   '<p>Depo paneli açıksa birkaç saniyede iniyor. Gelmiyorsa panel sekmesinde ' +
                   'konsolu açıp <code>jbaLog()</code> yaz, son satır sebebi söylüyor.</p></div>';
+            satirlariTani(govde, urunler);
             govde.scrollTop = yeniSiparis ? 0 : kaydirma;
         }
 

@@ -20,7 +20,7 @@
        Açan düğme: `data-yeni-gorunum`. Ekran bozulursa adres sonuna ?yg=0 kapatır.
        YG aynı zamanda sitenin sürümüdür (hesap menüsünde "Sürüm 29.12.7": gün, ay,
        o günün kaçıncı yayını, a = 1). Her yayında `araclar/surum-artir.py` artırır. */
-    var YG = '20261229i';
+    var YG = '20261229j';
     var YG_ANAHTAR = 'jb_yeni_gorunum';
     var YG_SAYFA = /^\/(siparisler|arama|sayim|ajanda|yardimcilar|kaldirma|terminal|asistan|itiraz|telegram|hesaplama|mal-kabul|sifirlanan|dusuk-stok|eksikler)\/(index\.html)?$|^\/admin(\.html)?$/;
     var ygAcik = false;

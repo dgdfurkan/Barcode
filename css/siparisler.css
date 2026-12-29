@@ -286,7 +286,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     width: 16px;
     transition: transform var(--motion-fast) var(--motion-ease-out);
 }
-.sip-ust__yol > a:hover svg { transform: scale(1.08); }
+@media (hover: hover) and (pointer: fine) { .sip-ust__yol > a:hover svg { transform: scale(1.08); } }
 
 /* Hesap çipi gezinti bağlantılarının devamı değil, ayrı bir grup.
    Ayrımı çizgi değil boşluk anlatıyor. */
@@ -347,7 +347,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     box-shadow: 0 8px 18px rgba(21,94,239,0.22);
     transition: 0.18s var(--yay);
 }
-.sip-kapi__dugme:hover { background: var(--mavi-koyu); transform: translateY(-1px); }
+@media (hover: hover) and (pointer: fine) { .sip-kapi__dugme:hover { background: var(--mavi-koyu); transform: translateY(-1px); } }
 
 /* ============================== BAŞLIK ============================== */
 .sip-baslik { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
@@ -444,7 +444,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 .sip-dugme svg { width: 16px; }
 .sip-yenile { width: 44px; }
 .sip-yenile svg { width: 18px; }
-.sip-dugme:hover, .sip-yenile:hover { transform: translateY(-1px); border-color: var(--soluk); color: var(--mavi); }
+@media (hover: hover) and (pointer: fine) { .sip-dugme:hover, .sip-yenile:hover { transform: translateY(-1px); border-color: var(--soluk); color: var(--mavi); } }
 .sip-dugme:hover::after, .sip-yenile:hover::after { opacity: 1; }
 .sip-dugme:active, .sip-yenile:active { transform: translateY(0) scale(0.97); }
 .sip-dugme:active::after, .sip-yenile:active::after { opacity: 0; }
@@ -636,8 +636,10 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 .sip-kart--gir { animation: sip-kart-gir 0.4s var(--yay) both; animation-delay: calc(var(--i, 0) * 32ms); }
 @keyframes sip-kart-gir { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
 .sip-kart::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--vurgu); }
-.sip-kart:hover { transform: translateY(-4px); border-color: #bdd0f9; box-shadow: 0 16px 32px rgba(16,61,145,0.1); }
-.sip-kart:active { transform: translateY(-1px); }
+/* Üstüne gelme hareketi yalnız farede. Telefonda dokunulan öğe "üstünde" sayılıp
+   kart 4 px yukarı zıplıyor ve başka yere dokunana kadar öyle kalıyordu. */
+@media (hover: hover) and (pointer: fine) { .sip-kart:hover { transform: translateY(-4px); border-color: #bdd0f9; box-shadow: 0 16px 32px rgba(16,61,145,0.1); } }
+@media (hover: hover) and (pointer: fine) { .sip-kart:active { transform: translateY(-1px); } }
 .sip-serit--hazirlaniyor .sip-kart { --vurgu: #e9a23b; }
 .sip-serit--hazir .sip-kart { --vurgu: #6390f8; }
 .sip-serit--yolda .sip-kart { --vurgu: #34d399; }
@@ -699,7 +701,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     transition: transform 0.18s var(--yay);
 }
 .sip-kart__ac svg { width: 16px; }
-.sip-kart:hover .sip-kart__ac { transform: translateX(2px); }
+@media (hover: hover) and (pointer: fine) { .sip-kart:hover .sip-kart__ac { transform: translateX(2px); } }
 .sip-kart--tam .sip-kart__ac { background: var(--yesil-50); color: var(--yesil); }
 
 .sip-bos { min-height: 310px; padding: 50px 20px; display: grid; place-items: center; align-content: center; text-align: center; }
@@ -759,7 +761,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     transition: background 0.18s, transform 0.18s var(--yay);
 }
 .sip-geri svg { width: 20px; }
-.sip-geri:hover { background: var(--kagit); transform: translateX(-2px); }
+@media (hover: hover) and (pointer: fine) { .sip-geri:hover { background: var(--kagit); transform: translateX(-2px); } }
 .sip-geri:active { transform: scale(0.93); }
 .sip-tepe__kimlik { min-width: 0; }
 .sip-tepe__kimlik small { display: block; color: var(--soluk); font-size: 10.5px; font-weight: 800; letter-spacing: 0.13em; }
@@ -941,7 +943,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 }
 .sip-urunler--gir .sip-urun { animation: sip-urun-gir 0.36s var(--yay) both; animation-delay: calc(var(--i, 0) * 24ms); }
 @keyframes sip-urun-gir { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
-.sip-urun:hover { border-color: #c2d3f7; }
+@media (hover: hover) and (pointer: fine) { .sip-urun:hover { border-color: #c2d3f7; } }
 .sip-urun--alindi {
     border-color: var(--yesil);
     background: var(--yesil-50);
@@ -959,10 +961,10 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     cursor: zoom-in;
     transition: opacity 0.18s, transform 0.18s var(--yay);
 }
-.sip-urun__gorsel:hover { transform: scale(1.025); }
+@media (hover: hover) and (pointer: fine) { .sip-urun__gorsel:hover { transform: scale(1.025); } }
 .sip-urun__gorsel img { width: 100%; height: 100%; display: block; object-fit: contain; }
 .sip-urun__gorsel--bos { display: grid; place-items: center; background: #f5f7fa; color: var(--soluk); cursor: default; }
-.sip-urun__gorsel--bos:hover { transform: none; }
+@media (hover: hover) and (pointer: fine) { .sip-urun__gorsel--bos:hover { transform: none; } }
 .sip-urun__gorsel--bos::after { content: 'Görsel yok'; font-size: 10.5px; font-weight: 700; }
 
 /* Katalog dışı ürün (js/getir-urun-cozucu.js): raf etiketinden bulundu,
@@ -1195,8 +1197,11 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 }
 .sip-al::after { content: 'Aldım'; }
 .sip-al svg { width: 17px; opacity: 0.55; stroke-width: 2.6; }
-.sip-al:hover { transform: translateY(-1px); border-color: var(--mavi); background: #e4edff; }
-.sip-al:active { transform: translateY(0) scale(0.97); }
+/* Üstüne gelme yalnız farede: telefonda dokunulan düğme üstünde kalıp 1 px kayıyordu */
+@media (hover: hover) and (pointer: fine) {
+    .sip-al:hover { transform: translateY(-1px); border-color: var(--mavi); background: #e4edff; }
+}
+.sip-al:active { transform: scale(0.96); }
 .sip-urun--alindi .sip-al { border-color: var(--yesil-koyu); background: var(--yesil-koyu); color: #fff; }
 .sip-urun--alindi .sip-al::after { content: 'Alındı'; }
 .sip-urun--alindi .sip-al svg { opacity: 1; }
@@ -1811,7 +1816,7 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
 /* ---- Tik: tek adet ----
    Düğme hafifçe büzülüp açılıyor, tik çiziliyor, satırın zemini soldan
    sağa yeşille doluyor. Hepsi 400 ms içinde biter. */
-.sip-urun--tik .sip-al { animation: sip-al-pop 360ms var(--motion-ease-out) both; }
+.sip-urun--tik .sip-al { animation: sip-al-birak var(--motion-normal) var(--motion-ease-out); }
 .sip-urun--tik .sip-al svg path {
     stroke-dasharray: 20;
     stroke-dashoffset: 20;
@@ -1826,24 +1831,16 @@ body.sip-detay-acik, body.sip-kat-acik { overflow: hidden; }
     pointer-events: none;
     animation: sip-satir-dol 420ms var(--motion-ease-out) both;
 }
-.sip-urun--geri .sip-al { animation: sip-al-geri 220ms var(--motion-ease-standard) both; }
+.sip-urun--geri .sip-al { animation: sip-al-birak var(--motion-fast) var(--motion-ease-out); }
 
-@keyframes sip-al-pop {
-    0% { transform: scale(1); }
-    30% { transform: scale(0.92); }
-    65% { transform: scale(1.06); }
-    100% { transform: scale(1); }
-}
+/* Basılı hâlden (0.96) kaldığı yerden yerine oturur. Eskiden küçülüp
+   büyüyüp geri geliyordu; art arda dokunuşta düğmeler titriyor görünüyordu. */
+@keyframes sip-al-birak { from { transform: scale(0.96); } }
 @keyframes sip-tik-ciz { to { stroke-dashoffset: 0; } }
 @keyframes sip-satir-dol {
     0% { transform: scaleX(0); opacity: 1; }
     60% { transform: scaleX(1); opacity: 1; }
     100% { transform: scaleX(1); opacity: 0; }
-}
-@keyframes sip-al-geri {
-    0% { transform: scale(1); }
-    40% { transform: scale(0.95); }
-    100% { transform: scale(1); }
 }
 
 /* ---- Tik: çoklu adet ----
@@ -2522,7 +2519,8 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
 /* Alt çubuk: Paketle + Bitir yan yana */
 .sip-alt__dugmeler { display: flex; align-items: center; gap: 8px; }
 .sip-paket {
-    height: 44px; min-width: 112px; padding: 0 16px;
+    /* En, uzun yazıya ("Paketlendi") göre: basınca boyu oynamasın */
+    height: 44px; min-width: 126px; padding: 0 16px;
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     border: 1px solid var(--cizgi-sert); border-radius: 999px;
     background: #fff; color: var(--yazi-orta);
@@ -2530,10 +2528,10 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
     transition: background-color 0.16s, border-color 0.16s, color 0.16s, transform 0.16s var(--yay);
 }
 .sip-paket svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; }
-.sip-paket:hover { border-color: var(--mor); color: var(--mor); }
+@media (hover: hover) and (pointer: fine) { .sip-paket:hover { border-color: var(--mor); color: var(--mor); } }
 .sip-paket:active { transform: scale(0.97); }
 .sip-paket--var { border-color: var(--mor); background: var(--mor); color: #fff; }
-.sip-paket--var:hover { color: #fff; background: #6d28d9; }
+@media (hover: hover) and (pointer: fine) { .sip-paket--var:hover { color: #fff; background: #6d28d9; } }
 
 /* Sipariş bilgisi penceresi */
 .sip-bilgi__govde { margin-top: 16px; display: flex; flex-direction: column; gap: 16px; }
@@ -2620,7 +2618,7 @@ button.sip-avatar:focus-visible { outline: 2px solid var(--mavi); outline-offset
     .sip-tepe { grid-template-columns: 42px 1fr auto auto; gap: 8px; }
     .sip-tepe__araclar { gap: 4px; }
     .sip-tepe__dugme { width: 40px; height: 40px; border-radius: 10px; }
-    .sip-paket { min-width: 0; padding: 0 12px; }
+    .sip-paket { min-width: 118px; padding: 0 12px; }
     .sip-kart__paket { margin-top: 6px; padding: 4px; gap: 4px; }
     /* Kart dar: simge yerine parça sayısı sığsın (mor şerit zaten paketli diyor) */
     .sip-kart__paket svg { display: none; }
