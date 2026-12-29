@@ -117,7 +117,7 @@
     }
 
     /* Kabukta (js/kabuk.js) menü hep aynı kalır: basılan sekme hemen seçilir,
-       toplanacak sipariş sayısı her sayfada Siparişler'in üstünde durur. */
+       paketlenmemiş sipariş sayısı her sayfada Siparişler'in üstünde durur. */
     function rozet(a) { return a === 'siparisler' && window.JBSekme && yol !== 'siparisler' ? '<em class="yg-rozet" aria-hidden="true"></em>' : ''; }
     var sonSayi = null;
     function sekmeYaz(d) {
@@ -129,7 +129,7 @@
             r.textContent = d.sayi > 99 ? '99+' : (d.sayi || '');
             r.classList.toggle('yg-var', d.sayi > 0);
             var a = r.closest('a');
-            d.sayi ? a.setAttribute('aria-label', 'Siparişler, ' + d.sayi + ' sipariş toplanacak') : a.removeAttribute('aria-label');
+            d.sayi ? a.setAttribute('aria-label', 'Siparişler, ' + d.sayi + ' sipariş paketlenmedi') : a.removeAttribute('aria-label');
             if (sonSayi != null && d.sayi > sonSayi) { r.classList.remove('yg-yeni'); void r.offsetWidth; r.classList.add('yg-yeni'); }
         });
         sonSayi = d.sayi;

@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
     <link rel="preconnect" href="https://api.flowcobalt.com" crossorigin>
-    <script src="../js/hizli-gecis.js?v=20261229d"></script>
+    <script src="../js/hizli-gecis.js?v=20261229e"></script>
     <script src="../js/jb-diyalog.js?v=20260901b"></script>
     <script src="../js/console-quiet.js?v=20260828i"></script>
     <meta charset="UTF-8" />
@@ -4090,9 +4090,25 @@
         let lastClipboardText = '';
         const MIN_TIME_BETWEEN_PASTES_MS = 50;
 
+        /* Safari (iPhone) ve Firefox panoyu sessizce okutmaz: her denemede "Yapıştır"
+           baloncuğu açar, sonraki dokunuşu da o baloncuk yutar. Orada kendiliğinden
+           denenmez; Yapıştır düğmesi çalışır. */
+        let panoSessiz = null;
+        function panoSessizOkunur() {
+            if (!panoSessiz) {
+                panoSessiz = (async () => {
+                    try { return (await navigator.permissions.query({ name: 'clipboard-read' })).state !== 'denied'; }
+                    catch (e) { return false; }
+                })();
+                panoSessiz.then((v) => { if (!v) return; panoSessiz = null; });
+            }
+            return panoSessiz;
+        }
+
         async function tryAutoPasteOnPageShow() {
             const now = Date.now();
             if (now - lastPastTime < MIN_TIME_BETWEEN_PASTES_MS) return;
+            if (!(await panoSessizOkunur())) return;
             const hasPremium = await checkAutoPastePremium();
             if (!hasPremium) return;
             if (!isAutoPasteEnabled()) return;

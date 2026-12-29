@@ -195,6 +195,12 @@ html.yg.yg-arama #gridResults h3 { font-size: 14px !important; line-height: 20px
 /* ------------------------------------------------------------------ Sayım: sekmeler ve seçici */
 /* Sayım'da gövdenin kendi taşma kutusu üst çubuğun yapışmasını bozuyordu, kayınca saatin altına yazı giriyordu */
 html.yg.yg-sayim body { overflow-x: clip !important; }
+
+/* Telefonda uygulama gibi: sayfa sonuna gelince esnemez, üst ve alt çubuk yerinden oynamaz */
+html.yg, html.yg body { overscroll-behavior-y: none !important; }
+html.yg .mobile-menu-panel:not(.active) { box-shadow: none !important; }
+html.yg :is(.yg-ust__ic, .yg-alt) { touch-action: none; -webkit-user-select: none; user-select: none; }
+html.yg :is(.yg-ust, .yg-alt) a { -webkit-touch-callout: none; -webkit-user-drag: none; }
 html.yg.yg-sayim body.bottom-sheet-open { overflow: clip !important; }
 
 /* Sayım penceresi açıkken sekmeler görünür ve basılır kalır: gelen sipariş görülsün,

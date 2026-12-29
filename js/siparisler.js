@@ -2150,9 +2150,9 @@
         canliliksGoster();
         kapananSayiTazele();
         topluPaketSayiTazele();
-        // Öbür sekmelerde Siparişler'in üstündeki sayaç: toplanacak siparişler
+        // Öbür sekmelerde Siparişler'in üstündeki kırmızı sayı: üç sütunda paketlenmemiş ne varsa
         if (global.JBSekme && !durum.yukleniyor) {
-            global.JBSekme.sayiYaz(hazirlaniyor.filter(function (s) { return !paketliMi(s); }).length);
+            global.JBSekme.sayiYaz([].concat(hazirlaniyor, hazir, yolda).filter(function (s) { return !paketliMi(s); }).length);
         }
 
         detayiCiz();
