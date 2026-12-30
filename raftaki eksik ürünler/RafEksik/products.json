@@ -118924,6 +118924,25 @@
       "stock": null
     },
     {
+      "id": "61e6b450ddc0bd228dd4de02",
+      "name": "Bebelac 4 Çocuk Devam Sütü 1 Yaş+ (800 g)",
+      "category": "Süt Ürünleri",
+      "brand": "Bebelac",
+      "description": "Bebelac 4 Çocuk Devam Sütü 1 Yaş+ (800 g)",
+      "image": "https://cdn-image.getir.com/market/product/8b123473-be66-4483-bc09-b6a468807593.jpg",
+      "barcodes": [
+        {
+          "code": "8699745023744",
+          "size": "800 g",
+          "type": "CUSTOM",
+          "variant": "Yaş+"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "61e6b645c49f0ee0bcff3765",
       "name": "Bebelac Gold Konfor 1 Bebek Sütü 0-6 Ay (800 g)",
       "category": "Süt Ürünleri",
@@ -135643,15 +135662,15 @@
     },
     {
       "id": "637e16027e489f645887bf53",
-      "name": "Asperox Parfümlü Yüzey Temizleyici Gün Işığı (2.5 L)",
+      "name": "Asperox Parfümlü Yüzey Temizleyici Gün Işığı (2,5 L)",
       "category": "Genel",
       "brand": "Asperox",
-      "description": "Asperox Parfümlü Yüzey Temizleyici Gün Işığı (2.5 L)",
+      "description": "Asperox Parfümlü Yüzey Temizleyici Gün Işığı (2,5 L)",
       "image": "https://cdn-image.getir.com/market/product/ad471bb2-fea7-48b8-996c-edffddc1c752.jpg",
       "barcodes": [
         {
           "code": "8697713838017",
-          "size": "2.5 L",
+          "size": "2,5 L",
           "type": "CUSTOM",
           "variant": "Işığı"
         }
@@ -194327,7 +194346,7 @@
       "category": "Genel",
       "brand": "Fellas",
       "description": "Fellas Nohut Cipsi Mevsim Yeşillikleri (50 g)",
-      "image": "https://cdn-image.getir.com/market/product/728b630b-a8cf-4cf5-b823-e9d6ff31c893.jpg",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20260506130014530_fellas-cips-mevsim-yesillikleri-on.jpg",
       "barcodes": [
         {
           "code": "8681185086007",
@@ -194646,17 +194665,17 @@
     },
     {
       "id": "6a0329169975aa6961deb7b7",
-      "name": "Hero Goodies Süt Mısırlı Sağlıklı Cips (30 g)",
+      "name": "Hero Goodies Süt Mısırlı Cips (30 g)",
       "category": "Süt Ürünleri",
       "brand": "Hero",
-      "description": "Hero Goodies Süt Mısırlı Sağlıklı Cips (30 g)",
+      "description": "Hero Goodies Süt Mısırlı Cips (30 g)",
       "image": "https://cdn-image.getir.com/market/product/fda49732-20ce-4287-9ded-c66a5efc4170.jpg",
       "barcodes": [
         {
           "code": "8681080555011",
           "size": "30 g",
           "type": "CUSTOM",
-          "variant": "Sağlıklı"
+          "variant": "Mısırlı"
         }
       ],
       "shelf": "-",
@@ -202121,17 +202140,17 @@
     },
     {
       "id": "6ac607c460a5cbaeae00749f",
-      "name": "Hero Goodies Pizza Sağlıklı Cips (30 g)",
+      "name": "Hero Goodies Pizza Cips (30 g)",
       "category": "Genel",
       "brand": "Hero",
-      "description": "Hero Goodies Pizza Sağlıklı Cips (30 g)",
+      "description": "Hero Goodies Pizza Cips (30 g)",
       "image": "https://cdn-image.getir.com/market/product/7f7b0de6-b2cc-4777-9137-dc300ae06b34.jpg",
       "barcodes": [
         {
           "code": "8681080555288",
           "size": "30 g",
           "type": "CUSTOM",
-          "variant": "Sağlıklı"
+          "variant": "Pizza"
         }
       ],
       "shelf": "-",
@@ -202140,17 +202159,17 @@
     },
     {
       "id": "6ac60da060a5cbaeae007e7a",
-      "name": "Hero Goodies Peynirli Sağlıklı Cips (30 g)",
+      "name": "Hero Goodies Peynirli Cips (30 g)",
       "category": "Süt Ürünleri",
       "brand": "Hero",
-      "description": "Hero Goodies Peynirli Sağlıklı Cips (30 g)",
+      "description": "Hero Goodies Peynirli Cips (30 g)",
       "image": "https://cdn-image.getir.com/market/product/d7bcc3c6-97e4-47fe-8811-1790955cafbb.jpg",
       "barcodes": [
         {
           "code": "8681080555271",
           "size": "30 g",
           "type": "CUSTOM",
-          "variant": "Sağlıklı"
+          "variant": "Peynirli"
         }
       ],
       "shelf": "-",
@@ -205367,6 +205386,25 @@
       "stock": null
     },
     {
+      "id": "6b06c7ef5ec3729bfff61efc",
+      "name": "Bahçıvan Mascarpone (275 g)",
+      "category": "Genel",
+      "brand": "Bahçıvan",
+      "description": "Bahçıvan Mascarpone (275 g)",
+      "image": "https://cdn-image.getir.com/market/product/77957f10-ae33-4666-b759-44ceed14d428.jpg",
+      "barcodes": [
+        {
+          "code": "8690843098115",
+          "size": "275 g",
+          "type": "CUSTOM",
+          "variant": "Mascarpone"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
       "id": "6b0807d9a0ac91b4776aebee",
       "name": "Starbucks Single-Origin Colombia Kapsül Kahve (10'lu)",
       "category": "İçecek",
@@ -205529,6 +205567,25 @@
         {
           "code": "8697426458076",
           "size": "140 g",
+          "type": "CUSTOM",
+          "variant": "Quark"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b0d5ac8b498af50f25a3688",
+      "name": "Yörüksüt +Protein Sade Quark (165 g)",
+      "category": "Süt Ürünleri",
+      "brand": "Yörüksüt",
+      "description": "Yörüksüt +Protein Sade Quark (165 g)",
+      "image": "https://vsrm-cdn.erp.getirapi.com/docs/20261228071423789_e308d16a-40d8-4d3b-a751-adc77ebb30e4.jpg",
+      "barcodes": [
+        {
+          "code": "8697426458120",
+          "size": "165 g",
           "type": "CUSTOM",
           "variant": "Quark"
         }
@@ -205740,6 +205797,44 @@
           "size": "100 g",
           "type": "CUSTOM",
           "variant": "Cheddar"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b110d9d3ab6975cf9a28600",
+      "name": "Sek İçilebilir Quark Yaban Mersinli (250 ml)",
+      "category": "Genel",
+      "brand": "Sek",
+      "description": "Sek İçilebilir Quark Yaban Mersinli (250 ml)",
+      "image": "https://cdn-image.getir.com/market/product/a74f4b28-5338-40e7-aaeb-77fb3b1b13cb.jpg",
+      "barcodes": [
+        {
+          "code": "8692095347676",
+          "size": "250 ml",
+          "type": "CUSTOM",
+          "variant": "Mersinli"
+        }
+      ],
+      "shelf": "-",
+      "price": null,
+      "stock": null
+    },
+    {
+      "id": "6b110ecb54a5c58355887e24",
+      "name": "Sek İçilebilir Çilekli Quark (250 ml)",
+      "category": "Genel",
+      "brand": "Sek",
+      "description": "Sek İçilebilir Çilekli Quark (250 ml)",
+      "image": "https://cdn-image.getir.com/market/product/bf9b12b5-90f0-40a3-ab79-54ddb856c610.jpg",
+      "barcodes": [
+        {
+          "code": "8692095347713",
+          "size": "250 ml",
+          "type": "CUSTOM",
+          "variant": "Quark"
         }
       ],
       "shelf": "-",
