@@ -103,13 +103,14 @@
     // ==================================================================
 
     var sonFirinHam = null;
+    var sonFirinZaman = 0;
     try {
         window.addEventListener('message', function (e) {
             if (e.source !== window || e.origin !== location.origin) return;
             var d = e.data;
             if (!d || d.type !== 'GETIR_DATA_RECEIVED' || typeof d.url !== 'string') return;
             if (d.url.indexOf('/heating-estimations') === -1) return;
-            if (d.payload && Array.isArray(d.payload.data)) sonFirinHam = d.payload;
+            if (d.payload && Array.isArray(d.payload.data)) { sonFirinHam = d.payload; sonFirinZaman = Date.now(); }
         });
     } catch (e) { /* sessiz */ }
 
@@ -1103,11 +1104,13 @@
                     currentStock: 0,
                     frozenStock: 0,
                     stokOkundu: false,
+                    dilimVar: [false, false, false, false],
                     recommendations: [0, 0, 0, 0]
                   });
                 }
                 const p = byName.get(name);
                 if (imgSrc) p.imgSrc = imgSrc;
+                p.dilimVar[slotIndex] = true;
                 p.recommendations[slotIndex] = parsePisirCount(item);
                 applyStocksFromItem(p, item);
               });
@@ -1157,10 +1160,23 @@
             }
             return {
               mode: 'cook',
-              rows: generateCookingRecommendations(products, settings),
+              rows: kayiplariEkle(generateCookingRecommendations(products, settings), products),
               currentSlotIndex,
               hazirlikModu
             };
+          }
+
+          /* Panelin önerisinden kaybolan ürün tabloda her durumda görünür: pişirme
+             gerekiyorsa kendi önerisiyle, gerekmiyorsa listenin sonunda sayılarıyla. */
+          function kayiplariEkle(rows, products) {
+            const var_ = new Set(rows.map((r) => r.name));
+            return rows.concat(products.filter((p) => p.onerideYok && !var_.has(p.name)).map((p) => Object.assign({}, p, {
+              amountToCook: 0,
+              alertLevel: 'yeter',
+              reason: p.currentStock > 0
+                ? 'Şu an pişirme gerekmiyor.'
+                : p.frozenStock > 0 ? 'Bu dilim için öneri yok.' : 'Rafta ve donukta ürün yok.'
+            })));
           }
 
           function refreshShelfChrome() {
@@ -1245,8 +1261,9 @@
             if (llSuruyor) return;
             llSuruyor = true;
             const adlar = cachedProducts.map((p) => p.name);
-            const bilinen = cachedProducts.filter((p) => JBA.firinHesap.laLorraineMi(p.name))
-              .map((p) => ({ ad: p.name, gorsel: p.imgSrc || '', oneriler: (p.recommendations || []).slice(0, 4) }));
+            const bilinen = cachedProducts.filter((p) => !p.onerideYok && JBA.firinHesap.laLorraineMi(p.name))
+              .map((p) => ({ ad: p.name, gorsel: p.imgSrc || '',
+                oneriler: (p.recommendations || []).slice(0, 4).map((x, i) => ((p.tahminiDilim || []).includes(i) ? 0 : x)) }));
             try {
               chrome.runtime.sendMessage({ type: 'JBA_FIRIN_LALORRAINE', adlar, bilinen }, (c) => {
                 void chrome.runtime.lastError;
@@ -1396,7 +1413,8 @@
              satılan, sayfanın attığı isteğin yanıtından (sonFirinHam) ada göre eklenir. */
           function zenginlestir(products) {
             const api = JBA.firinHesap.apiDilimleri(sonFirinHam);
-            return products.map((p) => Object.assign({}, p, api[p.name] || {}));
+            // Listeden kaybolup geri konan ürünün sayıları hafızadan (ortak/firin-hafiza.js), üstüne yazılmaz
+            return products.map((p) => (p.onerideYok ? p : Object.assign({}, p, api[p.name] || {}, { dilimVar: p.dilimVar || [true, true, true, true] })));
           }
           function generateCookingRecommendations(products, settings) {
             const zengin = zenginlestir(products);
@@ -1508,10 +1526,10 @@
               resultsContainer.appendChild(hazirlikAfis);
             }
 
-            if (recommendations.length === 0) {
+            if (!recommendations.some((p) => p.alertLevel !== 'yeter')) {
               resultsContainer.insertAdjacentHTML('beforeend',
                 '<div style="text-align: center; padding: 4rem 1rem; background: #f0fdf4; color: #166534; border-radius: 0.5rem;"><h3 style="font-size: 1.25rem; font-weight: 600;">Her şey yolunda!</h3><p style="margin-top: 0.5rem;">Mevcut stoklar yeterli, pişirilmesi gereken ürün yok.</p></div>');
-              return;
+              if (!recommendations.length) return;
             }
             recommendations.forEach((p, i) => {
               guvenliEkle(resultsContainer, () => {
@@ -1527,7 +1545,9 @@
                 fazla: { border: '#d97706', bg: '#fffbeb', labelBg: '#fef3c7' },
                 hazirlik: { border: '#3b82f6', bg: '#eff6ff', labelBg: '#dbeafe' },
                 ek: { border: '#f59e0b', bg: '#fffbeb', labelBg: '#fef3c7' },
-                sinir: { border: '#94a3b8', bg: '#f8fafc', labelBg: '#e2e8f0' }
+                sinir: { border: '#94a3b8', bg: '#f8fafc', labelBg: '#e2e8f0' },
+                // Öneriden kaybolmuş, şu an yapılacak iş yok
+                yeter: { border: '#64748b', bg: '#ffffff', labelBg: '#f1f5f9' }
               };
               const labels = {
                 danger: 'ACİL PİŞİR',
@@ -1539,7 +1559,8 @@
                 hazirlik: 'DİLİM HAZIRLIĞI',
                 ek: 'EK PİŞİR',
                 sinir: 'SINIR DOLDU',
-                fazla: 'FAZLA PİŞİRİLDİ'
+                fazla: 'FAZLA PİŞİRİLDİ',
+                yeter: p.currentStock > 0 ? 'RAFTA VAR' : 'RAF BOŞ'
               };
               let currentColors;
               let labelHtml;
@@ -1558,6 +1579,8 @@
               let mainTitle = `${p.amountToCook} Adet Pişirilecek`;
               if (p.displayKind === 'bread-no-frozen') {
                 mainTitle = 'Donuktan pişirilecek stok görünmüyor';
+              } else if (p.alertLevel === 'yeter') {
+                mainTitle = p.currentStock > 0 ? `Rafta ${p.currentStock} Adet Var` : p.frozenStock > 0 ? 'Raf Boş' : 'Donukta Stok Yok';
               } else if (p.alertLevel === 'surplus') {
                 mainTitle = `${p.amountToCook} Adet Fazla`;
               } else if (p.eskiCikar > 0 && !(p.amountToCook > 0)) {
@@ -1568,6 +1591,10 @@
                 mainTitle = 'Raf boş, ek pişirme sınırı doldu';
               } else if (p.alertLevel === 'fazla') {
                 mainTitle = 'Fazla pişirildi, ekleme yapma';
+              }
+              const kayipNot = JBA.firinHesap.kayipNotu(p);
+              if (p.onerideYok) {
+                labelHtml = `<span style="font-size: 0.75rem; font-weight: 700; padding: 0.25rem 0.5rem; border-radius: 9999px; background-color: #eef2ff; color: #4338ca; flex-shrink: 0;">ÖNERİDE YOK</span>${labelHtml}`;
               }
               // Dilim tablosu: Öneri / Pişirilen / Satılan, en sağda Toplam (elle kontrol için)
               const dilimTablo = JBA.firinHesap.dilimTablosuHtml(p, currentSlotIndex);
@@ -1588,6 +1615,7 @@
           </div>
           <p style="font-size: 1.5rem; font-weight: 700; margin: 0.25rem 0; color: #111827;">${mainTitle}</p>
           <p style="font-size: 0.8125rem; font-weight: 600; color: #374151; margin-bottom: 0.5rem;">${p.reason}</p>
+          ${kayipNot ? `<p style="font-size: 0.75rem; line-height: 1rem; color: #64748b; margin: -0.25rem 0 0.5rem;">${kacir(kayipNot)}</p>` : ''}
           <div class="ba-dt-kap">${dilimTablo}</div>
         </div>
         <div style="margin-left: 1rem; text-align: center; width: 80px; flex-shrink: 0; border-left: 1px solid #e5e7eb; padding-left: 1rem; display: flex; flex-direction: column; justify-content: center;">
@@ -1629,8 +1657,10 @@
               throw new Error('NO_PRODUCTS');
             }
 
-            cachedProducts = products;
             try { rafAlaniOlc(products); } catch (_) { /* ölçüm bildirimi besliyor, paneli bozmasın */ }
+            /* Panelin listesinden ya da bu dilimden kaybolan ürünler (20:00 sonrası kruvasanlar) geri
+               konur; rafı bayi stoğundan. Sayfa uzun süredir açıksa eldeki liste bayattır, hafızaya yazılmaz. */
+            cachedProducts = (await JBA.firinHesap.tamamla(zenginlestir(products), Date.now() - sonFirinZaman < 2 * 60 * 1000)).urunler;
             applyViewFromCache();
 
             /* Üç turda da okunamayan ürün varsa sessiz geçilmiyor: yanlış

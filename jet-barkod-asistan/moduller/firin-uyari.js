@@ -179,6 +179,8 @@
         '.etiket i.m { background: #ede9fe; color: #6d28d9; }',
         '.etiket i.p { background: #fff; color: var(--pis); }',
         '.neden { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #344054; }',
+        '.kayip { margin-top: 4px; color: #667085; }',
+        '.kayip b { display: inline-block; margin-right: 4px; padding: 0 8px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-size: 10px; font-weight: 700; line-height: 16px; }',
         '.uyari { margin-top: 8px; padding: 8px 12px; border-radius: 9px; background: var(--hap); color: var(--hap-yazi); font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 4px; }',
         '.uyari b { font-weight: 700; }',
 
@@ -334,10 +336,11 @@
                 if (!p) {
                     p = ada[u.ad] = { name: u.ad, imgSrc: u.gorsel || '', currentStock: 0, frozenStock: 0,
                         recommendations: [0, 0, 0, 0], pisenler: [0, 0, 0, 0], satislar: [0, 0, 0, 0], stokOkundu: false, _stokDilim: -1,
-                        pisenHam: ham[u.ad] || 0, id: '' };
+                        pisenHam: ham[u.ad] || 0, id: '', dilimVar: [false, false, false, false] };
                     sira.push(u.ad);
                 }
                 if (!p.id && u.id) p.id = u.id;
+                p.dilimVar[i] = true;
                 p.recommendations[i] = Number(u.oneri) || 0;
                 // Panelin o dilimde pişirildi saydığı adet (yeni yöntem öneriye uyumu buradan izler)
                 p.pisenler[i] = Math.max(0, Number(u.pisen) || 0);
@@ -377,6 +380,12 @@
         return liste;
     }
 
+    /* Panelin önerisinden kaybolan ürün (ortak/firin-hafiza.js): kartta "Öneride Yok" ve kaynağı */
+    function kayipAlanlari(p) {
+        var not = JBA.firinHesap.kayipNotu(p);
+        return { onerideYok: !!p.onerideYok, tahmini: !!p.tahmini, kayipNot: not };
+    }
+
     /* YENİ YÖNTEM: hesap moduller/firin-hesap.js yeniOneriler (pişirme paneliyle ortak) */
     function yeniYontemListesi(stoklu, simdi, suan) {
         var liste = JBA.firinHesap.yeniOneriler(stoklu, JBA.firinHesap.ayarlar(), null, simdi).map(function (r) {
@@ -394,7 +403,7 @@
                 // Fazla pişirme: öneri ve ek sınırının üstünde pişen adet rafta ("Ekleme Yapma")
                 fazla: r.motor && r.motor.fazla, fazlaCumle: r.motor && r.motor.fazlaCumle, fazlaSonuc: r.motor && r.motor.fazlaSonuc,
                 acil: !!(r.motor && r.motor.acil)
-            }, JBA.firinHesap.gunToplamlari(r));
+            }, kayipAlanlari(r), JBA.firinHesap.gunToplamlari(r));
         });
         var SIRA = { danger: 0, 'urgent-prep': 0, cikis: 1, warning: 1, fazla: 2, ek: 2, oneri: 2, hazirlik: 3, 'ekmek-az': 3, sinir: 4 };
         return liste.concat(ekmekSatirlari(stoklu, suan)).sort(function (a, b) {
@@ -408,7 +417,8 @@
            Panel ikisini de kırmızı `danger` / `urgent-prep` olarak işaretliyor.
          - Taze üretim ekmek: rafta EKMEK_SINIRI ve altı. */
     function bildirimListesi(urunler, simdi) {
-        var stoklu = urunler.filter(function (p) { return p.stokOkundu; });
+        // `bos`: listeden düşmüş, rafı da donuğu da bitmiş ürün; yapılacak iş yok
+        var stoklu = urunler.filter(function (p) { return p.stokOkundu && !p.bos; });
         var suan = JBA.firinHesap.dilim(new Date(simdi).getHours()).index;
         if (JBA.firinHesap.yontem().ad === 'yeni') return yeniYontemListesi(stoklu, simdi, suan);
         var liste = JBA.firinHesap.oneriler(stoklu, JBA.firinHesap.ayarlar(), simdi)
@@ -424,7 +434,7 @@
                     hafif: r.alertLevel === 'warning',
                     sebep: r.reason, oneriler: r.recommendations.slice(0, 4), satislar: (r.satislar || []).slice(0, 4),
                     pisenler: (r.pisenler || []).slice(0, 4)
-                }, JBA.firinHesap.gunToplamlari(r));
+                }, kayipAlanlari(r), JBA.firinHesap.gunToplamlari(r));
             });
         liste = liste.concat(ekmekSatirlari(stoklu, suan));
         var SIRA = { danger: 0, 'urgent-prep': 0, warning: 1, 'ekmek-az': 3 };
@@ -473,7 +483,8 @@
                 return {
                     ad: p.name, gorsel: p.imgSrc, raf: raf, donuk: p.frozenStock, oneri: Number(p.recommendations[suan]) || 0,
                     pisir: raf, seviye: 'cikar', cikar: true,
-                    sebep: 'Gün sonu: rafta ' + raf + ' adet var.', oneriler: p.recommendations.slice(0, 4)
+                    sebep: 'Gün sonu: rafta ' + raf + ' adet var.', oneriler: p.recommendations.slice(0, 4),
+                    onerideYok: !!p.onerideYok, tahmini: !!p.tahmini, kayipNot: JBA.firinHesap.kayipNotu(p)
                 };
             })
             .sort(function (a, b) { return b.raf - a.raf; });
@@ -481,7 +492,8 @@
 
     function hesapla(sonuc, sim, mod) {
         var simdi = Date.now();
-        var urunler = urunlereCevir(sonuc.dilimler, simdi);
+        var panelde = urunlereCevir(sonuc.dilimler, simdi);
+        var urunler = sonuc.urunler || panelde;
         var cikar = mod === 'cikar' && !sim;
         var liste = cikar ? cikarilacaklar(urunler, simdi)
             : bildirimListesi(sim ? simUrunleri(urunler, simdi) : urunler, simdi);
@@ -510,12 +522,16 @@
                 return JBA.firinHesap.ekmekMi(p.name);
             }).map(function (p) { return p.name; }),
             stokluSayisi: urunler.filter(function (p) { return p.stokOkundu; }).length,
-            // La Lorraine ürünleri: listeden düşünce tanınsın diye arka plan saklar (firin-tedarik.js)
-            laLorraine: sim ? undefined : urunler.filter(function (p) { return JBA.firinHesap.laLorraineMi(p.name); })
+            // La Lorraine ürünleri: listeden düşünce tanınsın diye arka plan saklar (firin-tedarik.js).
+            // Yalnız panelin kendi listesi: geri konan ürün "listede görüldü" sayılmaz
+            laLorraine: sim ? undefined : panelde.filter(function (p) { return JBA.firinHesap.laLorraineMi(p.name); })
                 .map(function (p) { return { ad: p.name, gorsel: p.imgSrc || '', oneriler: p.recommendations.slice(0, 4) }; }),
             dilimler: DILIM_AD,
             simdiki: JBA.firinHesap.dilim(new Date(simdi).getHours()).index,
-            mod: cikar ? 'cikar' : 'pisir'
+            mod: cikar ? 'cikar' : 'pisir',
+            // Panelin önerisinden kaybolup geri konanlar ve panelin dilimleri (durum satırı, tanı)
+            eklenen: sim ? undefined : (sonuc.eklenen || []),
+            panelDilim: (sonuc.dilimler || []).map(function (d) { return String(d.bas || '').slice(0, 16) + ' ' + (d.urunler || []).length; })
         };
     }
 
@@ -691,6 +707,7 @@
                     etiket +
                 '</div>' +
                 (neden ? '<p class="neden">' + kacir(neden) + '</p>' : '') +
+                (u.kayipNot ? '<p class="neden kayip">' + (u.onerideYok ? '<b>Öneride Yok</b>' : '') + kacir(u.kayipNot) + '</p>' : '') +
                 atikHtml(u) + uyari + erteleHtml(olcu) +
             '</div></div>' +
         '</li>';
@@ -716,7 +733,7 @@
         var O = u.olaylar && Array.isArray(u.olaylar.liste) ? u.olaylar : { bas: 0, liste: [] };
         var gorsel = /^https:\/\//.test(u.gorsel || '')
             ? '<img class="gecmis__gorsel" src="' + kacir(u.gorsel) + '" alt="">' : '<span class="gecmis__gorsel"></span>';
-        var dt = JBA.firinHesap.dilimTablosuHtml({ recommendations: u.oneriler || [], pisenler: u.pisenler, satislar: u.satislar, tahmini: !!u.listeDisi },
+        var dt = JBA.firinHesap.dilimTablosuHtml({ recommendations: u.oneriler || [], pisenler: u.pisenler, satislar: u.satislar, tahmini: !!(u.listeDisi || u.tahmini) },
             typeof son.simdiki === 'number' ? son.simdiki : -1);
         var satir = [];
         var grup = null;
@@ -1386,7 +1403,7 @@
         var M = global.FirinMotor;
         if (!M || JBA.firinHesap.yontem().ad !== 'yeni') return Promise.resolve();
         var simdi = Date.now();
-        var hepsi = urunlereCevir(sonuc.dilimler, simdi);
+        var hepsi = sonuc.urunler || urunlereCevir(sonuc.dilimler, simdi);
         // Rafı okunmayan ürün defteri bozmasın (raf 0 sanılıp bütün partiler satıldı sayılırdı)
         var urunler = JBA.firinHesap.motorGirdisi(hepsi.filter(function (p) { return p.stokOkundu; }));
         var cikisIs = simdi - cikisSon >= CIKIS_ARA_MS
@@ -1459,8 +1476,14 @@
                 if (!etkin || !JBA.firinHesap) { cevapla({ ok: false, sebep: 'kapalı' }); return false; }
                 tahminSor().then(function (sonuc) {
                     if (!sonuc || !sonuc.ok) { cevapla(sonuc || { ok: false }); return; }
-                    var is = !m.sim && m.mod !== 'cikar' ? defterGuncelle(sonuc) : Promise.resolve();
-                    is.then(function () {
+                    // Panelin listesinden kaybolan ürünler önce geri konur; defter, hesap, çıkış listesi ve
+                    // ses onları sıradan ürün gibi görür. Aynı cevap başka turda da gelebilir: kopyayla çalışılır
+                    sonuc = { ok: true, dilimler: sonuc.dilimler };
+                    var once = m.sim ? Promise.resolve() : JBA.firinHesap.tamamla(urunlereCevir(sonuc.dilimler, Date.now()), true)
+                        .then(function (t) { sonuc.urunler = t.urunler; sonuc.eklenen = t.eklenen; });
+                    once.then(function () {
+                        return !m.sim && m.mod !== 'cikar' ? defterGuncelle(sonuc) : null;
+                    }).then(function () {
                         try { cevapla(hesapla(sonuc, !!m.sim, m.mod)); }
                         catch (e) { cevapla({ ok: false, sebep: 'hesap: ' + String(e && e.message || e).slice(0, 80) }); }
                     });

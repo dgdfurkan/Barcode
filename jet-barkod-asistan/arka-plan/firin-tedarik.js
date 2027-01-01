@@ -24,8 +24,21 @@
  *     rafta 0 ise ACİL, dilim önerisinin altındaysa PİŞİRME GEREKLİ.
  *   - Fırın sayfasındaki pişirme paneli önümüzdeki 7 günün La Lorraine
  *     teslimatlarını ve listeden düşen ürünleri gösterir.
+ *
+ * GÜN İÇİNDE KAYBOLAN ÜRÜN (20:00-00:00 kruvasanları)
+ * Bugün listede görülüp sonra kaybolan ürünü ortak/firin-hafiza.js listeye geri
+ * koyar; rafını buradan sorar (JBA_FIRIN_STOK_SOR): franchise stoğu, o okunamazsa
+ * depo panelinin pişirme ve satış kayıtları. La Lorraine Takibi kapalıyken de çalışır,
+ * çünkü o ürün zaten panelin kendi pişirme listesindeydi.
+ *
+ * GÜN SONU (23:30-23:59 ve 23:50 son kontrolü)
+ * Franchise'ın Taze Fırın kategorisi okunur: ekmek dışında pişirdiğimiz hiçbir ürün
+ * rafta kalmamalı (jbaFirinGunSonu). Kategoride duran ama fırında pişmeyen paketli
+ * ürün (donut gibi) sayılmaz: La Lorraine ya da pişirme önerisinde görülmüş ürün aranır.
  * ============================================================================
  */
+
+import '../ortak/firin-hafiza.js';
 
 const FT_BILINEN = 'jbaFirinBilinen';
 const FT_TEDARIK = 'jbaFirinTedarik';
@@ -43,6 +56,13 @@ const FT_HAREKET_BEKLE_MS = 10 * 1000;
 const FT_GETIR = 'https://franchise-api-gateway.getirapi.com';
 const FT_KIMLIK = /^[0-9a-f]{24}$/;
 const FT_PANEL = 'https://warehouse.getir.com/r/*';
+const FT_HAFIZA = 'jbaFirinHafiza';
+const FT_ISTEK_MS = 8 * 1000;          // franchise cevap vermezse fırın kontrolü asılı kalmasın
+// Kaybolan ürünün rafı: her kontrolde taze; rafı boşsa alarm sürerken 5 sn'lik kontrole yetişir
+const FT_TAKIP_MS = 12 * 1000;
+const FT_TAKIP_ACIL_MS = 4 * 1000;
+const FT_TAKIP_COK_MS = 60 * 1000;     // liste toptan boşaldıysa (8'den çok ürün) seyrek
+const FT_KATEGORI_MS = 60 * 1000;      // gün sonunda kategori dakikada bir, kalanlar her turda
 
 const ftSade = (s) => String(s || '').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const ftLaLorraine = (ad) => /^\s*la\s+lorraine\b/i.test(ad || '');
@@ -50,7 +70,8 @@ const ftLaLorraine = (ad) => /^\s*la\s+lorraine\b/i.test(ad || '');
 let ftBilinen = null;
 let ftBilinenYazildi = 0;
 let ftTedarikSuruyor = null;
-let ftStok = { zaman: 0, anahtar: '', degerler: {} };
+const ftStok = new Map();   // kimlik listesi → { zaman, degerler }
+let ftKategoriSon = { zaman: 0, ok: false, satirlar: [] };
 let ftHareket = { zaman: 0, anahtar: '', veri: null };
 let ftAcilVar = false;
 const ftOmur = () => (ftAcilVar ? FT_STOK_ACIL_MS : FT_STOK_MS);
@@ -157,11 +178,8 @@ function ftJwtBitis(jeton) {
     } catch (e) { return 0; }
 }
 
-async function ftRafStoklari(idler) {
-    const temiz = [...new Set(idler.filter((x) => FT_KIMLIK.test(x)))].slice(0, 40);
-    if (!temiz.length) return { ok: true, degerler: {} };
-    const anahtar = temiz.slice().sort().join(',');
-    if (ftStok.anahtar === anahtar && Date.now() - ftStok.zaman < ftOmur()) return { ok: true, degerler: ftStok.degerler };
+/** POST /stocks: jeton (gerekirse hesaptan tazelenir), depo ve 401'de bir kez yeniden deneme */
+async function ftStoklar(govde, limit, offset) {
     const tazele = globalThis.jbaFranchiseTazele;
     const oku = async () => { try { return (await chrome.storage.local.get('getir_api_info')).getir_api_info || null; } catch (e) { return null; } };
     let bilgi = await oku();
@@ -172,13 +190,13 @@ async function ftRafStoklari(idler) {
         jeton = bilgi && typeof bilgi.token === 'string' ? bilgi.token : '';
     }
     const depo = await ftDepo(bilgi);
-    if (!jeton || !depo) return { ok: false, degerler: {} };
-    const degerler = {};
+    if (!jeton || !depo) return { ok: false, sebep: jeton ? 'depo' : 'oturum', satirlar: [] };
     try {
-        const iste = (j) => fetch(FT_GETIR + '/stocks?offset=0&limit=' + temiz.length, {
+        const iste = (j) => fetch(FT_GETIR + '/stocks?offset=' + (offset || 0) + '&limit=' + limit, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: /^Bearer /.test(j) ? j : 'Bearer ' + j },
-            body: JSON.stringify({ productIds: temiz, warehouseIds: [depo] }),
+            body: JSON.stringify(Object.assign({}, govde, { warehouseIds: [depo] })),
+            signal: AbortSignal.timeout(FT_ISTEK_MS),
         });
         let r = await iste(jeton);
         // Reddedildi: hesapta daha yeni jeton varsa bir kez onunla
@@ -187,20 +205,60 @@ async function ftRafStoklari(idler) {
             if (yeni && typeof yeni.token === 'string' && yeni.token !== jeton) { jeton = yeni.token; r = await iste(jeton); }
         }
         if ((r.ok || r.status === 401) && typeof globalThis.jbaFranchiseSonuc === 'function') globalThis.jbaFranchiseSonuc(r.ok, jeton);
-        if (!r.ok) return { ok: false, degerler: {} };
+        if (!r.ok) return { ok: false, sebep: r.status === 401 || r.status === 403 ? 'oturum' : 'http ' + r.status, satirlar: [] };
         const j = await r.json();
-        ((j && j.data) || []).forEach((x) => {
-            const id = String(x.product || x.id || x._id || '');
-            degerler[id] = {
+        const ad = (x) => { const f = x.fullName || x.name || ''; return String(f && typeof f === 'object' ? (f.tr || f.en || '') : f); };
+        const gorsel = (x) => { const g = x.squareThumbnailURL || x.picURL || ''; return String(g && typeof g === 'object' ? (g.tr || g.en || '') : g); };
+        return {
+            ok: true,
+            satirlar: ((j && j.data) || []).map((x) => ({
+                id: String(x.product || x.id || x._id || ''),
+                ad: ad(x),
+                gorsel: gorsel(x),
                 raf: typeof x.available === 'number' ? Math.max(0, x.available) : null,
                 aktif: x.status === undefined ? true : Number(x.status) === 1,
-            };
-        });
+            })),
+        };
     } catch (e) {
-        return { ok: false, degerler: {} };
+        return { ok: false, sebep: 'ağ', satirlar: [] };
     }
-    ftStok = { zaman: Date.now(), anahtar, degerler };
+}
+
+async function ftRafStoklari(idler, omur) {
+    const temiz = [...new Set(idler.filter((x) => FT_KIMLIK.test(x)))].slice(0, 40);
+    if (!temiz.length) return { ok: true, degerler: {} };
+    const anahtar = temiz.slice().sort().join(',');
+    const eski = ftStok.get(anahtar);
+    if (eski && Date.now() - eski.zaman < (omur === undefined ? ftOmur() : omur)) return { ok: true, degerler: eski.degerler };
+    const c = await ftStoklar({ productIds: temiz }, temiz.length);
+    if (!c.ok) return { ok: false, degerler: {} };
+    const degerler = {};
+    c.satirlar.forEach((x) => { degerler[x.id] = { raf: x.raf, aktif: x.aktif }; });
+    ftStok.delete(anahtar);
+    ftStok.set(anahtar, { zaman: Date.now(), degerler });
+    if (ftStok.size > 8) ftStok.delete(ftStok.keys().next().value);
     return { ok: true, degerler };
+}
+
+/**
+ * Franchise Taze Fırın kategorisinde rafı 0'dan büyük satırlar.
+ * hepsi: 23:50 kontrolü; sıralamaya güvenmeden bütün kategori okunur.
+ */
+async function ftKategori(hepsi) {
+    if (!hepsi && ftKategoriSon.ok && Date.now() - ftKategoriSon.zaman < FT_KATEGORI_MS) return ftKategoriSon;
+    const limit = hepsi ? 100 : 20;
+    const satirlar = [];
+    for (let sayfa = 0; sayfa < 5; sayfa++) {
+        const c = await ftStoklar({ subCategory: globalThis.FirinHafiza.TAZE_FIRIN, sort: { available: -1 } }, limit, sayfa * limit);
+        if (!c.ok) return { zaman: Date.now(), ok: false, sebep: c.sebep, satirlar: [] };
+        satirlar.push(...c.satirlar);
+        if (c.satirlar.length < limit) break;
+        if (!hepsi && !(c.satirlar[c.satirlar.length - 1].raf > 0)) break;
+    }
+    // Kategori boş döndüyse kimliği değişmiş olabilir: "temiz" denmez
+    if (!satirlar.length) return { zaman: Date.now(), ok: false, sebep: 'kategori boş', satirlar: [] };
+    ftKategoriSon = { zaman: Date.now(), ok: true, satirlar: satirlar.filter((x) => x.aktif && x.raf > 0) };
+    return ftKategoriSon;
 }
 
 /*
@@ -210,11 +268,11 @@ async function ftRafStoklari(idler) {
  * bugünkü "Donuk > Toplama" (pişirme) ve Rezervasyon (satış) kayıtları.
  * Panel oturumu her zaman var; pişirme birkaç saniyede kayda düşüyor.
  */
-async function ftHareketler(idler, sekmeId) {
+async function ftHareketler(idler, sekmeId, omur) {
     const temiz = [...new Set(idler.filter((x) => FT_KIMLIK.test(x)))].slice(0, 40);
     if (!temiz.length) return null;
     const anahtar = temiz.slice().sort().join(',');
-    if (ftHareket.anahtar === anahtar && ftHareket.veri && Date.now() - ftHareket.zaman < ftOmur()) return ftHareket.veri;
+    if (ftHareket.anahtar === anahtar && ftHareket.veri && Date.now() - ftHareket.zaman < (omur === undefined ? ftOmur() : omur)) return ftHareket.veri;
     const hedefler = [];
     if (sekmeId) hedefler.push(sekmeId);
     try {
@@ -385,16 +443,81 @@ async function ftStoktakiler(mevcut) {
     return Object.values(ada).sort((x, y) => y.raf - x.raf);
 }
 
-/** firin-nobet.js 23:30-23:59: rafta kalan, öneri listesinde olmayan La Lorraine ürünleri de çıkarılsın */
-globalThis.jbaFirinCikarEk = async function (cevap) {
-    if (!cevap || !cevap.ok || !(await ftAcik())) return cevap;
+/** Kaybolan ürünlerin rafı (ortak/firin-hafiza.js tamamla). liste: [{ id, z: listede son görüldüğü an }] */
+async function ftTakip(liste, acil, sekmeId) {
+    const temiz = (Array.isArray(liste) ? liste : []).filter((x) => x && FT_KIMLIK.test(x.id || '')).slice(0, 40);
+    const idler = temiz.map((x) => x.id);
+    if (!idler.length) return { ok: false, degerler: {}, gelen: {}, hareket: null };
+    const omur = idler.length > 8 ? FT_TAKIP_COK_MS : acil ? FT_TAKIP_ACIL_MS : FT_TAKIP_MS;
+    const stok = await ftRafStoklari(idler, omur);
+    const hareket = stok.ok ? null : await ftHareketler(idler, sekmeId, acil ? FT_STOK_ACIL_MS : FT_STOK_MS);
+    // Kaybolduktan sonra mal kabulle gelen adet donuğa eklenir
+    const gelen = {};
+    const t = await ftTedarikOku();
+    ((t && t.teslimatlar) || []).forEach((x) => {
+        if (!x || !x.kabul || !/^(COMPLETED|CLOSED)$/.test(x.durum || '')) return;
+        (x.urunler || []).forEach((u) => {
+            const a = temiz.find((y) => y.id === u.id);
+            if (a && a.z && x.kabul > a.z && u.alinan > 0) gelen[u.id] = (gelen[u.id] || 0) + u.alinan;
+        });
+    });
+    return {
+        ok: stok.ok, degerler: stok.degerler, gelen,
+        hareket: hareket ? { pisirmeler: hareket.pisirmeler || [], rezervler: hareket.rezervler || [] } : null,
+    };
+}
+
+/**
+ * Gün sonu: Taze Fırın'da rafta kalan, pişirdiğimiz ürünler (ekmek hariç).
+ * Kategori dakikada bir, orada kalanların rafı her turda taze sorulur: ürün
+ * çıkarılınca karttan hemen düşsün.
+ * @param {string[]} adlar pişirme listesindeki adlar
+ * @param {boolean} hepsi 23:50 kontrolü: bütün kategori, saklanan cevap kullanılmaz
+ * @returns {Promise<{ok:boolean, sebep?:string, kalan:Array}>}
+ */
+globalThis.jbaFirinGunSonu = async function (adlar, hepsi) {
+    const F = globalThis.FirinHafiza;
+    const kat = await ftKategori(hepsi);
+    if (!kat.ok) return { ok: false, sebep: kat.sebep, kalan: [] };
+    let hafiza = {};
+    try { hafiza = ((await chrome.storage.local.get(FT_HAFIZA))[FT_HAFIZA] || {}).u || {}; } catch (e) { hafiza = {}; }
+    const liste = new Set((adlar || []).map(ftSade));
+    const b = await ftBilinenOku();
+    const adaylar = kat.satirlar.filter((x) => x.ad && !F.ekmekMi(x.ad) &&
+        (ftLaLorraine(x.ad) || liste.has(ftSade(x.ad)) || hafiza[ftSade(x.ad)]));
+    if (!adaylar.length) return { ok: true, kalan: [] };
+    const taze = hepsi ? null : await ftRafStoklari(adaylar.map((x) => x.id), FT_TAKIP_ACIL_MS);
+    const kalan = [];
+    adaylar.forEach((x) => {
+        const s = taze && taze.ok ? taze.degerler[x.id] : null;
+        const raf = s && typeof s.raf === 'number' ? s.raf : x.raf;
+        if (!(raf > 0) || (s && !s.aktif)) return;
+        const k = ftSade(x.ad);
+        const h = hafiza[k] || null;
+        kalan.push({
+            ad: (h && h.ad) || x.ad, raf, gorsel: (h && h.g) || (b[k] && b[k].gorsel) || x.gorsel || '',
+            oneriler: h && h.gun === F.gunu(Date.now()) && h.o ? h.o.map((y) => Number(y) || 0) : [0, 0, 0, 0],
+        });
+    });
+    return { ok: true, kalan: kalan.sort((x, y) => y.raf - x.raf) };
+};
+
+/**
+ * firin-nobet.js 23:30-23:59: panelin listesinde görünmeyen ama rafta kalan ürünler de çıkarılsın.
+ * cevap.gunSonu: { ok, sebep } franchise'ın Taze Fırın'ı okundu mu
+ */
+globalThis.jbaFirinCikarEk = async function (cevap, hepsi) {
+    if (!cevap || !cevap.ok) return cevap;
     try {
-        const ek = await ftStoktakiler(cevap.adlar || []);
+        const g = await globalThis.jbaFirinGunSonu(cevap.adlar || [], hepsi);
+        cevap.gunSonu = { ok: g.ok, sebep: g.sebep || '' };
+        // Kategori okunamadıysa teslimatlardan bilinenler (eski yol)
+        const ek = g.ok ? g.kalan : (await ftAcik()) ? await ftStoktakiler(cevap.adlar || []) : [];
         if (!ek.length) return cevap;
         const listede = new Set((cevap.liste || []).map((u) => ftSade(u.ad)));
         const yeni = ek.filter((u) => !listede.has(ftSade(u.ad))).map((u) => ({
             ad: u.ad, gorsel: u.gorsel, raf: u.raf, donuk: null, oneri: 0, pisir: u.raf, seviye: 'cikar', cikar: true,
-            sebep: 'Gün sonu: rafta ' + u.raf + ' adet var. Tedarikten geldi, pişirme önerisinde yok.',
+            sebep: 'Gün sonu: rafta ' + u.raf + ' adet var. Bayi panelinde Taze Fırın\'da duruyor, pişirme önerisinde görünmüyor.',
             oneriler: u.oneriler || [0, 0, 0, 0],
         }));
         if (!yeni.length) return cevap;
@@ -518,6 +641,12 @@ chrome.runtime.onMessage.addListener((m, gonderen, cevapla) => {
             ftDurumYaz(t);
             cevapla({ ok: ftSonDeneme.ok, metin: ftSonDeneme.sebep });
         })().catch(() => cevapla({ ok: false, metin: 'Kontrol edilemedi.' }));
+        return true;
+    }
+    // Panelin listesinden kaybolan ürünlerin rafı (moduller/firin-hesap.js tamamla)
+    if (m && m.type === 'JBA_FIRIN_STOK_SOR') {
+        ftTakip(m.urunler, m.acil === true, gonderen && gonderen.tab ? gonderen.tab.id : null)
+            .then(cevapla, () => cevapla(null));
         return true;
     }
     if (!m || m.type !== 'JBA_FIRIN_LALORRAINE') return false;

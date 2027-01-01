@@ -384,8 +384,26 @@
         firinDurum.appendChild(document.createTextNode(' · ' + String(v.metin || '')));
     }
     chrome.storage.local.get('jbaFirinDurum', function (r) { durumCiz(r && r.jbaFirinDurum); });
+
+    /* 23:50 son kontrolü (arka-plan/firin-nobet.js gunSonuKontrolu) */
+    var firinSonDurum = document.getElementById('firinSonDurum');
+    function sonDurumCiz(v) {
+        if (!firinSonDurum) return;
+        if (!v || !v.zaman) { firinSonDurum.textContent = 'Her gece 23:50: Taze Fırın kategorisinde ekmek dışında ürünümüz kaldı mı diye bakılır.'; return; }
+        var l = v.kalan || [];
+        firinSonDurum.textContent = '';
+        var b = document.createElement('b');
+        b.textContent = '23:50 kontrolü ' + new Date(v.zaman).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + ' ' + saatYaz(v.zaman);
+        firinSonDurum.appendChild(b);
+        firinSonDurum.appendChild(document.createTextNode(' · ' + (l.length
+            ? 'Rafta kalan: ' + l.map(function (u) { return u.raf + ' ' + String(u.ad || '').replace(/^\s*la\s+lorraine\s+/i, ''); }).join(', ')
+            : v.ok ? 'Taze Fırın temiz, yalnız ekmek.' : 'Bayi stoğu okunamadı.')));
+    }
+    chrome.storage.local.get('jbaFirinSonKontrol', function (r) { sonDurumCiz(r && r.jbaFirinSonKontrol); });
     chrome.storage.onChanged.addListener(function (d, alan) {
-        if (alan === 'local' && d.jbaFirinDurum) durumCiz(d.jbaFirinDurum.newValue);
+        if (alan !== 'local') return;
+        if (d.jbaFirinDurum) durumCiz(d.jbaFirinDurum.newValue);
+        if (d.jbaFirinSonKontrol) sonDurumCiz(d.jbaFirinSonKontrol.newValue);
     });
 
     /* Günlük sayım: durum, elle ekleme, iki simülasyon */

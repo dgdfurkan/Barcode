@@ -388,10 +388,12 @@
           var n = p.fullName && typeof p.fullName === 'object' ? (p.fullName.tr || p.fullName.en) : (p.fullName || p.name);
           n = n && typeof n === 'object' ? (n.tr || n.en) : n;
           if (!n) return;
-          var x = ad[n] || (ad[n] = { pisenler: [0, 0, 0, 0], satislar: [0, 0, 0, 0], pisenHam: 0 });
+          var x = ad[n] || (ad[n] = { pisenler: [0, 0, 0, 0], satislar: [0, 0, 0, 0], pisenHam: 0, id: '', dilimVar: [false, false, false, false] });
+          if (!x.id && /^[a-f0-9]{24}$/i.test(String(p.productId || ''))) x.id = String(p.productId).toLowerCase();
           // Yeni yöntem: bütün dilimlerin pişeni (04-08 dahil), parti defteri bununla açılır
           x.pisenHam += Math.max(0, Number(p.cookedQuantity) || 0);
           if (i === undefined) return;
+          x.dilimVar[i] = true;
           x.pisenler[i] = Math.max(0, Number(p.cookedQuantity) || 0);
           x.satislar[i] = Math.max(0, Number(p.soldQuantity) || 0);
         });
@@ -467,7 +469,80 @@
       });
     } catch (e) { /* yetim bağlam */ }
 
+    /* ------------------------------------------------------------------
+       KAYBOLAN ÜRÜN (ortak/firin-hafiza.js): panelin listesinden ya da bu dilimden
+       düşen ürün, hesaptan önce listeye geri konur. Raf stoğu arka plandan gelir
+       (arka-plan/firin-tedarik.js, JBA_FIRIN_STOK_SOR). Cevap gecikirse son görülen
+       sayıyla devam edilir, bildirim beklemez.
+       ------------------------------------------------------------------ */
+    var H = global.FirinHafiza;
+    var HAFIZA_ANAHTARI = 'jbaFirinHafiza';
+    var STOK_BEKLE_MS = 5000;
+    var HAFIZA_YAZ_MS = 60 * 1000;
+    var hafizaYazildi = 0;
+
+    function hafizaOku() {
+      return new Promise(function (coz) {
+        chrome.storage.local.get(HAFIZA_ANAHTARI, function (r) {
+          void chrome.runtime.lastError;
+          coz((r && r[HAFIZA_ANAHTARI]) || { u: {} });
+        });
+      });
+    }
+
+    function stokSor(liste) {
+      return new Promise(function (coz) {
+        var bitti = false;
+        function bitir(v) { if (!bitti) { bitti = true; coz(v); } }
+        setTimeout(function () { bitir(null); }, STOK_BEKLE_MS);
+        try {
+          chrome.runtime.sendMessage({
+            type: 'JBA_FIRIN_STOK_SOR', acil: liste.some(function (x) { return x.acil; }),
+            urunler: liste.map(function (x) { return { id: x.id, z: x.z }; })
+          }, function (c) { void chrome.runtime.lastError; bitir(c || null); });
+        } catch (e) { bitir(null); }
+      });
+    }
+
+    /**
+     * @param {Array} urunler panel listesi (ürün biçimi, dilimVar ile)
+     * @param {boolean} taze liste az önce panelden geldi: hafıza tazelenir
+     * @returns {Promise<{urunler: Array, eklenen: Array}>}
+     */
+    function tamamla(urunler, taze) {
+      if (!H) return Promise.resolve({ urunler: urunler, eklenen: [] });
+      var hazirla = function (h) { return taze ? H.isle(h, urunler, Date.now()) : h; };
+      return hafizaOku().then(function (h) {
+        var eksik = H.eksikler(hazirla(h), urunler, Date.now());
+        return eksik.length ? stokSor(eksik) : null;
+      }).then(function (cevap) {
+        // Cevap beklenirken öbür sekme yazmış olabilir: kayıt yeniden okunur, hemen yazılır
+        return hafizaOku().then(function (h) {
+          var simdi = Date.now();
+          var D = defterDegeri && M && defterDegeri.gun === M.gun(simdi) && yontemDegeri.ad === 'yeni' ? defterDegeri : null;
+          var s = H.tamamla(hazirla(h), urunler, cevap, simdi, D ? {
+            pm: D.pm, ol: function (ad) { var k = D.u && D.u[ad]; return (k && k.ol) || []; }
+          } : null);
+          if (H.imza(s.hafiza) !== H.imza(h) || (taze && simdi - hafizaYazildi > HAFIZA_YAZ_MS)) {
+            hafizaYazildi = simdi;
+            var k = {}; k[HAFIZA_ANAHTARI] = s.hafiza;
+            chrome.storage.local.set(k, function () { void chrome.runtime.lastError; });
+          }
+          return { urunler: s.urunler, eklenen: s.eklenen };
+        });
+      }).catch(function () { return { urunler: urunler, eklenen: [] }; });
+    }
+
+    /** Kartın nedenine eklenecek not: ürün panelin önerisinde yok ya da sonraki dilimi tahmini */
+    function kayipNotu(p) {
+      if (p.onerideYok) return p.not || '';
+      if (!p.tahminiDilim || !p.tahminiDilim.length) return '';
+      return p.tahminiDilim.map(function (i) { return DILIM_KISA[i]; }).join(', ') + ' önerisi panelde görünmüyor, son bilinen sayı kullanıldı.';
+    }
+
     JBA.firinHesap = {
+        tamamla: tamamla,
+        kayipNotu: kayipNotu,
         motorGirdisi: motorGirdisi,
         defter: function () { return defterDegeri; },
         defterKoy: function (d) { defterDegeri = d || null; },

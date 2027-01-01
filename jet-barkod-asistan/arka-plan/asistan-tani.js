@@ -46,7 +46,7 @@ async function atSekme(url) {
 }
 
 async function atTopla() {
-    const r = await chrome.storage.local.get(['getir_api_info', 'jbaFranchiseYakalama', 'jbaFranchiseHesap', 'jbaFranchiseGonderim', 'jbaKuryeDurum', 'jbaFirinDurum', 'jbaFirinGizli', 'jbaGetirUrunDurum', 'jbaFranchiseSonuc', 'jbaDepoYakalama']);
+    const r = await chrome.storage.local.get(['getir_api_info', 'jbaFranchiseYakalama', 'jbaFranchiseHesap', 'jbaFranchiseGonderim', 'jbaKuryeDurum', 'jbaFirinDurum', 'jbaFirinGizli', 'jbaGetirUrunDurum', 'jbaFranchiseSonuc', 'jbaDepoYakalama', 'jbaFirinSonKontrol']);
     let izin = [];
     try { izin = typeof globalThis.jbaEksikIzin === 'function' ? await globalThis.jbaEksikIzin() : []; } catch (e) { izin = []; }
     const bilgi = r.getir_api_info || null;
@@ -64,6 +64,7 @@ async function atTopla() {
         izin,
         kurye: kurye ? { z: kurye.zaman || null, hata: kurye.hata || null, eksik: kurye.eksik == null ? null : kurye.eksik, aktif: kurye.aktif == null ? null : kurye.aktif } : null,
         firin: r.jbaFirinDurum || null,
+        firinSon: r.jbaFirinSonKontrol || null,
         urunAra: r.jbaGetirUrunDurum || null,
         firinGizli: (r.jbaFirinGizli && Array.isArray(r.jbaFirinGizli.turler)) ? r.jbaFirinGizli.turler : [],
         sekme: {

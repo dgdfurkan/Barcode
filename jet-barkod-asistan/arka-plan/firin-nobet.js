@@ -23,6 +23,14 @@
  * Öneriler 08:00-23:00 arası. 23:30-23:59 arası 10 sn'de bir "Fırın Ürünlerini
  * Çıkar" uyarısı (rafta stoğu olan, ekmek hariç). Diğer saatlerde istek yok.
  *
+ * 23:50 SON KONTROLÜ
+ * Kendi alarmıyla, franchise'ın bütün Taze Fırın kategorisi baştan okunur
+ * (firin-tedarik.js jbaFirinGunSonu): ekmek dışında pişirdiğimiz ürün rafta
+ * kalmamalı. Panelin önerisinden kaybolmuş ürün de burada yakalanır. Siparişler
+ * ekranı kapalıyken de çalışır; kalan varsa sessiz bir Chrome bildirimi çıkar.
+ * Okunamazsa gece yarısına kadar 2 dakikada bir yeniden denenir, "temiz" denmez.
+ * Sonuç: jbaFirinSonKontrol (Asistan penceresi, tanı).
+ *
  * GETİR'İ YORMAMA
  *   - Yalnız siparişler ekranı açıkken, tek GET; birden çok panel sekmesi
  *     açıksa yalnız biri soruluyor. Sayfa köprüsü de 10 sn içinde ikinci
@@ -81,9 +89,18 @@ async function alarmKur() {
 }
 
 /** Son kontrolün sonucu; Asistan simgesindeki pencere gösteriyor */
-function durumYaz(metin, sorun) {
-    chrome.storage.local.set({ jbaFirinDurum: { zaman: Date.now(), metin, sorun: !!sorun } }).catch(() => {});
+function durumYaz(metin, sorun, tani) {
+    chrome.storage.local.set({ jbaFirinDurum: Object.assign({ zaman: Date.now(), metin, sorun: !!sorun }, tani || {}) }).catch(() => {});
 }
+
+/** Önerisinden kaybolup geri konan ürünler: durum satırı ve tanı (hangi dilimde kaç ürün vardı) */
+const KAYNAK_ADI = { bayi: 'bayi stoğundan', hareket: 'pişirme ve satış kayıtlarından', son: 'son görülen sayıyla' };
+function kayipMetni(cevap) {
+    const l = cevap.eklenen || [];
+    if (!l.length) return '';
+    return ' Öneride görünmeyen ' + l.length + ' ürün ' + (KAYNAK_ADI[l[0].kaynak] || KAYNAK_ADI.son) + ' takip ediliyor.';
+}
+const kayipTani = (cevap) => ((cevap.eklenen || []).length ? { eklenen: cevap.eklenen.slice(0, 12), panelDilim: cevap.panelDilim } : null);
 
 function sebepMetni(c) {
     const s = c && c.sebep;
@@ -195,6 +212,7 @@ async function hakVarMi() {
     } catch (e) { return true; }
 }
 
+/** @returns {Promise<Object|undefined>} sekmenin cevabı; kontrol yapılmadıysa boş */
 async function kontrol(sebep) {
     if (calisiyor) return;
     if (!ayar.acik) return;
@@ -217,7 +235,7 @@ async function kontrol(sebep) {
     if (!hedefSekme(sekmeler)) return;
     const simdi = Date.now();
     if (simdi - sonKontrol < EN_AZ_ARA_MS) return;
-    if (simdi - sonHata < HATA_BEKLEME_MS) return;
+    if (sebep !== 'son' && simdi - sonHata < HATA_BEKLEME_MS) return;
 
     calisiyor = true;
     sonKontrol = simdi;
@@ -235,7 +253,7 @@ async function kontrol(sebep) {
         if (!gunSonu && typeof globalThis.jbaFirinListeDisi === 'function') {
             await globalThis.jbaFirinListeDisi(cevap, hedef.id);
         } else if (gunSonu && typeof globalThis.jbaFirinCikarEk === 'function') {
-            await globalThis.jbaFirinCikarEk(cevap);
+            await globalThis.jbaFirinCikarEk(cevap, sebep === 'son');
         }
         await yay(await panolar(), cevap);
         // Fırın sesi: ürün adları, kritik satış ve gün sonu durumu (firin-ses.js)
@@ -246,9 +264,11 @@ async function kontrol(sebep) {
         const ert = cevap.ertelenenSayisi ? ' ' + cevap.ertelenenSayisi + ' ürün ertelendi.' : '';
         durumYaz(cevap.stokluSayisi === 0 && cevap.urunSayisi > 0
             ? 'Stok sayıları gelmedi, bildirim gösterilemiyor.'
-            : gunSonu ? (n ? 'Gün sonu: ' + n + ' fırın ürünü rafta, çıkarma uyarısı gösterildi.' : 'Gün sonu: rafta fırın ürünü yok.')
-            : n ? n + ' ürün için bildirim gösterildi.' + ert
-            : 'Acil pişirme yok (' + (cevap.stokluSayisi || 0) + ' ürün okundu).' + ert);
+            : gunSonu ? (n ? 'Gün sonu: ' + n + ' fırın ürünü rafta, çıkarma uyarısı gösterildi.' : 'Gün sonu: rafta fırın ürünü yok.') +
+                (cevap.gunSonu && !cevap.gunSonu.ok ? ' Bayi stoğu okunamadı, yalnız panelin listesine bakıldı.' : '')
+            : (n ? n + ' ürün için bildirim gösterildi.' : 'Acil pişirme yok (' + (cevap.stokluSayisi || 0) + ' ürün okundu).') + ert + kayipMetni(cevap),
+            false, kayipTani(cevap));
+        return cevap;
     } catch (e) {
         // Sekmede betik yok (yeni yüklendi, eski sürüm)
         durumYaz(sebepMetni(null), true);
@@ -258,6 +278,67 @@ async function kontrol(sebep) {
         clearTimeout(kritikZamanlayici);
         if (kritikMi()) kritikZamanlayici = setTimeout(() => globalThis.jbaFirinNabiz(), Math.max(0, KRITIK_SN * 1000 - (Date.now() - sonKontrol)) + 20);
     }
+}
+
+// ==================================================================
+// 23:50 son kontrolü: Taze Fırın'da ekmek dışında ürünümüz kalmasın
+// ==================================================================
+
+const ALARM_SON = 'jba-firin-son-kontrol';
+const ALARM_SON_TEKRAR = 'jba-firin-son-kontrol-tekrar';
+const SON_KONTROL = 'jbaFirinSonKontrol';
+const SON_BILDIRIM = 'jba-firin-son-kontrol';
+
+const bekle = (ms) => new Promise((coz) => setTimeout(coz, ms));
+
+async function sonKontrolAlarmi() {
+    // Var olan alarm yeniden kurulmaz: hizmet işçisi her uyandığında kaymasın
+    if (await chrome.alarms.get(ALARM_SON).catch(() => null)) return;
+    const d = new Date(); d.setHours(23, 50, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    chrome.alarms.create(ALARM_SON, { when: d.getTime(), periodInMinutes: 1440 });
+}
+
+let sonBildirilen = '';
+function sonBildirim(baslik, metin) {
+    // 2 dakikada bir yeniden bakılırken aynı bildirim yeniden açılmaz
+    if (sonBildirilen === baslik + metin) return;
+    sonBildirilen = baslik + metin;
+    try {
+        chrome.notifications.create(SON_BILDIRIM, {
+            type: 'basic', iconUrl: chrome.runtime.getURL('varliklar/ikon128.png'),
+            title: baslik, message: metin, silent: true, priority: 2, requireInteraction: true,
+        }, () => { void chrome.runtime.lastError; });
+    } catch (e) { /* bildirim kapalı: kart ve durum satırı yeter */ }
+}
+
+async function gunSonuKontrolu() {
+    await ayarOku();
+    if (!ayar.acik || !(await hakVarMi())) return;
+    // Bilgisayar uykudaydı, alarm geç geldi: saati geçtiyse yapılmaz
+    const d = new Date();
+    if (d.getHours() !== 23 || d.getMinutes() < 50) return;
+    for (let i = 0; i < 30 && calisiyor; i++) await bekle(500);   // süren kontrol bitsin
+    sonKontrol = 0;
+    const cevap = await kontrol('son').catch(() => null);
+    let ok, kalan;
+    if (cevap && cevap.ok) {
+        kalan = (cevap.liste || []).filter((u) => u && u.cikar).map((u) => ({ ad: u.ad, raf: u.raf }));
+        ok = !!(cevap.gunSonu && cevap.gunSonu.ok);
+    } else {
+        // Siparişler ekranı açık değil ya da panel cevap vermedi: franchise tek başına yeter
+        const g = typeof globalThis.jbaFirinGunSonu === 'function' ? await globalThis.jbaFirinGunSonu([], true).catch(() => null) : null;
+        ok = !!(g && g.ok);
+        kalan = g ? g.kalan.map((u) => ({ ad: u.ad, raf: u.raf })) : [];
+    }
+    const adet = kalan.reduce((t, u) => t + (Number(u.raf) || 0), 0);
+    const ozet = kalan.slice(0, 4).map((u) => u.raf + ' ' + u.ad.replace(/^\s*la\s+lorraine\s+/i, '')).join(', ') + (kalan.length > 4 ? ' +' + (kalan.length - 4) : '');
+    chrome.storage.local.set({ [SON_KONTROL]: { zaman: Date.now(), ok, kalan: kalan.slice(0, 20) } }).catch(() => {});
+    if (kalan.length) sonBildirim('23:50 Fırın Kontrolü: ' + adet + ' adet rafta', ozet + '. Atığa çık.');
+    else if (ok) { sonBildirilen = ''; chrome.notifications.clear(SON_BILDIRIM, () => { void chrome.runtime.lastError; }); }
+    // Okunamadı ya da rafta ürün var: gece yarısına kadar yeniden bakılır
+    if ((!ok || kalan.length) && new Date().getMinutes() < 58) chrome.alarms.create(ALARM_SON_TEKRAR, { delayInMinutes: 2 });
+    else if (!ok && !kalan.length) sonBildirim('23:50 fırın kontrolü yapılamadı', 'Bayi stoğu okunamadı. Taze Fırın kategorisine elle bak.');
 }
 
 /** Sipariş panosu nöbetçisi her 2 sn'de bir çağırır */
@@ -304,9 +385,14 @@ globalThis.jbaFirinSatis = function (urunler) {
     satisZamanlayici = setTimeout(() => kontrol('satis'), SATIS_GECIKMESI_MS);
 };
 
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) globalThis.jbaFirinNabiz(); });
+chrome.alarms.onAlarm.addListener((a) => {
+    if (a.name === ALARM) globalThis.jbaFirinNabiz();
+    else if (a.name === ALARM_SON || a.name === ALARM_SON_TEKRAR) gunSonuKontrolu().catch(() => {});
+});
 chrome.runtime.onStartup.addListener(alarmKur);
 chrome.runtime.onInstalled.addListener(alarmKur);
+chrome.runtime.onStartup.addListener(() => { sonKontrolAlarmi().catch(() => {}); });
+chrome.runtime.onInstalled.addListener(() => { sonKontrolAlarmi().catch(() => {}); });
 chrome.storage.onChanged.addListener((d, alan) => {
     if (alan === 'local' && d.jbaFirinYontem) yontemOku();
     if (alan !== 'local' || !d[AYAR_ANAHTARI]) return;
@@ -356,3 +442,4 @@ chrome.runtime.onMessage.addListener((istek, gonderen, cevapla) => {
 chrome.tabs.onRemoved.addListener((id) => { oturumReddi.delete(id); });
 
 alarmKur();
+sonKontrolAlarmi().catch(() => {});

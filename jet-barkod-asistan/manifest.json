@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Jet Barkod Asistan",
-  "version": "1.0.32",
+  "version": "1.0.33",
   "description": "Jet Barkod araçlarının tamamı tek eklentide. Getir panellerinde kopyalama, sayım ve arama işlerini tek yerden yürütür.",
   "icons": {
     "16": "varliklar/ikon16.png",
@@ -74,6 +74,7 @@
         "ortak/etiket-dizin.js",
         "moduller/hizli-bul.js",
         "ortak/firin-motor.js",
+        "ortak/firin-hafiza.js",
         "moduller/firin-hesap.js",
         "moduller/firin-pisirme.js",
         "moduller/firin-uyari.js",

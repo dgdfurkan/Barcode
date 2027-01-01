@@ -162,6 +162,10 @@ raf pişirmeden önce boşsa tek adet her zaman serbest; fazla pişen sonraki di
 Ek pişirme yalnız öneri pişmiş ve raf boşken: tek adet, ACİL PİŞİR. Rafta ürün varken ek istenmez (eşik/ileri ayarı kalktı).
 Raftaki taze ürün (önceki dilimden kalan, ek dahil; fazla hariç, o kredide) dilimin önerisinden düşer (`rafta`): elde varsa "öneri eksik" yok,
 ömrü dolunca "1 Çıkar · 1 Pişir", sıra önce atık sonra pişirme. Hazırlıkta dilim başında rafta duran her ürün sayılır (raf doluyken önceden pişirilmez).
+Kaybolan ürün (1.0.33, `ortak/firin-hafiza.js`): panel bazı ürünleri (20:00-00:00 kruvasanları) öneriden ya da yalnız o dilimden düşürüyor. Listede görülen her ürün saklanır (`jbaFirinHafiza`), kaybolunca hesaptan ÖNCE geri konur
+(`JBA.firinHesap.tamamla`): bildirim, iki yöntem, tablo, çıkış listesi ve ses onu sıradan ürün gibi görür. Raf franchise stoğundan (12 sn, raf boşken 4 sn), okunamazsa panelin pişirme ve satış kayıtlarından (`JBA_FIRIN_STOK_SOR`); donuk son görülen − pişen + mal kabul.
+Öneri bugün görülen; görülmediyse La Lorraine'de son 14 günün o dilimi, o da yoksa kruvasana tek adet. Panelin verdiği sayı (0 dahil) değişmez, ekmek bu hesapta yok. Kartta "Öneride Yok". Tanıda `firin.eklenen`, `panelDilim`.
+Gün sonu: franchise Taze Fırın kategorisi okunur (`jbaFirinGunSonu`), ekmek dışında pişirdiğimiz ürün kalmamalı (donut sayılmaz). 23:50'de kendi alarmıyla baştan okunur, Siparişler kapalıyken de; kalan varsa sessiz Chrome bildirimi, okunamazsa 2 dk'da bir yeniden, asla "temiz" denmez (`jbaFirinSonKontrol`).
 Atığa çıkacaklar rafta sayılmaz (`taze`). Listeden düşüp tedarikle gelen La Lorraine ürününün rafı franchise /stocks'tan; bayi oturumu yoksa depo panelinin
 bugünkü pişirme (Donuk > Toplama) ve rezervasyon kayıtlarından tahmin edilir (`ftRafTahmini`, ACİL varken 10 sn'de bir, 1.0.19). Kartta çıkış mor, acil pişirme kırmızı, fazla sarı.
 Asistan > Fırın > Fırın Bildirimi'nde yeni yöntemde uyarı türü tikleri (`jbaFirinGizli.turler`, kapatılanlar); acil pişirme her zaman gelir. Her ürünün olay kaydı defterde (`k.ol`, `M.olaylar`);
